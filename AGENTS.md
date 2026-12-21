@@ -1,12 +1,16 @@
 # Chip Descent
 
-One continuous zoom from Cerebras' wafer-scale chip (0.45 m view) to a silicon atom (0.56 nm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
+One continuous zoom from a bench of real chips (0.72 m view) to a silicon atom (0.56 nm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
 
 ## Mental model
 
 - A **stage** is one scale of the world: data plus a `build(kit)` function, one file each in `src/stages/`. Stages form a tree through `parent`. `bench` is the root; `mainChild` is where scrolling goes by default.
 - A **part** is something in a stage a visitor can click. Its `boxes` are the only hit-test geometry; meshes are never raycast. A part with `enter` is the **door** to a child stage.
 - A **companion** is a familiar object at true scale (hair, blood cell, DNA), built inside `kit.companion()` and hidden by the "Familiar objects" switch.
+
+- A **route** is one chip's path from bench to atom. Routes are generated: `chips.ts` (the catalogue) and `nodes.ts` (process generations) go through the factories in `route.ts`. Stage ids are `<chip>/<stage>`, such as `ryzen-9950x/transistor`.
+- A **model** key lets stages share one built scene. Every 4 nm chip uses the same `wires:n4`. If `build` reads something, that something belongs in the key.
+- The **aim** is the route scrolling follows. Selecting a part with a door sets it; so does scrolling in with the pointer over one.
 
 Stages are authored in natural units (`unit` = metres per local unit, `size` = framed width in local units). `anchor` is the stage's origin in its **parent's** units.
 
@@ -16,14 +20,22 @@ Stages are authored in natural units (`unit` = metres per local unit, `size` = f
 
 Crossfades come from the size ratio between neighbouring stages. A stage is gone by the time its child is framed, unless it sets `linger` (flat stages that stay underfoot).
 
+## Adding a chip
+
+Add an entry to `CHIPS` in `src/stages/chips.ts` (die sizes in mm, a place on its row's mat, a `node`, a `plan`) and its figures to `docs/facts.md`. The bench, menu, route and tests follow. A new process generation is an entry in `NODES`; `kind` picks nanosheets or fins.
+
+## Loading
+
+Only the opening stage compiles before the page appears. `Engine.warm()` then compiles the aimed route one stage at a time with `compileAsync`, and a stage stays hidden until it is ready. Keep `build` functions under about 50 ms, since they run on the main thread mid-session.
+
 ## Adding a stage
 
-1. Create `src/stages/<id>.ts` exporting a `StageDef`, and add it to `src/stages/index.ts`. Ruler, routing (`#/<id>`), preloading and tests pick it up from there.
+1. Create `src/stages/<name>.ts` exporting a `StageDef`, or a factory taking a `Slot` if every chip gets one. Register it in `index.ts` or `route.ts`. Ruler, routing (`#/<id>`), preloading and tests pick it up from there.
 2. Give the parent exactly one part with `enter: '<id>'`, and put `anchor` inside that part's box.
-3. Keep the parent-to-child width ratio between about 2 and 130. Past that the view goes empty, so add a stage between.
+3. Keep the parent-to-child width ratio between about 2 and 150. Past that the view goes empty, so add a stage between.
 4. Build with `kit` helpers (`boxes`, `balls`, `rods`, `packets`, `carriers`, `cloud`, `mesh`, `dimension`). Raw materials miss the stage fade and will pop.
 5. Return `controls` and `update(dt)` from `build` for anything interactive. Drive motion from `dt`, which is slowed for reduced-motion visitors.
-6. Run `npm run check`, then look at `shots/<id>-gpu.png` and at a transition such as `npm run shots -- <id>:2`.
+6. Run `npm run check`, then look at `shots/<id>-gpu.png` (slashes become dashes) and at a transition such as `npm run shots -- <id>:2`.
 
 Done means the check passes, you have looked at the stage and both transitions around it, and every number on screen is in `docs/facts.md`.
 
@@ -40,5 +52,6 @@ Done means the check passes, you have looked at the stage and both transitions a
 - Hash per-instance randoms inside `perBox(...)`. Hashing `aSeed` in the fragment stage turns interpolation error into speckle.
 - WebGPU allows 8 vertex buffers and `kit.boxes` uses 7. Pack new per-instance data into an existing attribute.
 - Fine procedural patterns must go through `lines()` or `resolvable()`, or they shimmer while zooming.
+- Browsers on Windows may ignore the request for the fast GPU, so the footer names the GPU in use. Check that line first when someone reports lag.
 - Software rendering runs at a few frames per second, so scripts wait on state (`chip.flying`), not on time. `window.chip` is the engine.
 - TSL is typed `any` in `kit.ts` on purpose: the published types reject valid node expressions.

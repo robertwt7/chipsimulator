@@ -1,10 +1,11 @@
 import { tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
-import type { Part, StageDef, Vec3 } from '../engine/types';
+import type { Box, StageDef, Vec3 } from '../engine/types';
+import type { Node, Slot } from './nodes';
 
 const S = 800;
 const DEVICE = 62;
-/** Pitch and thickness in nm. Rounded, representative values for a 2 nm-class stack. */
+/** Pitch and thickness in nm. Rounded, representative values for a 2 nm-class stack; other processes scale the pitch. */
 const LAYERS = [
   { pitch: 24, th: 24, via: 22, c: '#d8745c' },
   { pitch: 34, th: 30, via: 26, c: '#dd7f56' },
@@ -16,39 +17,49 @@ const LAYERS = [
   { pitch: 126, th: 112, via: 100, c: '#f2c86a' },
   { pitch: 160, th: 130, via: 0, c: '#f6d680' },
 ];
-let y = DEVICE;
-const STACK = LAYERS.map((l, k) => {
-  const y0 = y;
-  y += l.th + l.via;
-  // Each level is cut back further, so every one shows at the near corner.
-  return { ...l, y0, max: S - k * 118, alongX: k % 2 === 0 };
-});
-const strip = (k: number): Part['boxes'][number] => {
-  const l = STACK[k];
-  return [(l.max - S) / 2, l.y0 + l.th / 2, (l.max - S) / 2, l.max + S, l.th, l.max + S];
-};
 
-export const wires: StageDef = {
-  id: 'wires',
-  parent: 'logic',
+function stackFor(node: Node) {
+  let y = DEVICE;
+  return LAYERS.map((l, k) => {
+    // Coarser processes push the fine lower levels out; the upper ones were coarse already.
+    const pitch = Math.max(l.pitch, (l.pitch / 24) * node.metal * (k < 5 ? 1 : 0.75));
+    const y0 = y;
+    y += l.th + l.via;
+    // Each level is cut back further, so every one shows at the near corner.
+    return { ...l, pitch, y0, max: S - k * 118, alongX: k % 2 === 0 };
+  });
+}
+
+export const makeWires = (slot: Slot): StageDef => {
+  const { node } = slot;
+  const STACK = stackFor(node);
+  const strip = (k: number): Box => {
+    const l = STACK[k];
+    return [(l.max - S) / 2, l.y0 + l.th / 2, (l.max - S) / 2, l.max + S, l.th, l.max + S];
+  };
+  const cell = node.row * 1000;
+  return {
+  id: `${slot.chip}/wires`,
+  parent: slot.parent,
   title: 'Nine floors of copper',
   short: 'Wiring',
   unit: 1e-9,
   size: 2250,
-  anchor: [0, 0, 0],
+  model: `wires:${node.id}`,
+  anchor: slot.anchor,
   focus: [0, 380, 0],
   yaw: 0.78,
   pitch: 0.5,
   backdrop: ['#6a2a5c', '#170718'],
-  mainChild: 'cell',
+  mainChild: `${slot.chip}/cell`,
   story:
     'The transistors are the thin layer at the very bottom. Everything above is wiring, cut away in steps so you can see each floor. Lines alternate direction and join through vertical plugs. Low floors carry signals between neighbours; the thick upper ones carry power and long-distance traffic. The glass between the wires is left out, and real chips have more than a dozen floors.',
-  facts: [['Tightest wire spacing', 'about 24 nm'], ['Wire length in a modern chip', 'tens of kilometres or more'], ['Colour here', 'false: this is smaller than light']],
+  facts: [['Tightest wire spacing', `about ${node.metal} nm`], ['Wire length in a modern chip', 'tens of kilometres or more'], ['Colour here', 'false: this is smaller than light']],
   parts: [
-    { id: 'devices', name: 'Transistor layer', enter: 'cell', boxes: [[500, 30, 500, 330, 62, 330]], note: 'All the computing happens in this film, about 60 nm thick. Continue down to a single logic gate.' },
+    { id: 'devices', name: 'Transistor layer', enter: `${slot.chip}/cell`, boxes: [[500, 30, 500, 330, 62, 330]], note: 'All the computing happens in this film, about 60 nm thick. Continue down to a single logic gate.' },
     { id: 'top', name: 'Upper metal', boxes: [strip(8)], note: 'Thick wires have low resistance, so they carry power and signals that cross the whole core.' },
     { id: 'mid', name: 'Middle metal', boxes: [strip(5)], note: 'Connects gates tens of micrometres apart.' },
-    { id: 'low', name: 'First metal', boxes: [strip(0)], note: 'The finest wires on the chip, printed with extreme ultraviolet light. They are so thin that electrons scatter off the walls, which makes them a real speed limit.', facts: [['EUV wavelength', '13.5 nm']] },
+    { id: 'low', name: 'First metal', boxes: [strip(0)], note: 'The finest wires on the chip, at the limit of what light can print. They are so thin that electrons scatter off the walls, which makes them a real speed limit.' },
     { id: 'virus', name: 'Coronavirus', companion: true, boxes: [[720, 160, 130, 124, 124, 124]], note: 'About 100 nm across. That is about the width of two transistors side by side.' },
   ],
   build(kit) {
@@ -90,11 +101,11 @@ export const wires: StageDef = {
 
     kit.boxes([{ p: [0, -20, 0], s: [S * 2, 40, S * 2] }], { color: '#4d4a78', metal: 0.4, rough: 0.5 });
     const gates: BoxItem[] = [];
-    for (let x = -S + 24; x < S; x += 48)
-      for (let z = -S + 75; z < S; z += 150) {
+    for (let x = -S + node.gatePitch / 2; x < S; x += node.gatePitch)
+      for (let z = -S + cell / 2; z < S - cell / 3; z += cell) {
         // Leave room for the gate drawn in full by the next stage.
         if (Math.abs(x - 500) < 80 && Math.abs(z - 500) < 90) continue;
-        gates.push({ p: [x, 27, z], s: [15, 54, 138], c: '#7a62d8' });
+        gates.push({ p: [x, 27, z], s: [node.gateLength, 54, cell * 0.92], c: '#7a62d8' });
       }
     kit.boxes(gates, { metal: 0.5, rough: 0.4, edge: 0.25 });
 
@@ -116,4 +127,5 @@ export const wires: StageDef = {
       kit.balls(tips, { detail: 2 });
     });
   },
+};
 };

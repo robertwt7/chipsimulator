@@ -1,20 +1,28 @@
 import type { Engine } from './engine';
 import type { Part } from './types';
 
-/** Pointer, wheel and keyboard on the canvas. */
+/** Pointer and keyboard on the canvas, and the wheel everywhere: labels cover the very things people zoom into. */
 export function attachInput(engine: Engine, open: (p: Part) => void) {
   const el = engine.canvas;
   const down = new Map<number, { x: number; y: number }>();
   let moved = 0;
   let pinch = 0;
 
-  el.addEventListener(
+  /** The part at a point, counting a label as the part it names. */
+  const partUnder = (x: number, y: number, target?: EventTarget | null) => {
+    const id = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-part]')?.dataset.part;
+    return id ? engine.current.def.parts.find((p) => p.id === id) : engine.partAt(x, y);
+  };
+
+  addEventListener(
     'wheel',
     (e) => {
+      const panel = (e.target as HTMLElement).closest?.('.panel');
+      if (panel && panel.scrollHeight > panel.clientHeight && !e.ctrlKey) return;
       e.preventDefault();
       const px = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
       const k = e.ctrlKey ? 0.008 : 0.0016; // trackpad pinch arrives as ctrl+wheel with small deltas
-      engine.nudge(Math.max(-0.4, Math.min(0.4, px * k)), { x: e.clientX, y: e.clientY });
+      engine.nudge(Math.max(-0.4, Math.min(0.4, px * k)), () => partUnder(e.clientX, e.clientY, e.target));
     },
     { passive: false },
   );
@@ -44,7 +52,7 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     } else if (down.size === 2) {
       const [a, b] = [...down.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) engine.nudge(-Math.log10(d / pinch) * 1.6, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      if (pinch) engine.nudge(-Math.log10(d / pinch) * 1.6, () => partUnder((a.x + b.x) / 2, (a.y + b.y) / 2));
       pinch = d;
       moved = 99;
     }

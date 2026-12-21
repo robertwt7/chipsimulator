@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { BoxItem, Kit } from '../engine/kit';
 import type { Box, Vec3 } from '../engine/types';
+import type { Node } from './nodes';
 
 /** Box from corner extents, for floorplans drawn as [x0, z0, x1, z1]. */
 export const slab = (x0: number, z0: number, x1: number, z1: number, y0: number, h: number): Box => [
@@ -52,17 +53,8 @@ export function dna(kit: Kit, centre: Vec3, length: number, axis: 'x' | 'y') {
   kit.rods(rungs);
 }
 
-export interface GaaRow {
-  gates: number[];
-  /** Gate centres that carry a working transistor. */
-  z: number;
-  width: number;
-  epi: string;
-}
-
 /** Shared nanosheet dimensions, nm. Representative of published 2 nm-class devices. */
 export const NS = {
-  pitch: 48,
   gateLength: 14,
   spacer: 5,
   thickness: 5,
@@ -75,6 +67,15 @@ export const NS = {
 export function sheetBoxes(x0: number, x1: number, z: number, width: number): Box[] {
   return NS.sheetY.map((y) => [(x0 + x1) / 2, y, z, x1 - x0, NS.thickness, width]);
 }
+
+/** Fin height, nm. */
+export const FIN_H = 50;
+export function finBoxes(node: Node, x0: number, x1: number, z: number): Box[] {
+  return [-1, 1].map((s) => [(x0 + x1) / 2, FIN_H / 2, z + (s * node.finPitch) / 2, x1 - x0, FIN_H, node.body]);
+}
+/** The silicon a transistor conducts through: a stack of sheets, or a pair of fins. */
+export const bodyBoxes = (node: Node, x0: number, x1: number, z: number, width: number) =>
+  node.kind === 'finfet' ? finBoxes(node, x0, x1, z) : sheetBoxes(x0, x1, z, width);
 
 export const roundedPlate = (w: number, d: number, r: number, h: number) => {
   const s = new THREE.Shape();

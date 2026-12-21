@@ -31,25 +31,53 @@ const page = await open({ width: 1100, height: 700 });
 assert.equal(await stage(page), 'bench');
 await page.waitForFunction(() => window.chip.labelSpots().length > 3);
 
-let [x, y] = await where(page, 'wse');
-await page.mouse.click(x, y + 25);
-await page.waitForSelector('.part h2:text("Cerebras WSE-3")');
-step('clicking the 3D chip selects it');
-await page.mouse.click(x, y + 25);
-await arrive(page, 'wafer-die');
-step('clicking it again flies in');
+const nav = await page.evaluate(() => performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd);
+console.log(`      page usable ${Math.round(await page.evaluate(() => window.chipReadyAt) - nav)} ms after load, on a software renderer`);
 
-await page.evaluate(() => window.chip.flyTo('nanosheet'));
-await arrive(page, 'nanosheet');
+let [x, y] = await where(page, 'rtx-5090');
+await page.mouse.click(x, y + 6);
+await page.waitForSelector('.part h2:text("GeForce RTX 5090")');
+await page.waitForSelector('.actions .primary:text("Zoom into GeForce RTX 5090")');
+step('clicking a chip selects it and aims the zoom');
+await page.mouse.move(400, 200);
+for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -240);
+await arrive(page, 'rtx-5090');
+step('scrolling then goes to the clicked chip, wherever the pointer is');
+
+await page.keyboard.press('Home');
+await arrive(page, 'bench');
+await page.waitForFunction(() => window.chip.labelSpots().length > 3);
+[x, y] = await where(page, 'ryzen-9950x');
+await page.mouse.move(x, y + 4);
+for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -240);
+await page.waitForFunction(() => window.chip.path.some((s) => s.def.id === 'ryzen-9950x'), null, { timeout: 60_000 });
+assert.equal(await page.evaluate(() => window.chip.path[1].def.id), 'ryzen-9950x');
+step('with nothing selected, scrolling goes to the chip under the pointer');
+await page.keyboard.press('Home');
+await arrive(page, 'bench');
+// Labels cover the chips, so the wheel has to work over them and mean the chip they name.
+await page.locator('.tag', { hasText: 'NVIDIA H100' }).hover();
+for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -240);
+await arrive(page, 'h100');
+step('scrolling over a label goes to the chip it names');
+await page.keyboard.press('Home');
+await arrive(page, 'bench');
+await page.locator('.menu button', { hasText: 'Cerebras WSE-3' }).click();
+await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+await arrive(page, 'wse-3');
+step('the chip list selects and opens');
+
+await page.evaluate(() => window.chip.flyTo('a20-pro/transistor'));
+await arrive(page, 'a20-pro/transistor');
 step('hops branches through the bench');
-assert.equal(new URL(page.url()).hash, '#/nanosheet');
+assert.equal(new URL(page.url()).hash, '#/a20-pro/transistor');
 await page.locator('input[type=range]').fill('0');
-await page.waitForFunction(() => /^Off/.test(document.querySelector('.readout').textContent), null, { timeout: 60_000 });
+await page.waitForFunction(() => /^Off/.test(document.querySelector('.readout')?.textContent), null, { timeout: 60_000 });
 await page.screenshot({ path: 'shots/e2e-off.png', timeout: 120_000 });
 step('gate voltage slider turns the transistor off');
 
 await page.locator('.ruler-stops button', { hasText: 'One logic gate' }).click();
-await arrive(page, 'cell');
+await arrive(page, 'a20-pro/cell');
 await page.getByRole('switch', { name: 'Run a clock' }).click();
 const before = await page.getByRole('switch', { name: 'Input is 1' }).getAttribute('aria-checked');
 await page.locator('.tag', { hasText: 'Input' }).click();
@@ -58,12 +86,12 @@ step('clicking the input wire flips the inverter');
 
 await page.mouse.move(520, 350);
 for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -240);
-await page.waitForFunction(() => window.chip.current.def.id !== 'cell', null, { timeout: 60_000 });
+await page.waitForFunction(() => window.chip.current.def.id !== 'a20-pro/cell', null, { timeout: 60_000 });
 step(`wheel zooms (now at ${await stage(page)})`);
 await page.keyboard.press('Home');
 await arrive(page, 'bench');
 await page.keyboard.press('ArrowDown');
-await arrive(page, 'phone');
+await arrive(page, 'a20-pro');
 step('keyboard moves between stages');
 
 const yaw = () => page.evaluate(() => window.chip.camera.position.x);
@@ -85,14 +113,14 @@ await page.locator('.tag:visible', { hasText: 'Bank card' }).waitFor();
 step('familiar objects switch hides and shows them');
 
 await page.getByRole('button', { name: 'Play the descent' }).click();
-await page.waitForFunction(() => window.chip.current.def.id === 'phone', null, { timeout: 180_000 });
+await page.waitForFunction(() => window.chip.current.def.id === 'a20-pro', null, { timeout: 180_000 });
 await page.getByRole('button', { name: 'Stop' }).click();
 assert.equal(await page.evaluate(() => window.chip.touring), false);
 step('the tour descends and stops');
 await page.close();
 
-const phone = await open({ width: 390, height: 844 }, '#/channel');
-assert.equal(await stage(phone), 'channel');
+const phone = await open({ width: 390, height: 844 }, '#/a20-pro/channel');
+assert.equal(await stage(phone), 'a20-pro/channel');
 await phone.waitForTimeout(3000);
 const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 assert.ok(overflow <= 0, `page overflows by ${overflow}px`);

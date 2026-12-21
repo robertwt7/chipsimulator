@@ -1,26 +1,21 @@
-import type { StageDef } from '../engine/types';
-import { atom } from './atom';
+import type { StageDef, Vec3 } from '../engine/types';
 import { bench } from './bench';
-import { cell } from './cell';
-import { channel } from './channel';
-import { core } from './core';
+import { DIE_TOP } from './bench-layout';
+import { CHIPS } from './chips';
 import { i4004 } from './i4004';
-import { lattice } from './lattice';
-import { logic } from './logic';
-import { nanosheet } from './nanosheet';
-import { phone } from './phone';
+import { NODES } from './nodes';
 import { planar } from './planar';
-import { waferCores } from './wafer-cores';
+import { chipRoute, descend } from './route';
+import { WAFER_DOOR, waferCores } from './wafer-cores';
 import { waferDie } from './wafer-die';
-import { wires } from './wires';
 
-/** Add a stage here and set its `parent`; ruler, routing and preloading follow. */
 const all: StageDef[] = [
   bench,
-  phone, core, logic, wires, cell, nanosheet, channel, lattice, atom,
-  waferDie, waferCores,
+  ...CHIPS.flatMap((c) => chipRoute(c, [c.at[0] + c.dies[0].x, DIE_TOP, c.at[1] + c.dies[0].z] as Vec3)),
+  waferDie, waferCores, ...descend('wse-3', waferCores.id, WAFER_DOOR, NODES.n5),
   i4004, planar,
 ];
 
 export const ROOT = bench.id;
 export const registry = new Map(all.map((s) => [s.id, s]));
+if (registry.size !== all.length) throw new Error('Two stages share an id');

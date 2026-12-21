@@ -143,6 +143,7 @@ export class Engine {
   get gpu(): GpuInfo {
     const backend = this.renderer.backend as any;
     let name = '';
+    let raw = '';
     if (backend.isWebGPUBackend) {
       const i = backend.device?.adapterInfo;
       name = i ? i.description || [i.vendor, i.architecture].filter(Boolean).join(' ') : '';
@@ -150,11 +151,12 @@ export class Engine {
       const gl = backend.gl as WebGL2RenderingContext;
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
       name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      raw = name;
       name = /^ANGLE \([^,]+, ([^,(]+)/.exec(name)?.[1].trim() ?? name;
     }
     return {
       name: name || 'Unknown graphics',
-      software: /swiftshader|llvmpipe|software|basic render|lavapipe/i.test(name),
+      software: /swiftshader|llvmpipe|software|basic render|lavapipe|subzero/i.test(name + raw),
       integrated: /intel(?!.*arc)|radeon\(tm\) graphics|uhd|iris/i.test(name),
     };
   }
@@ -245,13 +247,13 @@ export class Engine {
   }
 
   /** Scroll or drag input: `decades` is negative to go deeper. */
-  nudge(decades: number, at?: { x: number; y: number }) {
+  nudge(decades: number, under?: () => Part | null | undefined) {
     this.stopTour();
     if (this.pending) return;
     // Zoom goes where the pointer is, unless something has been picked.
-    if (at && decades < 0 && !this.selected?.enter && this.width > this.current.width * 0.55) {
-      const under = this.partAt(at.x, at.y);
-      if (under?.enter) this.aim(under.enter);
+    if (under && decades < 0 && !this.selected?.enter && this.width > this.current.width * 0.55) {
+      const door = under()?.enter;
+      if (door) this.aim(door);
     }
     this.target = this.clampZ(this.target + decades);
   }

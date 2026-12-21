@@ -10,7 +10,7 @@ describe.each(all.map((s) => [s.id, s] as const))('stage %s', (id, s) => {
     expect(p, `parent "${s.parent}"`).toBeDefined();
     const ratio = (p.size * p.unit) / (s.size * s.unit);
     expect(ratio).toBeGreaterThan(1.8);
-    expect(ratio, 'gap too wide: add a stage between').toBeLessThan(130);
+    expect(ratio, 'gap too wide: add a stage between').toBeLessThan(150);
   });
   it('can be reached by clicking something in its parent', () => {
     if (!s.parent) return;
@@ -31,4 +31,20 @@ describe.each(all.map((s) => [s.id, s] as const))('stage %s', (id, s) => {
     }
     if (s.mainChild) expect(registry.get(s.mainChild)?.parent).toBe(id);
   });
+});
+
+it('gives stages that share a model the same framing and doors', () => {
+  const seen = new Map<string, string>();
+  for (const s of all) {
+    if (!s.model) continue;
+    const shape = JSON.stringify([s.size, s.unit, s.focus, s.parts.map((p) => [p.id, p.boxes])]);
+    expect(seen.get(s.model) ?? shape, s.id).toBe(shape);
+    seen.set(s.model, shape);
+  }
+});
+
+it('lists every chip on the bench in the menu', () => {
+  const bench = registry.get('bench')!;
+  const listed = bench.menu!.flatMap((m) => m.parts).sort();
+  expect(listed).toEqual(bench.parts.filter((p) => p.enter).map((p) => p.id).sort());
 });

@@ -2,9 +2,8 @@ import * as THREE from 'three/webgpu';
 import { hash21, perBox, tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { StageDef, Vec3 } from '../engine/types';
+import type { Slot } from './nodes';
 
-const ROW = 0.15;
-const CPP = 0.048;
 const HALF = 22;
 const SRAM = { x0: 3, x1: 11, z0: -10, z1: -1 };
 const KINDS: { c: string; w: [number, number]; p: number }[] = [
@@ -14,25 +13,30 @@ const KINDS: { c: string; w: [number, number]; p: number }[] = [
   { c: '#1b2050', w: [2, 5], p: 0.2 }, // filler
 ];
 
-export const logic: StageDef = {
-  id: 'logic',
-  parent: 'core',
+export const makeLogic = (slot: Slot): StageDef => {
+  const { node } = slot;
+  const ROW = node.row;
+  const CPP = node.gatePitch / 1000;
+  return {
+  id: `${slot.chip}/logic`,
+  parent: slot.parent,
   title: 'A sea of logic gates',
   short: 'Logic gates',
   unit: 1e-6,
-  size: 25,
-  anchor: [20, 32, -460],
+  size: 30,
+  model: `logic:${node.id}`,
+  anchor: slot.anchor,
   yaw: 0.55,
   pitch: 0.72,
   backdrop: ['#2b3584', '#090c26'],
-  mainChild: 'wires',
+  mainChild: `${slot.chip}/wires`,
   story:
     'Software chose the position of every one of these blocks. Each is a logic gate or a one-bit memory, all the same height so they can sit in rows and share power. The flashes are gates switching. We have lifted off the wiring above; on a real chip you would see only metal from here.',
-  facts: [['Row height', 'about 0.15 µm'], ['Gates in this view', 'about 30,000'], ['Green light, one wave', '0.55 µm, wider than most gates']],
+  facts: [['Row height', `about ${ROW.toFixed(2)} µm`], ['Transistors per µm²', `about ${node.density}`], ['Green light, one wave', '0.55 µm, wider than most gates']],
   parts: [
-    { id: 'spot', name: 'Wiring', enter: 'wires', boxes: [[0, 0.5, 0, 1.7, 0.85, 1.7]], note: 'Go here to put the metal back and see how these gates are joined together.' },
-    { id: 'sram', name: 'SRAM array', boxes: [[7, 0.06, -5.5, 8, 0.12, 9]], note: 'Memory built from logic transistors, six per bit. TSMC reports a cell of about 0.0175 µm² at 2 nm.', facts: [['Bits per mm²', 'about 38 million']] },
-    { id: 'rbc', name: 'Red blood cell', companion: true, boxes: [[-5.5, 1.15, 5.5, 7.5, 2.1, 7.5]], note: '7.5 µm across. It covers thousands of logic gates.', facts: [['Transistors beneath it', 'about 14,000']] },
+    { id: 'spot', name: 'Wiring', enter: `${slot.chip}/wires`, boxes: [[0, 0.5, 0, 1.7, 0.85, 1.7]], note: 'Go here to put the metal back and see how these gates are joined together.' },
+    { id: 'sram', name: 'SRAM array', boxes: [[7, 0.06, -5.5, 8, 0.12, 9]], note: 'Memory built from ordinary transistors, six per bit. It shrinks far more slowly than logic does, so newer chips spend more of their area on it.', facts: [['One bit', `about ${node.sram} µm²`]] },
+    { id: 'rbc', name: 'Red blood cell', companion: true, boxes: [[-5.5, 1.15, 5.5, 7.5, 2.1, 7.5]], note: '7.5 µm across. It covers thousands of transistors.', facts: [['Transistors beneath it', `about ${(Math.round((44.2 * node.density) / 100) * 100).toLocaleString('en-US')}`]] },
   ],
   build(kit) {
     kit.boxes([{ p: [0, -0.02, 0], s: [HALF * 2, 0.03, HALF * 2] }], { color: '#141a3c', rough: 0.7, edge: 0 });
@@ -81,4 +85,5 @@ export const logic: StageDef = {
       kit.mesh(new THREE.LatheGeometry(prof, 64), { color: '#c8202f', rough: 0.4, glow: t.color('#c8202f').mul(0.08) }, at);
     });
   },
+};
 };

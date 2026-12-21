@@ -1,22 +1,22 @@
 import * as THREE from 'three/webgpu';
 import { tsl as t } from '../engine/kit';
 import type { StageDef, Vec3 } from '../engine/types';
-import { A } from './shared';
+import type { Slot } from './nodes';
 
-const Q = -A / 4;
 /** Bohr radius, pm. */
 const A0 = 52.9;
 /** This atom sits on the B sublattice, so its bonds point the opposite way to BONDS. */
 const DIRS = [[-1, -1, -1], [-1, 1, 1], [1, -1, 1], [1, 1, -1]].map((d) => new THREE.Vector3(...(d as Vec3)).normalize());
 
-export const atom: StageDef = {
-  id: 'atom',
-  parent: 'lattice',
+export const makeAtom = (slot: Slot): StageDef => ({
+  id: `${slot.chip}/atom`,
+  parent: slot.parent,
   title: 'One silicon atom: the floor',
   short: 'One atom',
   unit: 1e-12,
   size: 560,
-  anchor: [Q, Q, Q],
+  model: 'atom',
+  anchor: slot.anchor,
   yaw: 0.5,
   pitch: 0.26,
   backdrop: ['#3a1c63', '#07030f'],
@@ -72,4 +72,4 @@ export const atom: StageDef = {
       },
     };
   },
-};
+});

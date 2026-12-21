@@ -33,7 +33,7 @@ await page.goto(url + (gpu ? '?offscreen' : '?webgl'));
 await page.waitForFunction(() => window.chip, null, { timeout: 240_000 });
 console.log('backend:', await page.evaluate(() => window.chip.backend));
 await mkdir('shots', { recursive: true });
-const ids = only.length ? only : await page.evaluate(() => [...window.chip.reg.keys()]);
+const ids = only.length ? only : await page.evaluate(() => [...window.chip.reg.values()].filter((s, i, all) => all.findIndex((o) => (o.model ?? o.id) === (s.model ?? s.id)) === i).map((s) => s.id));
 for (const id of ids) {
   // "a:0.3" stops at 0.3x stage a's width, for checking transitions.
   const [stage, k] = id.split(':');
@@ -41,8 +41,9 @@ for (const id of ids) {
     window.chip.jump(s);
     if (z) window.chip.scrubTo(window.chip.width * z);
   }, [stage, Number(k ?? 0)]);
-  if (!gpu) await page.waitForTimeout(k ? 5000 : 1800);
-  const path = `shots/${id.replace(':', '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
+  if (!gpu) await page.waitForFunction(() => window.chip.ready, null, { timeout: 120_000 });
+  if (!gpu) await page.waitForTimeout(k ? 5000 : 2500);
+  const path = `shots/${id.replace(/[:/]/g, '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
   if (gpu) {
     // No interface in these: they read the 3D image straight back from the GPU.
     const data = await page.evaluate(async () => {

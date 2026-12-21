@@ -1,61 +1,80 @@
 import * as THREE from 'three/webgpu';
 import { dieShade, tsl as t } from '../engine/kit';
 import type { Box, StageDef, Vec3 } from '../engine/types';
+import type { Slot } from './nodes';
 import { item, slab } from './shared';
 
 const H = 26;
-const B = (x0: number, z0: number, x1: number, z1: number, h = H) => slab(x0, z0, x1, z1, 0, h);
-const b: Record<string, Box> = {
-  predict: B(-960, -740, -560, -330),
-  l1i: B(-960, -310, -560, 160, 34),
-  decode: B(-960, 180, -560, 735),
-  rename: B(-540, -740, -250, -40),
-  rob: B(-540, -20, -250, 735),
-  int: B(-230, -740, 270, -180, 32),
-  sched: B(-230, -160, 270, 170),
-  simd: B(-230, 190, 270, 735, 32),
-  lsu: B(290, -740, 600, 735),
-  l1d: B(620, -740, 960, 240, 34),
-  mmu: B(620, 260, 960, 735),
-};
-const top = (k: string, dx = 0, dz = 0): Vec3 => [b[k][0] + dx, 62, b[k][2] + dz];
 
-export const core: StageDef = {
-  id: 'core',
-  parent: 'phone',
+/** Blocks of a processor core, drawn on a 1920 x 1480 sheet and stretched to the real tile. */
+function blocks(w: number, d: number) {
+  const kx = w / 1950;
+  const kz = d / 1500;
+  const B = (x0: number, z0: number, x1: number, z1: number, h = H) => slab(x0 * kx, z0 * kz, x1 * kx, z1 * kz, 0, h);
+  return {
+    predict: B(-960, -740, -560, -330),
+    l1i: B(-960, -310, -560, 160, 34),
+    decode: B(-960, 180, -560, 735),
+    rename: B(-540, -740, -250, -40),
+    rob: B(-540, -20, -250, 735),
+    int: B(-230, -740, 270, -180, 32),
+    sched: B(-230, -160, 270, 170),
+    simd: B(-230, 190, 270, 735, 32),
+    lsu: B(290, -740, 600, 735),
+    l1d: B(620, -740, 960, 240, 34),
+    mmu: B(620, 260, 960, 735),
+  } satisfies Record<string, Box>;
+}
+
+/** Where the logic stage opens: near the middle of the integer units. */
+export const coreDoor = (w: number, d: number): Vec3 => {
+  const b = blocks(w, d).int;
+  return [b[0], b[4], b[2]];
+};
+
+/** `w` and `d` are the core's size on its die, in µm. */
+export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
+  const b = blocks(w, d);
+  const cx = w / 1950;
+  const cz = d / 1500;
+  const top = (k: keyof typeof b, dx = 0, dz = 0): Vec3 => [b[k][0] + dx * cx, 62, b[k][2] + dz * cz];
+  return {
+  id: `${slot.chip}/core`,
+  parent: slot.parent,
   title: 'Inside one core',
   short: 'CPU core',
   unit: 1e-6,
-  size: 2350,
-  anchor: [-3.425, 0.051, -3.45],
+  size: Math.max(w * 1.2, d * 1.45),
+  model: `core:${w.toFixed(0)}x${d.toFixed(0)}`,
+  anchor: slot.anchor,
   yaw: 0.35,
   pitch: 0.82,
   backdrop: ['#1c4a72', '#071421'],
-  mainChild: 'logic',
+  mainChild: `${slot.chip}/logic`,
   linger: 1.6,
   story:
     'Follow the lights: instructions are fetched on the left, translated, queued, executed in the middle, and their results written to memory on the right. Hundreds are in flight at once, out of order, with the core guessing ahead. Most of this area exists to keep the small arithmetic units busy.',
-  facts: [['Size', 'about 2 × 1.5 mm'], ['Instructions in flight', 'hundreds'], ['Light travels in one tick', '7.5 cm']],
+  facts: [['Size as drawn', `${(w / 1000).toFixed(1)} × ${(d / 1000).toFixed(1)} mm`], ['Instructions in flight', 'hundreds'], ['Light travels in one tick', '7.5 cm']],
   parts: [
-    { id: 'int', name: 'Integer units', enter: 'logic', boxes: [b.int], note: 'Where adding, comparing and logic actually happen. A 64-bit addition finishes within one clock tick.' },
+    { id: 'int', name: 'Integer units', enter: `${slot.chip}/logic`, boxes: [b.int], note: 'Where adding, comparing and logic actually happen. A 64-bit addition finishes within one clock tick.' },
     { id: 'predict', name: 'Branch predictor', boxes: [b.predict], note: 'Guesses which way every “if” will go, before the answer is known. Modern ones are right well over 95% of the time.' },
     { id: 'l1i', name: 'Instruction cache', boxes: [b.l1i], note: 'The most recently used program code, a few ticks away.' },
     { id: 'decode', name: 'Decoder', boxes: [b.decode], note: 'Translates instructions into the internal steps the core can run, many per tick.' },
     { id: 'rob', name: 'Reorder buffer', boxes: [b.rob, b.rename], note: 'Lets work finish in any order while the program still sees results in the order it was written.' },
     { id: 'simd', name: 'Vector units', boxes: [b.simd], note: 'Arithmetic on several numbers at once, used for media, maths and AI.' },
     { id: 'l1d', name: 'Data cache', boxes: [b.l1d], note: 'The closest memory. A trip out to DRAM would cost hundreds of ticks.' },
-    { id: 'hair', name: 'Human hair', companion: true, boxes: [[0, 40, 900, 2300, 80, 80]], note: 'About 80 µm thick. About 1.5 million modern transistors would fit on its cut end.' },
+    { id: 'hair', name: 'Human hair', companion: true, boxes: [[0, 40, d / 2 + 150, w * 1.18, 80, 80]], note: `About 80 µm thick. About ${(0.005027 * slot.node.density).toFixed(1)} million transistors of this process would fit on its cut end.` },
   ],
   build(kit) {
     const m = { metal: 0.65, rough: 0.38 };
-    const add = (keys: string[], color: string, freqs: number[]) => {
+    const add = (keys: (keyof typeof b)[], color: string, freqs: number[]) => {
       const seed = t.attribute('aSeed', 'float');
       kit.boxes(keys.map((k) => item(b[k])), {
         color, ...m, shade: dieShade(freqs, 0.16),
         glow: t.color(color).mul(t.sin(kit.time.mul(2.4).add(seed.mul(20))).mul(0.5).add(0.5).pow(4)).mul(0.22),
       });
     };
-    kit.boxes([{ p: [0, 1, 0], s: [1950, 2, 1500] }], { color: '#1a2f42', rough: 0.6, edge: 0 });
+    kit.boxes([{ p: [0, 1, 0], s: [w, 2, d] }], { color: '#1a2f42', rough: 0.6, edge: 0 });
     add(['predict'], '#e8876a', [0.045, 0.16, 0.6, 2.4]);
     add(['l1i', 'l1d'], '#6d7ff0', [0.035, 0.2, 0.9, 4]);
     add(['decode', 'rename'], '#e3b04e', [0.04, 0.15, 0.55, 2.2]);
@@ -72,11 +91,12 @@ export const core: StageDef = {
     kit.packets(paths.flatMap((p) => p.slice(1).map((q, i) => ({ a: p[i], b: q, n: 7 }))), { size: 17, speed: 330, color: '#fff0b8' });
     kit.rods(paths.flatMap((p) => p.slice(1).map((q, i) => ({ a: p[i], b: q, r: 1.6 }))), { color: '#ffe8a8', glow: t.color('#ffe8a8').mul(0.25) });
     kit.companion(() => {
-      kit.mesh(new THREE.CylinderGeometry(40, 40, 2300, 32, 80).rotateZ(Math.PI / 2), {
+      kit.mesh(new THREE.CylinderGeometry(40, 40, w * 1.18, 32, 80).rotateZ(Math.PI / 2), {
         color: '#7a4a2c', rough: 0.55,
         // Overlapping scales, as on real hair.
         shade: (c) => c.mul(t.fract(t.positionLocal.x.div(26).add(t.sin(t.positionLocal.z.mul(0.12)).mul(0.4))).mul(0.5).add(0.6)),
-      }, [0, 40, 900]);
+      }, [0, 40, d / 2 + 150]);
     });
   },
+};
 };

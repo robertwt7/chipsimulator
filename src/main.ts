@@ -14,7 +14,7 @@ const app = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
 
 const bar = h('i');
-const loading = h('div', { class: 'loading', role: 'status' }, h('h1', {}, 'Chip Descent'), h('p', {}, 'Building every layer, from wafer to atom'), h('div', {}, bar));
+const loading = h('div', { class: 'loading', role: 'status' }, h('h1', {}, 'Chip Descent'), h('p', {}, 'Setting out the chips'), h('div', {}, bar));
 app.append(loading);
 
 async function start() {
@@ -36,22 +36,25 @@ async function start() {
   };
 
   const ruler = new Ruler(engine);
-  const panel = new Panel(engine, enter);
+  const panel = new Panel(engine, enter, open);
   const labels = new Labels(engine, open);
   const footer = new Footer(engine);
 
+  const fromHash = () => location.hash.replace(/^#\/?/, '');
+  if (registry.has(fromHash())) engine.jump(fromHash());
   await engine.init((k) => (bar.style.transform = `scaleX(${k})`));
   app.append(engine.canvas, labels.el, ruler.el, panel.el, footer.el);
   attachInput(engine, open);
 
   const layout = () => {
-    if (innerWidth > 860) engine.setInset(ruler.el.offsetWidth, panel.el.offsetWidth, 90);
+    if (innerWidth > 860) engine.setInset(ruler.el.offsetWidth, panel.el.offsetWidth, footer.el.offsetHeight - 30);
     else engine.setInset(0, 0, innerHeight * 0.46 + 90);
   };
   addEventListener('resize', layout);
+  // The footer grows when its text wraps, and the picture has to make room.
+  new ResizeObserver(layout).observe(footer.el);
   layout();
 
-  const fromHash = () => location.hash.replace(/^#\/?/, '');
   let lastHash = '';
   engine.onChange = () => {
     panel.render();
@@ -68,15 +71,15 @@ async function start() {
     labels.update();
     footer.update();
   };
-  if (registry.has(fromHash())) engine.jump(fromHash());
   addEventListener('hashchange', () => {
     if (registry.has(fromHash()) && fromHash() !== engine.current.def.id) engine.flyTo(fromHash());
   });
   panel.render();
   document.documentElement.dataset.backend = engine.backend;
   (window as unknown as { chip: Engine }).chip = engine; // for the console and scripts/shots.mjs
+  (window as unknown as { chipReadyAt: number }).chipReadyAt = performance.now();
   loading.classList.add('done');
-  setTimeout(() => loading.remove(), 900);
+  setTimeout(() => loading.remove(), 500);
 }
 
 start().catch((err) => {

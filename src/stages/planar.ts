@@ -15,7 +15,7 @@ export const planar: StageDef = {
   backdrop: ['#4c5a22', '#141a07'],
   story:
     'The same idea as today, 700 times longer. A voltage on the gate pulls charge to the surface beneath it and joins the two doped islands. The gate only controls the channel from above, which works until the channel gets short. Then current leaks underneath, and designers had to wrap the gate around it.',
-  facts: [['Gate length', '10 µm'], ['Gate length, 2 nm class', 'about 14 nm'], ['2 nm transistors that fit on this gate', 'about 78,000']],
+  facts: [['Gate length', '10 µm'], ['Gate length today', 'about 14 nm'], ['2 nm transistors that fit on this gate', 'about 78,000']],
   parts: [
     { id: 'gate', name: 'Gate', toggles: 'gate', boxes: [[0, 1.6, 0, 10, 2, 25]], note: 'Polysilicon, on a thin glass layer drawn thicker here so you can see it. Click to switch it.', facts: [['Size', '10 × 25 µm']] },
     { id: 'source', name: 'Source', boxes: [[-12, -0.9, 0, 14, 2.2, 25]], note: 'Silicon doped with boron, so it carries positive charge: missing electrons, called holes.' },

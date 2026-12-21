@@ -1,70 +1,69 @@
 import * as THREE from 'three/webgpu';
 import { dieShade, hash21, iridescence, lines, resolvable, tsl as t } from '../engine/kit';
-import type { StageDef } from '../engine/types';
+import type { StageDef, Vec3 } from '../engine/types';
+import { BOARD, DIE_TOP, I4004_AT } from './bench-layout';
+import { CHIPS, ROWS } from './chips';
+import { NODES } from './nodes';
 import { roundedPlate } from './shared';
 
 const DIE_W = 215 / 12;
 const DIE_D = 215 / 7;
 
+const [X4, Z4] = I4004_AT;
+
 export const bench: StageDef = {
   id: 'bench',
   parent: null,
-  title: 'The biggest chip ever made',
-  short: 'Chips on a bench',
+  title: 'The chips that run the world',
+  short: 'All chips',
   unit: 1e-3,
-  size: 450,
+  size: 720,
   anchor: [0, 0, 0],
-  focus: [50, 0, 0],
-  yaw: 0.32,
-  pitch: 0.86,
+  focus: [102, 0, 128],
+  yaw: 0.07,
+  pitch: 1.0,
   backdrop: ['#8a5a14', '#2a1704'],
-  mainChild: 'phone',
+  mainChild: 'a20-pro',
   story:
-    'The huge square is Cerebras’ WSE-3, the largest chip ever made: one piece of silicon cut from a whole wafer. The speck to its right is a 2 nm phone processor. Everything here sits at true relative size on a 1 cm grid, under the amber light chip factories use. Scroll to fall into the phone chip, or click any chip to choose it.',
-  facts: [
-    ['Wafer-scale chip', '46,225 mm²'],
-    ['Its transistors', '4 trillion'],
-    ['2 nm phone chip', 'about 98 mm²'],
-    ['First microprocessor', '12 mm², 2,300 transistors'],
+    'Every chip here is at true relative size on a 1 cm grid, from the largest ever made to phone chips smaller than a stamp. Point at one and scroll to fall into it. Every modern route ends at a single atom.',
+  facts: [],
+  menu: [
+    { heading: 'Largest ever made', parts: ['wse-3'] },
+    ...ROWS.map(({ group }) => ({ heading: group, parts: [...CHIPS.filter((c) => c.group === group).map((c) => c.id), ...(group === 'Older' ? ['i4004'] : [])] })),
   ],
+  captions: ROWS.map(({ group, x, z, w, d }) => ({ text: group, at: [x - w / 2 + 5, 0, z + d / 2 - 13] as Vec3 })),
   parts: [
     {
-      id: 'wse', name: 'Cerebras WSE-3', enter: 'wafer-die', boxes: [[0, 0.4, 0, 215, 0.8, 215]],
+      id: 'wse-3', name: 'Cerebras WSE-3', enter: 'wse-3', boxes: [[0, 0.4, 0, 215, 0.8, 215]],
       note: 'Normal chips are diced from a wafer by the hundred. This one is not diced at all: 84 dies stay joined and work as a single processor for training AI.',
-      facts: [['Side', '21.5 cm'], ['Process', 'TSMC 5 nm'], ['Cores', '900,000'], ['On-chip memory', '44 GB']],
+      facts: [['Area', '46,225 mm²'], ['Transistors', '4 trillion'], ['Cores', '900,000'], ['Process', 'TSMC 5 nm']],
     },
+    ...CHIPS.map((c) => ({
+      id: c.id, name: c.name, tag: c.tag, enter: c.id, note: c.note,
+      facts: [...c.facts, ['Transistor type', NODES[c.node].blurb] as [string, string]],
+      boxes: [[c.at[0], DIE_TOP / 2, c.at[1], c.pkg[0], DIE_TOP, c.pkg[1]]] as [[number, number, number, number, number, number]],
+    })),
     {
-      id: 'phone-chip', name: '2 nm phone chip', enter: 'phone', boxes: [[182, 0.75, -20, 14, 1.5, 13]],
-      note: 'Modelled on the Apple A20 Pro, made on TSMC’s N2 process and first sold in September 2026. Samsung’s Exynos 2600 reached 2 nm a few months earlier. This is where the main descent goes.',
-      facts: [['Die area', 'about 98 mm²'], ['Logic density, N2', 'about 313 million/mm²']],
-    },
-    {
-      id: 'gpu', name: 'NVIDIA H100', boxes: [[200, 1.5, -88, 55, 3, 55]],
-      note: 'The chip in the middle is close to the largest a lithography machine can print in one shot, 26 × 33 mm. The WSE-3 has about 57 times its area.',
-      facts: [['Die area', '814 mm²'], ['Transistors', '80 billion'], ['Process', 'TSMC 4N']],
-    },
-    {
-      id: '4004', name: 'Intel 4004', enter: 'i4004', boxes: [[222, 0.5, -20, 7.5, 1, 6]],
+      id: 'i4004', name: 'Intel 4004', enter: 'i4004', boxes: [[X4, 0.5, Z4, 7.5, 1, 6]],
       note: 'The first commercial microprocessor, from 1971. Its smallest lines were 10 µm wide, large enough to see in an ordinary microscope.',
       facts: [['Die', '3 × 4 mm'], ['Transistors', '2,300'], ['Clock', '740 kHz']],
     },
-    {
-      id: 'wafer', name: '300 mm wafer outline', boxes: [[0, 0.1, 142, 90, 0.4, 14]],
-      note: 'All modern chips are printed on round silicon wafers of this size. The WSE-3 is about the largest square that fits.',
-    },
-    { id: 'card', name: 'Bank card', companion: true, boxes: [[205, 0.4, 72, 85.6, 0.8, 54]], note: 'A standard card, 85.6 × 54 mm, for scale.' },
-    { id: 'rice', name: 'Grain of rice', companion: true, boxes: [[202, 1.1, 16, 7, 2.2, 2.4]], note: 'About 7 mm long. The Intel 4004 die is smaller than this.' },
+    { id: 'wafer', name: '300 mm wafer outline', boxes: [[0, 0.1, -142, 90, 0.4, 14]], note: 'All modern chips are printed on round silicon wafers of this size. The WSE-3 is about the largest square that fits.' },
+    { id: 'card', name: 'Bank card', companion: true, boxes: [[298, 0.4, -40, 85.6, 0.8, 54]], note: 'A standard card, 85.6 × 54 mm, for scale.' },
+    { id: 'rice', name: 'Grain of rice', companion: true, boxes: [[195, 1.1, 48, 7, 2.2, 2.4]], note: 'About 7 mm long. The Intel 4004 die is smaller than this.' },
   ],
   build(kit) {
     kit.mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), {
       color: '#6d5637', rough: 0.62, metal: 0.05, shadow: false,
       shade: (b) => {
         const p = t.positionLocal.xz;
-        const fine = t.max(lines(p.x.div(10), 0.008), lines(p.y.div(10), 0.008)).mul(0.35);
-        const bold = t.max(lines(p.x.div(100), 0.0025), lines(p.y.div(100), 0.0025)).mul(0.7);
+        const fine = t.max(lines(p.x.div(10), 0.008), lines(p.y.div(10), 0.008)).mul(0.22);
+        const bold = t.max(lines(p.x.div(100), 0.0025), lines(p.y.div(100), 0.0025)).mul(0.5);
         return b.mul(t.max(fine, bold).add(0.62));
       },
     });
+    // One mat per process row.
+    kit.boxes(ROWS.map(({ x, z, w, d, mat }) => ({ p: [x, 0.05, z] as Vec3, s: [w, 0.1, d] as Vec3, c: mat })), { rough: 0.8, edge: 0.25, shadow: false });
 
     // Wafer-scale engine: 12 x 7 dies, visible as blocks with thin seams.
     const pos = t.positionLocal;
@@ -86,24 +85,18 @@ export const bench: StageDef = {
 
     kit.mesh(new THREE.TorusGeometry(150, 0.35, 8, 256).rotateX(-Math.PI / 2), { color: '#ffd24a', glow: t.color('#ffd24a').mul(0.5), shadow: false }, [0, 0.2, 0]);
 
-    const board = { color: '#1d4a3a', rough: 0.6 };
-    const silicon = (tint: string, freqs: number[]) => ({ color: tint, metal: 0.85, rough: 0.3, shade: dieShade(freqs, 0.4) });
+    const board = kit.boxes(CHIPS.map((c) => ({ p: [c.at[0], BOARD / 2, c.at[1]] as Vec3, s: [c.pkg[0], BOARD, c.pkg[1]] as Vec3, c: c.board })), { rough: 0.6, edge: 0.3 });
+    board.receiveShadow = true;
+    const dies = CHIPS.flatMap((c) => c.dies.map((d) => ({ p: [c.at[0] + d.x, (BOARD + DIE_TOP) / 2, c.at[1] + d.z] as Vec3, s: [d.w, DIE_TOP - BOARD, d.d] as Vec3, c: d.tint })));
+    kit.boxes(dies, { metal: 0.85, rough: 0.3, edge: 0.3, shade: dieShade([0.5, 1.8, 5], 0.45) });
 
-    kit.mesh(roundedPlate(55, 55, 1.5, 2.2), board, [200, 0, -88]);
-    kit.mesh(new THREE.BoxGeometry(26, 0.8, 31.3), silicon('#6d7f9c', [0.4, 1.4]), [200, 2.6, -88]);
-    const hbm = [-1, 0, 1].flatMap((k) => [-1, 1].map((s) => ({ p: [200 + s * 19, 2.6, -88 + k * 11.5] as [number, number, number], s: [8, 0.8, 11] as [number, number, number], c: '#2b2f38' })));
-    kit.boxes(hbm, { metal: 0.5, rough: 0.4 });
-
-    kit.mesh(roundedPlate(14, 13, 0.4, 1), board, [182, 0, -20]);
-    kit.mesh(new THREE.BoxGeometry(10.2, 0.5, 9.63), silicon('#7aa3b8', [0.9, 3]), [182, 1.25, -20]);
-
-    kit.mesh(new THREE.BoxGeometry(7.5, 0.5, 6), { color: '#d9cfbd', rough: 0.8 }, [222, 0.25, -20]);
-    kit.mesh(new THREE.BoxGeometry(4, 0.5, 3), silicon('#a8a27c', [2, 6]), [222, 0.75, -20]);
+    kit.mesh(new THREE.BoxGeometry(7.5, 0.5, 6), { color: '#d9cfbd', rough: 0.8 }, [X4, 0.25, Z4]);
+    kit.mesh(new THREE.BoxGeometry(4, 0.5, 3), { color: '#a8a27c', metal: 0.85, rough: 0.3, shade: dieShade([2, 6], 0.4) }, [X4, 0.75, Z4]);
 
     kit.companion(() => {
-      kit.mesh(roundedPlate(85.6, 54, 3.2, 0.76), { color: '#a63d57', rough: 0.4 }, [205, 0, 72]);
-      kit.boxes([{ p: [176, 0.8, 70], s: [12, 0.12, 9.5], c: '#e8c05a' }], { metal: 0.9, rough: 0.3 });
-      kit.mesh(new THREE.SphereGeometry(1, 32, 20).scale(3.5, 1.1, 1.2), { color: '#f7efe0', rough: 0.5 }, [202, 1.1, 16]);
+      kit.mesh(roundedPlate(85.6, 54, 3.2, 0.76), { color: '#a63d57', rough: 0.4 }, [298, 0, -40]);
+      kit.boxes([{ p: [269, 0.8, -42], s: [12, 0.12, 9.5], c: '#e8c05a' }], { metal: 0.9, rough: 0.3 });
+      kit.mesh(new THREE.SphereGeometry(1, 32, 20).scale(3.5, 1.1, 1.2), { color: '#f7efe0', rough: 0.5 }, [195, 1.1, 48]);
     });
   },
 };

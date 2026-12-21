@@ -13,20 +13,31 @@ export class Footer {
   private analogy = h('p', { class: 'analogy' });
   private tour: HTMLButtonElement;
   private compare: HTMLButtonElement;
+  private gpu = h('p', { class: 'gpu' });
   private up: HTMLButtonElement;
   private down: HTMLButtonElement;
 
   constructor(private engine: Engine) {
     const b = (label: string, onclick: () => void) => h('button', { type: 'button', onclick }, label);
     this.up = b('Back out', () => engine.step(-1));
-    this.down = b('Go deeper', () => engine.step(1));
+    this.down = b('Zoom in', () => engine.step(1));
     this.down.className = 'primary';
     this.tour = b('Play the descent', () => (engine.touring ? engine.stopTour() : engine.startTour()));
     this.compare = b('Familiar objects', () => engine.setCompare(!engine.compare));
     this.el = h('footer', { class: 'footer' },
       h('div', { class: 'scalebar' }, this.len, this.bar, this.analogy),
       h('div', { class: 'actions' }, this.down, this.up, this.tour, this.compare),
+      this.gpu,
     );
+  }
+
+  private gpuLine(): string {
+    const { name, software, integrated } = this.engine.gpu;
+    const fps = this.engine.fps ? `, ${Math.round(this.engine.fps / 5) * 5} fps` : '';
+    const line = `Drawn by ${name} with ${this.engine.backend}${fps}.`;
+    if (software) return `${line} Your graphics card is not being used. Turn on hardware acceleration in the browser’s settings and restart it.`;
+    if (integrated) return `${line} If this computer has a faster graphics card, set the browser to “High performance” in Windows graphics settings.`;
+    return line;
   }
 
   update() {
@@ -37,6 +48,8 @@ export class Footer {
     set(this.len, formatLength(len));
     const big = (BIG_CHIP / mpp) * CSS_PX;
     set(this.analogy, big < 0.5 ? 'The wafer-scale chip is close to life size here.' : `Magnified this much, the wafer-scale chip would be ${formatLength(big, 2)} wide.`);
+    set(this.down, e.next ? `Zoom into ${e.next.short}` : 'Zoom in');
+    set(this.gpu, this.gpuLine());
     set(this.tour, e.touring ? 'Stop' : 'Play the descent');
     this.compare.setAttribute('aria-pressed', String(e.compare));
     this.up.disabled = e.current === e.path[0];

@@ -2,6 +2,7 @@ import { describeCurrent, relativeCurrent, VDD } from '../engine/fet';
 import { tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { RangeControl, StageDef, ToggleControl, Vec3 } from '../engine/types';
+import type { Slot } from './nodes';
 import { dna, NS, sheetBoxes } from './shared';
 
 const W = 30;
@@ -13,25 +14,26 @@ const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
 const L = NS.gateLength / 2;
 const SP = L + NS.spacer;
 
-export const nanosheet: StageDef = {
-  id: 'nanosheet',
-  parent: 'cell',
+export const makeNanosheet = (slot: Slot): StageDef => ({
+  id: `${slot.chip}/transistor`,
+  parent: slot.parent,
   title: 'One 2 nm transistor',
   short: 'Transistor',
   unit: 1e-9,
   size: 112,
-  anchor: [0, 0, -34],
+  model: `transistor:${slot.node.id}`,
+  anchor: slot.anchor,
   focus: [0, 22, 0],
   yaw: 0.4,
   pitch: 0.4,
   backdrop: ['#2f2c86', '#080722'],
-  mainChild: 'channel',
+  mainChild: `${slot.chip}/channel`,
   story:
     'Three ribbons of silicon, each about 5 nm thick, with the gate wrapped around all four sides. The front is cut away so you can see in. Move the gate voltage and watch electrons cross. Now look for something 2 nm long: there isn’t one. “2 nm” is the name of a generation, not a measurement.',
   facts: [['Gate length', 'about 14 nm'], ['Sheet thickness', 'about 5 nm'], ['Gate insulator', 'about 2 nm'], ['Pitch to the next gate', 'about 48 nm']],
   parts: [
     { id: 'gate', name: 'Gate', toggles: 'pulse', boxes: [[0, 31, -12, 14, 54, 20]], note: 'Metal that surrounds each sheet. Its voltage decides whether electrons can pass. Click to make it switch by itself.' },
-    { id: 'sheet', name: 'Silicon sheet', enter: 'channel', boxes: sheetBoxes(-SP, SP, 0, W), note: 'The channel. With the gate on every side there is nowhere for current to sneak past, so the switch closes properly even when it is this short.', facts: [['Thickness', 'about 5 nm'], ['Silicon atomic layers', 'about 37']] },
+    { id: 'sheet', name: 'Silicon sheet', enter: `${slot.chip}/channel`, boxes: sheetBoxes(-SP, SP, 0, W), note: 'The channel. With the gate on every side there is nowhere for current to sneak past, so the switch closes properly even when it is this short.', facts: [['Thickness', 'about 5 nm'], ['Silicon atomic layers', 'about 37']] },
     { id: 'highk', name: 'Gate insulator', boxes: NS.sheetY.map((y) => [0, y, 5, 14, 8.6, 8]), note: 'Hafnium oxide over a whisper of glass. It must block current but pass the electric field.' },
     { id: 'spacer', name: 'Inner spacer', boxes: [[-9.5, 20.5, -4, 5, 8, 22], [9.5, 20.5, -4, 5, 8, 22]], note: 'Insulating plugs that keep the gate from touching the source and drain.' },
     { id: 'source', name: 'Source', boxes: [[-24, 27, 0, 22, 48, 36]], note: 'Silicon packed with phosphorus, which gives it spare electrons. They start here.' },
@@ -98,4 +100,4 @@ export const nanosheet: StageDef = {
       },
     };
   },
-};
+});

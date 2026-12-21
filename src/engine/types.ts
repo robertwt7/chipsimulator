@@ -14,7 +14,7 @@ export interface Part {
   boxes: Box[];
   /** Stage to fly to when this part is opened. Must be a child of the owning stage. */
   enter?: string;
-  /** Muted text after the name on its label. */
+  /** Shorter name for the floating label. */
   tag?: string;
   /** Set false to keep the part clickable without a floating label. */
   label?: boolean;

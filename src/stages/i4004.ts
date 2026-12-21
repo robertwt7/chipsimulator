@@ -1,6 +1,7 @@
 import { dieShade } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { StageDef, Vec3 } from '../engine/types';
+import { I4004_ANCHOR } from './bench-layout';
 import { item, slab } from './shared';
 
 const Y = 0.012;
@@ -19,7 +20,7 @@ export const i4004: StageDef = {
   short: 'Intel 4004',
   unit: 1e-3,
   size: 4.9,
-  anchor: [222, 1.0, -20],
+  anchor: I4004_ANCHOR,
   yaw: 0.35,
   pitch: 0.85,
   backdrop: ['#75571d', '#231604'],

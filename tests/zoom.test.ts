@@ -5,8 +5,13 @@ import type { Part } from '../src/engine/types';
 import { formatLength, niceLength } from '../src/engine/units';
 import { currentIndex, focusAt, pathThrough, visibility } from '../src/engine/zoom';
 import { registry, ROOT } from '../src/stages';
+import { CHIPS } from '../src/stages/chips';
 
 const leaves = [...registry.values()].filter((s) => !s.mainChild).map((s) => s.id);
+
+it('takes every modern chip down to an atom', () => {
+  expect(leaves.filter((id) => id.endsWith('/atom')).length).toBe(CHIPS.length + 1);
+});
 const sweep = (path: ReturnType<typeof pathThrough>, n = 4000) => {
   const a = Math.log10(path[0].width);
   const b = Math.log10(path[path.length - 1].width);

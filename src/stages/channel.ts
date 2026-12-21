@@ -1,34 +1,41 @@
 import type { StageDef, Vec3 } from '../engine/types';
+import type { Slot } from './nodes';
 import { A, dna, siliconSites } from './shared';
 
 const X = 6.6;
-const T = 5;
 const Z = 1.95;
 const IL = 0.8;
 const HK = 1.7;
 
-export const channel: StageDef = {
-  id: 'channel',
-  parent: 'nanosheet',
-  title: 'This is what 2 nm looks like',
-  short: '2 nm, true size',
+export const makeChannel = (slot: Slot): StageDef => {
+  const { node } = slot;
+  const T = node.body;
+  const fin = node.kind === 'finfet';
+  const layers = Math.round(node.nm / (A / 4));
+  const body = fin ? 'fin' : 'sheet';
+  return {
+  id: `${slot.chip}/channel`,
+  parent: slot.parent,
+  title: `This is what ${node.nm} nm looks like`,
+  short: `${node.nm} nm, true size`,
   unit: 1e-9,
-  size: 15,
-  anchor: [0, 28, 12],
+  size: Math.max(15, T + 10.5),
+  model: `channel:${node.id}`,
+  anchor: slot.anchor,
   yaw: 0.42,
   pitch: 0.2,
   backdrop: ['#1c3f96', '#050c26'],
-  mainChild: 'lattice',
+  mainChild: `${slot.chip}/lattice`,
   story:
-    'A slice through one silicon sheet. Every ball is an atom. The yellow bar is exactly 2 nm: about 15 layers of silicon, or the width of the DNA strand beside it. At this size materials are counted, not measured. One atom out of place changes how a transistor behaves.',
-  facts: [['2 nm in silicon', 'about 15 atomic layers'], ['Sheet shown', '5 nm thick'], ['Atoms under one gate, per sheet', 'about 100,000']],
+    `${fin ? 'A slice through one silicon fin, laid on its side.' : 'A slice through one silicon sheet.'} Every ball is an atom. The yellow bar is exactly ${node.nm} nm, about ${layers} layers of silicon. The DNA strand beside it is 2 nm wide. At this size materials are counted, not measured, and one atom out of place can change how a transistor behaves.`,
+  facts: [[`${node.nm} nm in silicon`, `about ${layers} atomic layers`], [fin ? 'Fin shown' : 'Sheet shown', `${T} nm thick`], [`Atoms under one gate, per ${body}`, `about ${(Math.round((node.gateLength * (fin ? 50 : 30) * T * 50) / 1e4) * 1e4).toLocaleString('en-US')}`]],
   parts: [
-    { id: 'bar', name: 'Exactly 2 nm', boxes: [[-X / 2 - 0.7, 0, Z / 2, 0.55, 2, 0.3]], note: 'The number on the box. Nothing in the transistor has this length by design, but it is a fair picture of the scale engineers now control.' },
-    { id: 'si', name: 'Silicon crystal', enter: 'lattice', boxes: [[0, 0, 0, X, T, Z]], note: 'One unbroken crystal, the same pattern repeated in every direction. Electrons slip through it because it is so regular.', facts: [['Atoms per nm³', '50']] },
+    { id: 'bar', name: `Exactly ${node.nm} nm`, boxes: [[-X / 2 - 0.7, 0, Z / 2, 0.55, node.nm, 0.3]], note: 'The number on the box. Nothing in the transistor has this length by design, but it is a fair picture of the scale engineers now control.' },
+    { id: 'si', name: 'Silicon crystal', enter: `${slot.chip}/lattice`, boxes: [[0, 0, 0, X, T, Z]], note: 'One unbroken crystal, the same pattern repeated in every direction. Electrons slip through it because it is so regular.', facts: [['Atoms per nm³', '50']] },
     { id: 'il', name: 'Glass, 0.8 nm', boxes: [[0, T / 2 + IL / 2, 0, X, IL, Z]], note: 'A few atoms of silicon dioxide. It smooths the join between crystal and insulator. Unlike the crystal, it has no order.' },
     { id: 'hk', name: 'Hafnium oxide', boxes: [[0, T / 2 + IL + HK / 2, 0, X, HK, Z]], note: 'Passes the gate’s electric field as if it were much thinner than it is. A glass layer this effective would be so thin that electrons would tunnel straight through.' },
     { id: 'tin', name: 'Gate metal', boxes: [[0, T / 2 + IL + HK + 0.55, 0, X, 1.1, Z]], note: 'Titanium nitride. Small changes in this layer set the voltage at which the transistor turns on.' },
-    { id: 'dna', name: 'DNA strand', companion: true, boxes: [[5.1, 0, 0, 2.1, 10, 2.1]], note: 'Also 2 nm wide. We now build at the scale living things do.' },
+    { id: 'dna', name: 'DNA strand', companion: true, boxes: [[5.1, 0, 0, 2.1, 10, 2.1]], note: 'Exactly 2 nm wide. We now build at the scale living things do.' },
   ],
   build(kit) {
     type Ball = { p: Vec3; r: number; c: string };
@@ -37,9 +44,20 @@ export const channel: StageDef = {
     // Amorphous layers: random packing with a minimum gap (dart throwing).
     const pack = (y0: number, h: number, count: number, gap: number, pick: () => { r: number; c: string }): Ball[] => {
       const out: Ball[] = [];
+      const cells = new Map<string, Vec3[]>();
+      const cellOf = (v: number) => Math.floor(v / gap);
       for (let tries = 0; out.length < count && tries < count * 25; tries++) {
         const p: Vec3 = [(kit.rand() - 0.5) * X, y0 + kit.rand() * h, (kit.rand() - 0.5) * Z];
-        if (out.every((o) => (o.p[0] - p[0]) ** 2 + (o.p[1] - p[1]) ** 2 + (o.p[2] - p[2]) ** 2 > gap * gap)) out.push({ p, ...pick() });
+        const [i, j, k] = p.map(cellOf);
+        let free = true;
+        for (let n = 0; n < 27 && free; n++) {
+          const near = cells.get(`${i + (n % 3) - 1},${j + (Math.floor(n / 3) % 3) - 1},${k + Math.floor(n / 9) - 1}`);
+          free = !near?.some((q) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2 <= gap * gap);
+        }
+        if (!free) continue;
+        const key = `${i},${j},${k}`;
+        cells.set(key, [...(cells.get(key) ?? []), p]);
+        out.push({ p, ...pick() });
       }
       return out;
     };
@@ -58,9 +76,10 @@ export const channel: StageDef = {
     }
     kit.balls(amorphous, { detail: 2, jitter: 0.008 });
     kit.balls(metal, { detail: 2, metal: 0.7, jitter: 0.006 });
-    kit.dimension([-X / 2 - 0.7, -1, Z / 2], [-X / 2 - 0.7, 1, Z / 2], 0.035);
+    kit.dimension([-X / 2 - 0.7, -node.nm / 2, Z / 2], [-X / 2 - 0.7, node.nm / 2, Z / 2], 0.035);
     kit.companion(() => dna(kit, [5.1, 0, 0], 10, 'y'));
   },
+};
 };
 
 /** Offset, in nm, that lands the next stage on a whole unit cell near the front. */

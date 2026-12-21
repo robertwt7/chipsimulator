@@ -1,5 +1,5 @@
 import type { Engine } from '../engine/engine';
-import type { Control, Fact, Part } from '../engine/types';
+import type { Control, Fact, Part, StageDef } from '../engine/types';
 import { h } from './dom';
 
 const factList = (facts: Fact[]) =>
@@ -12,7 +12,7 @@ export class Panel {
   private toggles: [HTMLElement, () => boolean][] = [];
   private stageId = '';
 
-  constructor(private engine: Engine, private enter: (p: Part) => void) {}
+  constructor(private engine: Engine, private enter: (p: Part) => void, private open: (p: Part) => void) {}
 
   render() {
     const { current, selected } = this.engine;
@@ -26,22 +26,37 @@ export class Panel {
         h('section', { class: 'part' },
           h('h2', {}, selected.name),
           h('p', {}, selected.note),
+          selected.enter ? h('p', { class: 'hint' }, 'Zoom is aimed here. Scroll in, or click again.') : null,
           selected.facts ? factList(selected.facts) : null,
           h('div', { class: 'row' },
             selected.enter
-              ? h('button', { type: 'button', class: 'primary', onclick: () => this.enter(selected) }, `Zoom into ${this.engine.reg.get(selected.enter)!.short.toLowerCase()}`)
+              ? h('button', { type: 'button', class: 'primary', onclick: () => this.enter(selected) }, 'Zoom in')
               : null,
             h('button', { type: 'button', onclick: () => this.engine.select(null) }, 'Close'),
           ),
         ),
       );
     } else {
-      body.push(h('p', { class: 'story' }, def.story), factList(def.facts));
+      body.push(h('p', { class: 'story' }, def.story), def.facts.length ? factList(def.facts) : null);
+      if (def.menu) body.push(this.menu(def));
     }
     if (this.engine.controls.length) body.push(h('section', { class: 'controls' }, ...this.engine.controls.map((c) => this.control(c))));
     this.el.replaceChildren(...body.filter((n): n is Node => !!n));
     if (this.stageId !== def.id) this.el.scrollTop = 0;
     this.stageId = def.id;
+  }
+
+  private menu(def: StageDef): Node {
+    const rows = def.menu!.map(({ heading, parts }) =>
+      h('div', {},
+        h('h3', {}, heading),
+        h('ul', {}, ...parts.map((id) => {
+          const p = def.parts.find((q) => q.id === id)!;
+          return h('li', {}, h('button', { type: 'button', onclick: () => this.open(p) }, p.name));
+        })),
+      ),
+    );
+    return h('div', { class: 'menu' }, ...rows);
   }
 
   private control(c: Control): Node {

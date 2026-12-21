@@ -3,9 +3,12 @@ import type { StageDef, Vec3 } from '../engine/types';
 
 const P = 227;
 
+/** Where the logic stage opens, on top of the middle core's arithmetic block. */
+export const WAFER_DOOR: Vec3 = [56, 20, 34];
+
 export const waferCores: StageDef = {
-  id: 'wafer-cores',
-  parent: 'wafer-die',
+  id: 'wse-3/cores',
+  parent: 'wse-3',
   title: 'A sheet of tiny computers',
   short: 'Wafer cores',
   unit: 1e-6,
@@ -14,12 +17,14 @@ export const waferCores: StageDef = {
   yaw: 0.6,
   pitch: 0.72,
   backdrop: ['#5a1e3c', '#1a0814'],
+  mainChild: 'wse-3/logic',
+  linger: 1.6,
   story:
-    'Every core talks only to its four neighbours. Data hops from router to router across the wafer like foot traffic on a street grid, and nothing has to leave the silicon. This branch ends here: zoom out and choose the 2 nm phone chip to go all the way to atoms.',
+    'Every core talks only to its four neighbours. Data hops from router to router across the wafer like foot traffic on a street grid, and nothing has to leave the silicon.',
   facts: [['Core pitch', 'about 0.23 mm'], ['Memory per core', '48 KB'], ['Human hair', '80 µm, a third of a core']],
   parts: [
     { id: 'sram', name: 'Core memory', boxes: [[-45, 9, 0, 104, 14, 196]], note: 'About half of each core is SRAM. Keeping weights beside the arithmetic avoids trips to outside memory, the slow step in most AI hardware.' },
-    { id: 'compute', name: 'Arithmetic', boxes: [[56, 11, 34, 82, 18, 128]], note: 'Multiply-and-add units, working on several numbers per clock cycle.' },
+    { id: 'compute', name: 'Arithmetic', enter: 'wse-3/logic', boxes: [[56, 11, 34, 82, 18, 128]], note: 'Multiply-and-add units, working on several numbers per clock cycle.' },
     { id: 'router', name: 'Router', boxes: [[56, 14, -70, 82, 24, 56]], note: 'Five ports: north, south, east, west, and the core itself.' },
   ],
   build(kit) {

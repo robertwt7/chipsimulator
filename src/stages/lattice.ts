@@ -1,28 +1,32 @@
 import { tsl as t } from '../engine/kit';
 import type { StageDef, ToggleControl, Vec3 } from '../engine/types';
 import { A, BONDS, siliconSites } from './shared';
-import { FRONT_CELL } from './channel';
+import type { Slot } from './nodes';
 
 const H = A / 2;
 const Q = A / 4;
 
-export const lattice: StageDef = {
-  id: 'lattice',
-  parent: 'channel',
+/** The atom the last stage zooms into. */
+export const ATOM_SITE: Vec3 = [-Q, -Q, -Q];
+
+export const makeLattice = (slot: Slot): StageDef => ({
+  id: `${slot.chip}/lattice`,
+  parent: slot.parent,
   title: 'The pattern silicon repeats',
   short: 'Crystal',
   unit: 1e-9,
   size: 1.55,
-  anchor: FRONT_CELL,
+  model: 'lattice',
+  anchor: slot.anchor,
   yaw: 0.38,
   pitch: 0.3,
   backdrop: ['#14557e', '#04101c'],
-  mainChild: 'atom',
+  mainChild: `${slot.chip}/atom`,
   story:
     'Every silicon atom holds hands with four others, and this cube repeats millions of times across a chip without a mistake. Pure silicon barely conducts. Swap one atom for phosphorus, which has one more electron, and that spare electron is free to move. That swap, called doping, is what makes silicon useful.',
-  facts: [['Cube edge', '0.543 nm'], ['Bond length', '0.235 nm'], ['Cubes across 2 nm', 'under 4']],
+  facts: [['Cube edge', '0.543 nm'], ['Bond length', '0.235 nm'], [`Cubes across ${slot.node.nm} nm`, `about ${(slot.node.nm / A).toFixed(1)}`]],
   parts: [
-    { id: 'atom', name: 'Silicon atom', enter: 'atom', boxes: [[-Q, -Q, -Q, 0.13, 0.13, 0.13]], note: 'The last thing to zoom into. A transistor cannot be made from less than whole atoms.' },
+    { id: 'atom', name: 'Silicon atom', enter: `${slot.chip}/atom`, boxes: [[-Q, -Q, -Q, 0.13, 0.13, 0.13]], note: 'The last thing to zoom into. A transistor cannot be made from less than whole atoms.' },
     { id: 'dopant', name: 'Swap this atom', toggles: 'dope', boxes: [[Q, Q, -Q, 0.14, 0.14, 0.14]], note: 'Click to replace it with phosphorus. In a heavily doped source or drain, a few atoms in every hundred are swapped.' },
     { id: 'cube', name: 'Unit cell', label: false, boxes: [[0, 0, 0, A, A, A]], note: 'The smallest cube that rebuilds the whole crystal when you stack copies of it. It holds eight atoms once shared corners and faces are counted.' },
     { id: 'edge', name: '0.543 nm', boxes: [[0, -H - 0.07, H, A, 0.04, 0.04]], note: 'The lattice constant of silicon, one of the most precisely measured lengths there is.' },
@@ -72,4 +76,4 @@ export const lattice: StageDef = {
       },
     };
   },
-};
+});
