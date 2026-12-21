@@ -1,0 +1,70 @@
+// Renders stages headlessly and fails on any console error.
+// Usage: npm run shots -- [stage ids...] [--gpu] [--size=1440x900] [--url=http://...]
+import { mkdir, writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const args = process.argv.slice(2);
+const flag = (k) => args.find((a) => a.startsWith(`--${k}`))?.split('=')[1];
+const gpu = args.includes('--gpu');
+const [width, height] = (flag('size') ?? '1440x900').split('x').map(Number);
+const only = args.filter((a) => !a.startsWith('--'));
+
+let server;
+let url = flag('url');
+if (!url) {
+  server = await createServer({ server: { port: 0 }, logLevel: 'error' });
+  await server.listen();
+  url = server.resolvedUrls.local[0];
+}
+const browser = await chromium.launch({
+  channel: gpu ? 'chromium' : undefined,
+  args: gpu
+    ? // Compositing must go through Vulkan too, or headless Chromium drops the WebGPU device.
+      ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--use-webgpu-adapter=swiftshader', '--disable-gpu-watchdog', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan']
+    : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const page = await browser.newPage({ viewport: { width, height } });
+const errors = [];
+page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message') && errors.push(`${m.type()}: ${m.text()}`));
+page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+
+await page.goto(url + (gpu ? '?offscreen' : '?webgl'));
+await page.waitForFunction(() => window.chip, null, { timeout: 240_000 });
+console.log('backend:', await page.evaluate(() => window.chip.backend));
+await mkdir('shots', { recursive: true });
+const ids = only.length ? only : await page.evaluate(() => [...window.chip.reg.keys()]);
+for (const id of ids) {
+  // "a:0.3" stops at 0.3x stage a's width, for checking transitions.
+  const [stage, k] = id.split(':');
+  await page.evaluate(([s, z]) => {
+    window.chip.jump(s);
+    if (z) window.chip.scrubTo(window.chip.width * z);
+  }, [stage, Number(k ?? 0)]);
+  if (!gpu) await page.waitForTimeout(k ? 5000 : 1800);
+  const path = `shots/${id.replace(':', '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
+  if (gpu) {
+    // No interface in these: they read the 3D image straight back from the GPU.
+    const data = await page.evaluate(async () => {
+      const { width, height, data } = await window.chip.capture();
+      const c = new OffscreenCanvas(width, height);
+      const img = new ImageData(width, height);
+      const stride = data.length / height; // rows may be padded
+      for (let y = 0; y < height; y++) img.data.set(data.subarray(y * stride, y * stride + width * 4), y * width * 4);
+      c.getContext('2d').putImageData(img, 0, 0);
+      const bytes = new Uint8Array(await (await c.convertToBlob()).arrayBuffer());
+      let s = '';
+      for (const b of bytes) s += String.fromCharCode(b);
+      return btoa(s);
+    });
+    await writeFile(path, Buffer.from(data, 'base64'));
+  } else await page.screenshot({ path, timeout: 120_000 });
+  console.log('shot', id);
+}
+await browser.close();
+await server?.close();
+const uniq = [...new Set(errors)];
+if (uniq.length) {
+  console.log(uniq.slice(0, 20).join('\n').slice(0, 6000));
+  process.exitCode = 1;
+}

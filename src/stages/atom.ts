@@ -1,0 +1,75 @@
+import * as THREE from 'three/webgpu';
+import { tsl as t } from '../engine/kit';
+import type { StageDef, Vec3 } from '../engine/types';
+import { A } from './shared';
+
+const Q = -A / 4;
+/** Bohr radius, pm. */
+const A0 = 52.9;
+/** This atom sits on the B sublattice, so its bonds point the opposite way to BONDS. */
+const DIRS = [[-1, -1, -1], [-1, 1, 1], [1, -1, 1], [1, 1, -1]].map((d) => new THREE.Vector3(...(d as Vec3)).normalize());
+
+export const atom: StageDef = {
+  id: 'atom',
+  parent: 'lattice',
+  title: 'One silicon atom: the floor',
+  short: 'One atom',
+  unit: 1e-12,
+  size: 560,
+  anchor: [Q, Q, Q],
+  yaw: 0.5,
+  pitch: 0.26,
+  backdrop: ['#3a1c63', '#07030f'],
+  story:
+    'There is no surface here, only the places its 14 electrons are likely to be. Four outer ones reach toward the neighbouring atoms and form the bonds that hold the crystal together. You cannot build a wire thinner than one of these. From the big chip on the bench to here is a factor of about a billion.',
+  facts: [['Electrons', '14'], ['Distance to a neighbour', '235 pm'], ['Nucleus', 'about 75,000 times smaller than this view']],
+  parts: [
+    { id: 'valence', name: 'Bonding electrons', boxes: [[68, 68, -68, 84, 84, 84]], note: 'Four electrons, gathered along four bonds that point at the corners of a tetrahedron. Everything a transistor does, it does with electrons like these.' },
+    { id: 'core', name: 'Inner electrons', boxes: [[0, 0, 0, 90, 90, 90]], note: 'Ten electrons held so tightly that they take no part in chemistry or current.' },
+    { id: 'nucleus', name: 'Nucleus', boxes: [[0, 0, 0, 12, 12, 12]], label: false, note: 'Drawn enormously oversized. At true scale it would be far smaller than a pixel, yet it holds 99.97% of the mass.' },
+  ],
+  build(kit) {
+    const pts: { p: Vec3; c: THREE.Color; r: number }[] = [];
+    const dir = () => {
+      const z = kit.rand() * 2 - 1;
+      const a = kit.rand() * Math.PI * 2;
+      const s = Math.sqrt(1 - z * z);
+      return new THREE.Vector3(s * Math.cos(a), z, s * Math.sin(a));
+    };
+    // Slater orbitals: r^2 R^2 is a gamma distribution, so a sum of exponentials samples it.
+    const radius = (n: number, zeff: number) => {
+      let g = 0;
+      for (let i = 0; i < 2 * n + 1; i++) g -= Math.log(1 - kit.rand());
+      return (g * n * A0) / (2 * zeff);
+    };
+    const shell = (count: number, n: number, zeff: number, color: string, r: number) => {
+      const c = new THREE.Color(color);
+      for (let i = 0; i < count; i++) pts.push({ p: dir().multiplyScalar(radius(n, zeff)).toArray() as Vec3, c, r });
+    };
+    shell(1500, 1, 13.7, '#fff2c0', 4);
+    shell(7000, 2, 9.9, '#ff7ac8', 8);
+    // Outer electrons. Four full sp3 lobes would sum to a plain sphere; in the
+    // crystal they pile up between neighbouring atoms, so sample that instead.
+    const warm = new THREE.Color('#5fb8ff');
+    const cool = new THREE.Color('#8f7bff');
+    for (const axis of DIRS)
+      for (let i = 0; i < 6500; i++) {
+        let d = dir();
+        const loose = kit.rand() < 0.22;
+        while (!loose && kit.rand() > Math.max(0, d.dot(axis)) ** 9) d = dir();
+        const gauss = kit.rand() + kit.rand() + kit.rand() - 1.5;
+        const rad = loose ? radius(3, 4.3) * 0.9 : 117 + gauss * 90;
+        pts.push({ p: d.multiplyScalar(rad).toArray() as Vec3, c: warm.clone().lerp(cool, kit.rand()), r: loose ? 9 : 10 });
+      }
+    const cloud = kit.cloud(pts, 0.17);
+    kit.balls([{ p: [0, 0, 0], r: 3.5, c: '#ffffff' }], { glow: t.color('#ffb04a').mul(6), detail: 4, shadow: false });
+    // Stubs toward the four neighbours, so the crystal is still implied.
+    kit.rods(DIRS.map((d) => ({ a: d.clone().multiplyScalar(190).toArray() as Vec3, b: d.clone().multiplyScalar(235).toArray() as Vec3, r: 1.4 })), { color: '#cfe0ff', glow: t.color('#cfe0ff').mul(0.4) });
+    kit.balls(DIRS.map((d) => ({ p: d.clone().multiplyScalar(235).toArray() as Vec3, r: 9, c: '#5f98ff' })), { detail: 4, metal: 0.3, rough: 0.3 });
+    return {
+      update(_dt, time) {
+        cloud.scale.setScalar(1 + Math.sin(time * 1.3) * 0.012);
+      },
+    };
+  },
+};

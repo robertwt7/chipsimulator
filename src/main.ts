@@ -1,0 +1,88 @@
+import '@fontsource-variable/archivo/wdth.css';
+import './style.css';
+import { Engine } from './engine/engine';
+import { attachInput } from './engine/input';
+import type { Part, ToggleControl } from './engine/types';
+import { registry, ROOT } from './stages';
+import { h } from './ui/dom';
+import { Footer } from './ui/footer';
+import { Labels } from './ui/labels';
+import { Panel } from './ui/panel';
+import { Ruler } from './ui/ruler';
+
+const app = document.getElementById('app')!;
+const params = new URLSearchParams(location.search);
+
+const bar = h('i');
+const loading = h('div', { class: 'loading', role: 'status' }, h('h1', {}, 'Chip Descent'), h('p', {}, 'Building every layer, from wafer to atom'), h('div', {}, bar));
+app.append(loading);
+
+async function start() {
+  const engine = new Engine(registry, ROOT, params.has('webgl'), params.has('offscreen'));
+
+  const enter = (p: Part) => {
+    engine.stopTour();
+    engine.flyTo(p.enter!);
+  };
+  /** First click explains a part, a second click on it goes in. */
+  const open = (p: Part) => {
+    engine.stopTour();
+    if (p.toggles) {
+      const c = engine.controls.find((x): x is ToggleControl => x.kind === 'toggle' && x.id === p.toggles);
+      c?.set(!c.value);
+    }
+    if (engine.selected === p && p.enter) enter(p);
+    else engine.select(p);
+  };
+
+  const ruler = new Ruler(engine);
+  const panel = new Panel(engine, enter);
+  const labels = new Labels(engine, open);
+  const footer = new Footer(engine);
+
+  await engine.init((k) => (bar.style.transform = `scaleX(${k})`));
+  app.append(engine.canvas, labels.el, ruler.el, panel.el, footer.el);
+  attachInput(engine, open);
+
+  const layout = () => {
+    if (innerWidth > 860) engine.setInset(ruler.el.offsetWidth, panel.el.offsetWidth, 90);
+    else engine.setInset(0, 0, innerHeight * 0.46 + 90);
+  };
+  addEventListener('resize', layout);
+  layout();
+
+  const fromHash = () => location.hash.replace(/^#\/?/, '');
+  let lastHash = '';
+  engine.onChange = () => {
+    panel.render();
+    const id = engine.current.def.id;
+    if (id !== lastHash) {
+      lastHash = id;
+      history.replaceState(null, '', `#/${id}`);
+      document.title = `${engine.current.def.title} | Chip Descent`;
+    }
+  };
+  engine.onFrame = () => {
+    ruler.update();
+    panel.update();
+    labels.update();
+    footer.update();
+  };
+  if (registry.has(fromHash())) engine.jump(fromHash());
+  addEventListener('hashchange', () => {
+    if (registry.has(fromHash()) && fromHash() !== engine.current.def.id) engine.flyTo(fromHash());
+  });
+  panel.render();
+  document.documentElement.dataset.backend = engine.backend;
+  (window as unknown as { chip: Engine }).chip = engine; // for the console and scripts/shots.mjs
+  loading.classList.add('done');
+  setTimeout(() => loading.remove(), 900);
+}
+
+start().catch((err) => {
+  console.error(err);
+  loading.replaceChildren(
+    h('h1', {}, 'This browser could not start 3D graphics'),
+    h('p', {}, 'Chip Descent needs WebGPU or WebGL 2. Turn on hardware acceleration in your browser settings, or open this page in a current version of Chrome, Edge, Firefox or Safari.'),
+  );
+});

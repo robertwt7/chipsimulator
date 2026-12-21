@@ -1,0 +1,90 @@
+import type { Kit } from './kit';
+
+export type Vec3 = [number, number, number];
+/** Axis-aligned box in stage units: centre, then full size. */
+export type Box = [cx: number, cy: number, cz: number, sx: number, sy: number, sz: number];
+export type Fact = [label: string, value: string];
+
+/** Something the visitor can point at. Hit-testing uses `boxes`, never meshes. */
+export interface Part {
+  id: string;
+  name: string;
+  note: string;
+  facts?: Fact[];
+  boxes: Box[];
+  /** Stage to fly to when this part is opened. Must be a child of the owning stage. */
+  enter?: string;
+  /** Muted text after the name on its label. */
+  tag?: string;
+  /** Set false to keep the part clickable without a floating label. */
+  label?: boolean;
+  /** Id of a toggle control that flips when the part is clicked. */
+  toggles?: string;
+  /** Familiar object shown for scale. Hidden with the "compare" switch. */
+  companion?: boolean;
+}
+
+interface ControlBase {
+  id: string;
+  label: string;
+  readout?: () => string;
+}
+export interface RangeControl extends ControlBase {
+  kind: 'range';
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  format: (v: number) => string;
+  set: (v: number) => void;
+}
+export interface ToggleControl extends ControlBase {
+  kind: 'toggle';
+  value: boolean;
+  set: (v: boolean) => void;
+}
+export type Control = RangeControl | ToggleControl;
+
+export interface StageRuntime {
+  controls?: Control[];
+  update?: (dt: number, time: number) => void;
+}
+
+/** Everything about a stage that needs no GPU. Tests read this directly. */
+export interface StageDef {
+  id: string;
+  parent: string | null;
+  title: string;
+  /** Short name for the ruler. */
+  short: string;
+  /** Metres per local unit. Author geometry in whatever unit reads naturally. */
+  unit: number;
+  /** Width of the framed view, in local units. */
+  size: number;
+  /** Stage origin, in the PARENT's units. */
+  anchor: Vec3;
+  /** Point the camera looks at, in local units. Default: origin. */
+  focus?: Vec3;
+  yaw: number;
+  pitch: number;
+  /** Backdrop gradient, top then bottom. Fog uses the same gradient. */
+  backdrop: [string, string];
+  /**
+   * Crossfades are derived from the size ratio to the parent and child. Set this
+   * on flat stages whose surface should stay underfoot while a child on top of it
+   * comes into view: how many child-widths wide the view is when it finally goes.
+   */
+  linger?: number;
+  /** Followed when scrolling deeper with no explicit choice. */
+  mainChild?: string;
+  story: string;
+  facts: Fact[];
+  parts: Part[];
+  /** Stages with the same model share one built scene. `build` must then be identical. */
+  model?: string;
+  /** Grouped index of parts, shown in the panel. */
+  menu?: { heading: string; parts: string[] }[];
+  /** Plain text standing in the scene. */
+  captions?: { text: string; at: Vec3 }[];
+  build: (kit: Kit) => StageRuntime | void;
+}

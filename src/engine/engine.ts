@@ -1,0 +1,558 @@
+import * as THREE from 'three/webgpu';
+import { pass, uniform, mix as tmix, screenUV, fog as tfog, positionView, smoothstep as tsmooth } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { globals, Kit } from './kit';
+import { pickPart } from './pick';
+import type { Part, StageDef, StageRuntime, Vec3 } from './types';
+import { add, ancestry, clamp, currentIndex, focusAt, mix, pathThrough, progressAt, visibility, type PlacedStage, type Registry } from './zoom';
+
+/** World units across the framed width. Everything on screen is always about this big. */
+const VIEW = 10;
+const FOV = 30;
+const MAX_RATE = 1.5; // decades per second while flying
+/** Enough for a sharp 1440p image. Beyond this, extra pixels cost more than they show. */
+const MAX_PIXELS = 2560 * 1440;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+interface Built {
+  kit: Kit;
+  runtime: StageRuntime;
+  /** Shaders are compiled, so showing it will not stall a frame. */
+  ready: boolean;
+  /** 0..1 since it became ready, so a late arrival dissolves in. */
+  shown: number;
+}
+
+export interface GpuInfo {
+  name: string;
+  software: boolean;
+  integrated: boolean;
+}
+
+const modelOf = (def: StageDef) => def.model ?? def.id;
+
+export interface LabelSpot {
+  part: Part;
+  x: number;
+  y: number;
+}
+
+export class Engine {
+  readonly canvas: HTMLCanvasElement;
+  readonly renderer: THREE.WebGPURenderer;
+  path: PlacedStage[];
+  selected: Part | null = null;
+  hovered: Part | null = null;
+  compare = true;
+  fps = 0;
+  touring = false;
+  onChange: () => void = () => {};
+  onFrame: () => void = () => {};
+
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
+  private pipeline!: THREE.RenderPipeline;
+  private built = new Map<string, Built>();
+  private top = uniform(new THREE.Color());
+  private bottom = uniform(new THREE.Color());
+  private outline = new THREE.Group();
+  private outlineMat = new THREE.LineBasicNodeMaterial();
+  private outlinedKey = '';
+
+  private z: number;
+  private target: number;
+  private pending: string | null = null;
+  private orbit = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0 };
+  /** Leftover from switching route mid-zoom, in view widths and radians. Decays to zero. */
+  private slip = { focus: [0, 0, 0] as Vec3, yaw: 0, pitch: 0 };
+  private scenePass!: ReturnType<typeof pass>;
+  private warming = false;
+  private last = 0;
+  private time = 0;
+  private tourHold = 0;
+  private currentId = '';
+  private slow = 0;
+  private quality = 1;
+  private inset = { left: 0, right: 0, bottom: 0 };
+
+  constructor(readonly reg: Registry, readonly rootId: string, forceWebGL: boolean, private offscreen = false) {
+    this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL, powerPreference: 'high-performance' });
+    this.canvas = this.renderer.domElement;
+    this.path = pathThrough(reg, rootId);
+    this.z = this.target = Math.log10(this.path[0].width);
+  }
+
+  async init(onProgress: (k: number) => void) {
+    const r = this.renderer;
+    await r.init();
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.05;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+
+    const backdrop = tmix(this.bottom, this.top, screenUV.y.oneMinus()) as any;
+    (this.scene as any).backgroundNode = backdrop;
+    const depth = positionView.z.negate() as any;
+    (this.scene as any).fogNode = tfog(backdrop, tsmooth(globals.camDist.mul(1.5), globals.camDist.mul(4.2), depth) as any);
+
+    const pmrem = new THREE.PMREMGenerator(r);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.45;
+
+    const key = new THREE.DirectionalLight('#fff2dc', 2.1);
+    key.position.set(-7, 13, 5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    const sc = key.shadow.camera;
+    sc.left = sc.bottom = -9;
+    sc.right = sc.top = 9;
+    sc.near = 1;
+    sc.far = 40;
+    key.shadow.normalBias = 0.03;
+    const rim = new THREE.DirectionalLight('#9fb8ff', 1.1);
+    rim.position.set(9, 5, -8);
+    this.scene.add(key, rim);
+
+    this.outlineMat.color.set('#ffd24a').multiplyScalar(1.8);
+    this.outlineMat.depthTest = false;
+    this.outlineMat.transparent = true;
+    this.outlineMat.fog = false;
+
+    this.scenePass = pass(this.scene, this.camera);
+    const color = this.scenePass.getTextureNode() as any;
+    this.pipeline = new THREE.RenderPipeline(r, color.add(bloom(color, 0.42, 0.55, 1.0)));
+
+    // Test mode: never touch the canvas texture, which crashes software WebGPU in headless Chromium.
+    if (this.offscreen) r.setRenderTarget(new THREE.RenderTarget(innerWidth, innerHeight));
+
+    this.resize();
+    addEventListener('resize', () => this.resize());
+
+    // Only the opening view has to be ready. The rest compiles in the background.
+    onProgress(0.3);
+    const first = this.build(this.path[currentIndex(this.path, this.width)].def);
+    if (this.offscreen) first.ready = true;
+    else await this.compile(first);
+    onProgress(1);
+    this.last = performance.now();
+    if (!this.offscreen) r.setAnimationLoop((now: number) => this.frame(now));
+  }
+
+  /** What is actually drawing. Browsers may ignore the request for the fast GPU. */
+  get gpu(): GpuInfo {
+    const backend = this.renderer.backend as any;
+    let name = '';
+    if (backend.isWebGPUBackend) {
+      const i = backend.device?.adapterInfo;
+      name = i ? i.description || [i.vendor, i.architecture].filter(Boolean).join(' ') : '';
+    } else {
+      const gl = backend.gl as WebGL2RenderingContext;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      name = /^ANGLE \([^,]+, ([^,(]+)/.exec(name)?.[1].trim() ?? name;
+    }
+    return {
+      name: name || 'Unknown graphics',
+      software: /swiftshader|llvmpipe|software|basic render|lavapipe/i.test(name),
+      integrated: /intel(?!.*arc)|radeon\(tm\) graphics|uhd|iris/i.test(name),
+    };
+  }
+  /** True once everything visible at this zoom has compiled. */
+  get ready(): boolean {
+    return this.path.every((s, i) => visibility(this.path, i, this.width) < 0.001 || !!this.built.get(modelOf(s.def))?.ready);
+  }
+
+  get backend(): 'WebGPU' | 'WebGL 2' {
+    return (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+  }
+  /** Renders one frame and returns its RGBA pixels. Offscreen mode has no render loop. */
+  async capture(): Promise<{ width: number; height: number; data: Uint8Array }> {
+    this.frame(performance.now());
+    const rt = this.renderer.getRenderTarget() as THREE.RenderTarget;
+    const { width, height } = rt;
+    return { width, height, data: (await this.renderer.readRenderTargetPixelsAsync(rt, 0, 0, width, height)) as Uint8Array };
+  }
+  get width(): number {
+    return 10 ** this.z;
+  }
+  get current(): PlacedStage {
+    return this.path[currentIndex(this.path, this.width)];
+  }
+  get controls() {
+    return this.built.get(modelOf(this.current.def))?.runtime.controls ?? [];
+  }
+  get flying(): boolean {
+    return this.pending !== null || Math.abs(this.target - this.z) > 0.03;
+  }
+  children(id: string): StageDef[] {
+    return [...this.reg.values()].filter((s) => s.parent === id);
+  }
+
+  // ---- navigation -------------------------------------------------------
+
+  flyTo(id: string) {
+    this.select(null);
+    this.orbit.tyaw = this.orbit.tpitch = 0;
+    const here = this.path.findIndex((s) => s.def.id === id);
+    if (here >= 0) {
+      this.pending = null;
+      this.target = Math.log10(this.path[here].width);
+    } else {
+      // Rise to the shared ancestor first; the branch swap is invisible there.
+      const mine = new Set(this.path.map((s) => s.def.id));
+      const shared = ancestry(this.reg, id).filter((s) => mine.has(s.id)).pop()!;
+      const w = this.path.find((s) => s.def.id === shared.id)!.width;
+      this.pending = id;
+      this.target = Math.log10(w);
+      this.arrivePending();
+    }
+    if (REDUCED) this.settle();
+  }
+
+  /**
+   * Points the zoom at a stage without moving: scrolling in now goes there.
+   * Works mid-zoom, because the difference in focus is carried over and eased out.
+   */
+  aim(id: string) {
+    if (this.pending || this.path.some((s) => s.def.id === id)) return;
+    const w = this.width;
+    const pose = () => {
+      const { i, t } = progressAt(this.path, w);
+      const a = this.path[i].def;
+      const b = this.path[Math.min(i + 1, this.path.length - 1)].def;
+      return { focus: focusAt(this.path, w), yaw: mix(a.yaw, b.yaw, t), pitch: mix(a.pitch, b.pitch, t) };
+    };
+    const old = pose();
+    this.path = pathThrough(this.reg, id);
+    const now = pose();
+    this.slip.focus = this.slip.focus.map((v, k) => v + (old.focus[k] - now.focus[k]) / w) as Vec3;
+    this.slip.yaw += old.yaw - now.yaw;
+    this.slip.pitch += old.pitch - now.pitch;
+    this.target = this.clampZ(this.target);
+  }
+  /** The stage that scrolling in would reach next. */
+  get next(): StageDef | undefined {
+    return this.path[currentIndex(this.path, this.width) + 1]?.def;
+  }
+
+  /** Instant move, used by deep links and the screenshot script. */
+  jump(id: string) {
+    this.pending = null;
+    this.path = pathThrough(this.reg, id);
+    this.z = this.target = Math.log10(this.path.find((s) => s.def.id === id)!.width);
+    this.select(null);
+  }
+
+  /** Scroll or drag input: `decades` is negative to go deeper. */
+  nudge(decades: number, at?: { x: number; y: number }) {
+    this.stopTour();
+    if (this.pending) return;
+    // Zoom goes where the pointer is, unless something has been picked.
+    if (at && decades < 0 && !this.selected?.enter && this.width > this.current.width * 0.55) {
+      const under = this.partAt(at.x, at.y);
+      if (under?.enter) this.aim(under.enter);
+    }
+    this.target = this.clampZ(this.target + decades);
+  }
+  scrubTo(widthMetres: number) {
+    this.stopTour();
+    this.pending = null;
+    this.target = this.clampZ(Math.log10(widthMetres));
+  }
+  step(dir: 1 | -1) {
+    this.stopTour();
+    const i = this.path.findIndex((s) => Math.abs(Math.log10(s.width) - this.target) < 0.02);
+    const from = i >= 0 ? i : currentIndex(this.path, 10 ** this.target);
+    const next = this.path[clamp(from + dir, 0, this.path.length - 1)];
+    this.flyTo(next.def.id);
+  }
+  rotate(dx: number, dy: number) {
+    this.stopTour();
+    this.orbit.tyaw -= dx * 0.006;
+    this.orbit.tpitch = clamp(this.orbit.tpitch + dy * 0.005, -1.3, 1.3);
+  }
+  startTour() {
+    this.flyTo(this.rootId);
+    this.touring = true;
+    this.tourHold = 2.5;
+    this.onChange();
+  }
+  stopTour() {
+    if (!this.touring) return;
+    this.touring = false;
+    this.onChange();
+  }
+
+  // ---- parts ------------------------------------------------------------
+
+  visibleParts(): Part[] {
+    return this.current.def.parts.filter((p) => this.compare || !p.companion);
+  }
+  select(p: Part | null) {
+    if (p === this.selected) return;
+    this.selected = p;
+    if (p?.enter) this.aim(p.enter);
+    this.onChange();
+  }
+  setCompare(on: boolean) {
+    this.compare = on;
+    if (this.selected?.companion && !on) this.selected = null;
+    this.onChange();
+  }
+
+  partAt(clientX: number, clientY: number): Part | null {
+    const root = this.built.get(modelOf(this.current.def))?.kit.root;
+    if (!root?.visible) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    const o = ray.ray.origin.clone().sub(root.position).divideScalar(root.scale.x);
+    const d = ray.ray.direction;
+    return pickPart(this.visibleParts(), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, this.current.def.size * 0.022);
+  }
+
+  labelSpots(): LabelSpot[] {
+    const cur = this.current;
+    const r = this.width / cur.width;
+    const root = this.built.get(modelOf(cur.def))?.kit.root;
+    if (!root?.visible || r > 1.9 || r < 0.42) return [];
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const v = new THREE.Vector3();
+    return this.visibleParts()
+      .filter((p) => p.label !== false)
+      .map((part) => {
+        const [x, y, z, , sy] = part.boxes[0];
+        v.set(x, y + sy / 2, z).multiplyScalar(root.scale.x).add(root.position).project(this.camera);
+        return { part, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+      });
+  }
+
+  captionSpots(): { text: string; x: number; y: number }[] {
+    const cur = this.current;
+    const root = this.built.get(modelOf(cur.def))?.kit.root;
+    const r = this.width / cur.width;
+    if (!cur.def.captions || !root?.visible || r < 0.42) return [];
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const v = new THREE.Vector3();
+    return cur.def.captions.map(({ text, at }) => {
+      v.set(...at).multiplyScalar(root.scale.x).add(root.position).project(this.camera);
+      return { text, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+    });
+  }
+
+  /** Screen pixels covered by `metres` at the focus point. */
+  pixelsFor(metres: number): number {
+    const h = this.canvas.clientHeight;
+    const perWorld = h / 2 / Math.tan((FOV * Math.PI) / 360) / globals.camDist.value;
+    return (metres / this.width) * VIEW * perWorld;
+  }
+
+  setInset(left: number, right: number, bottom: number) {
+    this.inset = { left, right, bottom };
+    this.resize();
+  }
+
+  // ---- frame ------------------------------------------------------------
+
+  private clampZ(z: number) {
+    const leaf = this.path[this.path.length - 1];
+    return clamp(z, Math.log10(leaf.width * 0.55), Math.log10(this.path[0].width * 1.25));
+  }
+  private settle() {
+    this.z = this.target;
+    if (this.pending) {
+      this.arrivePending();
+      this.z = this.target;
+    }
+  }
+  private arrivePending() {
+    if (!this.pending || Math.abs(this.z - this.target) > 0.004) return;
+    this.path = pathThrough(this.reg, this.pending);
+    this.target = Math.log10(this.path.find((s) => s.def.id === this.pending)!.width);
+    this.pending = null;
+    this.onChange();
+  }
+
+  private build(def: StageDef): Built {
+    const key = modelOf(def);
+    let b = this.built.get(key);
+    if (!b) {
+      const kit = new Kit();
+      const runtime = def.build(kit) ?? {};
+      kit.root.visible = false;
+      this.scene.add(kit.root);
+      b = { kit, runtime, ready: this.offscreen, shown: this.offscreen ? 1 : 0 };
+      this.built.set(key, b);
+    }
+    return b;
+  }
+
+  /** Compiles off the main thread. The object list is gathered before the first await. */
+  private async compile(b: Built) {
+    const others = this.scene.children.filter((c) => c.visible && (c as THREE.Group).isGroup && c !== b.kit.root);
+    others.forEach((c) => (c.visible = false));
+    b.kit.root.visible = true;
+    const done = (this.scenePass as any).compileAsync(this.renderer);
+    b.kit.root.visible = false;
+    others.forEach((c) => (c.visible = true));
+    await done;
+    b.ready = true;
+  }
+
+  /** Prepares one stage of the current route at a time: where we are, then deeper, then above. */
+  private async warm() {
+    if (this.warming || this.offscreen) return;
+    const here = currentIndex(this.path, this.width);
+    const order = [...this.path.slice(here), ...this.path.slice(0, here).reverse()];
+    const next = order.find((s) => !this.built.get(modelOf(s.def))?.ready);
+    if (!next) return;
+    this.warming = true;
+    try {
+      await this.compile(this.build(next.def));
+    } finally {
+      this.warming = false;
+    }
+  }
+
+  private resize() {
+    const w = innerWidth;
+    const h = innerHeight;
+    const { left, right, bottom } = this.inset;
+    const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (w * h)));
+    this.renderer.setPixelRatio(this.offscreen ? 1 : dpr * this.quality);
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    // Fit the framed width into the area the interface leaves free.
+    const freeW = Math.max(120, w - left - right);
+    const freeH = Math.max(120, h - bottom);
+    const half = Math.tan((FOV * Math.PI) / 360);
+    const forWidth = (VIEW / 2 / half) * (h / freeW);
+    const forHeight = ((VIEW * 0.66) / 2 / half) * (h / freeH);
+    globals.camDist.value = Math.max(forWidth, forHeight);
+    this.camera.setViewOffset(w, h, (right - left) / 2, bottom / 2, w, h);
+    this.camera.updateProjectionMatrix();
+  }
+
+  private frame(now: number) {
+    const raw = (now - this.last) / 1000;
+    const dt = Math.min(raw, 0.05);
+    this.last = now;
+    this.time += dt * (REDUCED ? 0.2 : 1);
+    globals.time.value = this.time;
+    this.adaptResolution(raw);
+
+    // Proportional approach with a speed limit: long flights cruise, then settle.
+    this.z += clamp((this.target - this.z) * (1 - Math.exp(-5 * dt)), -MAX_RATE * dt, MAX_RATE * dt);
+    if (Math.abs(this.target - this.z) < 0.002) this.z = this.target;
+    this.arrivePending();
+    this.tour(dt);
+
+    const w = this.width;
+    const slip = this.slip;
+    const settle = Math.exp(-5 * dt);
+    slip.focus = slip.focus.map((v) => v * settle) as Vec3;
+    slip.yaw *= settle;
+    slip.pitch *= settle;
+    const focus = add(focusAt(this.path, w), slip.focus, w);
+    const { i, t } = progressAt(this.path, w);
+    const a = this.path[i].def;
+    const b = this.path[Math.min(i + 1, this.path.length - 1)].def;
+
+    const ease = 1 - Math.exp(-9 * dt);
+    const o = this.orbit;
+    o.yaw += (o.tyaw - o.yaw) * ease;
+    o.pitch += (o.tpitch - o.pitch) * ease;
+    const drift = this.touring ? Math.sin(this.time * 0.25) * 0.18 : 0;
+    const yaw = mix(a.yaw, b.yaw, t) + o.yaw + slip.yaw + drift;
+    const pitch = clamp(mix(a.pitch, b.pitch, t) + o.pitch + slip.pitch, 0.06, 1.5);
+    const dist = globals.camDist.value as number;
+    this.camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+    this.camera.lookAt(0, 0, 0);
+
+    this.top.value.set(a.backdrop[0]).lerp(new THREE.Color(b.backdrop[0]), t);
+    this.bottom.value.set(a.backdrop[1]).lerp(new THREE.Color(b.backdrop[1]), t);
+
+    const live = new Set<Built>();
+    this.path.forEach((s, k) => {
+      const v = visibility(this.path, k, w);
+      const b = this.offscreen && v > 0.001 ? this.build(s.def) : this.built.get(modelOf(s.def));
+      if (!b?.ready || v <= 0.001) return;
+      live.add(b);
+      b.shown = Math.min(1, b.shown + dt * 2.5);
+      const { kit, runtime } = b;
+      const k2 = VIEW / w;
+      kit.root.visible = true;
+      kit.fade.value = Math.min(v, b.shown);
+      kit.root.scale.setScalar(s.def.unit * k2);
+      kit.root.position.set((s.origin[0] - focus[0]) * k2, (s.origin[1] - focus[1]) * k2, (s.origin[2] - focus[2]) * k2);
+      kit.companions.visible = this.compare;
+      runtime.update?.(dt * (REDUCED ? 0.2 : 1), this.time);
+    });
+    for (const b of this.built.values()) if (!live.has(b)) b.kit.root.visible = false;
+    void this.warm();
+
+    const cur = this.current;
+    if (cur.def.id !== this.currentId) {
+      this.currentId = cur.def.id;
+      this.selected = this.hovered = null;
+      this.onChange();
+    }
+    this.drawOutline();
+    this.pipeline.render();
+    this.onFrame();
+  }
+
+  private tour(dt: number) {
+    if (!this.touring || this.flying) return;
+    this.tourHold -= dt;
+    if (this.tourHold > 0) return;
+    const i = currentIndex(this.path, this.width);
+    if (i === this.path.length - 1) return this.stopTour();
+    this.target = Math.log10(this.path[i + 1].width);
+    this.tourHold = 5;
+  }
+
+  private drawOutline() {
+    const parts = [this.selected, this.hovered].filter((p): p is Part => !!p);
+    const key = this.currentId + parts.map((p) => p.id).join();
+    if (key !== this.outlinedKey) {
+      this.outlinedKey = key;
+      this.outline.removeFromParent();
+      this.outline.children.forEach((c) => (c as THREE.LineSegments).geometry.dispose());
+      this.outline.clear();
+      const points: number[] = [];
+      const g = this.current.def.size * 0.002;
+      for (const p of parts)
+        for (const [x, y, z, sx, sy, sz] of p.boxes) {
+          const e = new THREE.EdgesGeometry(new THREE.BoxGeometry(sx + g, sy + g, sz + g)).translate(x, y, z);
+          points.push(...(e.getAttribute('position').array as Float32Array));
+          e.dispose();
+        }
+      if (points.length) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+        const l = new THREE.LineSegments(geo, this.outlineMat);
+        l.frustumCulled = false;
+        l.renderOrder = 10;
+        this.outline.add(l);
+      }
+      this.built.get(modelOf(this.current.def))?.kit.root.add(this.outline);
+    }
+  }
+
+  /** Drops resolution when frames stay slow. Only ever goes down, so it cannot oscillate. */
+  private adaptResolution(dt: number) {
+    if (document.hidden || dt > 0.5 || dt <= 0) return;
+    this.fps = this.fps ? this.fps * 0.95 + 0.05 / dt : 1 / dt;
+    // Background compiling causes hiccups that say nothing about drawing speed.
+    if (this.warming) return;
+    this.slow = this.slow * 0.96 + (dt > 0.03 ? 0.04 : 0);
+    if (this.slow > 0.8 && this.quality > 0.5) {
+      this.quality *= 0.75;
+      this.slow = 0;
+      this.resize();
+    }
+  }
+}

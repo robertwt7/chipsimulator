@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { describeCurrent, relativeCurrent, VDD } from '../src/engine/fet';
+import { hitBox, pickPart } from '../src/engine/pick';
+import type { Part } from '../src/engine/types';
+import { formatLength, niceLength } from '../src/engine/units';
+import { currentIndex, focusAt, pathThrough, visibility } from '../src/engine/zoom';
+import { registry, ROOT } from '../src/stages';
+
+const leaves = [...registry.values()].filter((s) => !s.mainChild).map((s) => s.id);
+const sweep = (path: ReturnType<typeof pathThrough>, n = 4000) => {
+  const a = Math.log10(path[0].width);
+  const b = Math.log10(path[path.length - 1].width);
+  return Array.from({ length: n + 1 }, (_, i) => 10 ** (a + ((b - a) * i) / n));
+};
+
+describe.each(leaves)('descent to %s', (leaf) => {
+  const path = pathThrough(registry, leaf);
+
+  it('lands exactly on each stage', () => {
+    for (const s of path) {
+      const f = focusAt(path, s.width);
+      f.forEach((v, i) => expect(Math.abs(v - s.focus[i]) / s.width).toBeLessThan(1e-3));
+    }
+  });
+  it('never jumps: focus moves less than 2% of the view per small step', () => {
+    let prev = focusAt(path, path[0].width);
+    for (const w of sweep(path)) {
+      const f = focusAt(path, w);
+      expect(Math.hypot(...f.map((v, i) => v - prev[i])) / w).toBeLessThan(0.02);
+      prev = f;
+    }
+  });
+  it('always has something on screen', () => {
+    for (const w of sweep(path)) expect(Math.max(...path.map((_, i) => visibility(path, i, w)))).toBeGreaterThan(0.45);
+  });
+  it('clears a stage out of the way once its child is framed', () => {
+    path.forEach((s, i) => {
+      expect(visibility(path, i, s.width)).toBeCloseTo(1, 5);
+      expect(currentIndex(path, s.width)).toBe(i);
+      if (i && !path[i - 1].def.linger) expect(visibility(path, i - 1, s.width)).toBe(0);
+    });
+  });
+});
+
+it('formats lengths the way chip people say them', () => {
+  expect(formatLength(0.215)).toBe('21.5 cm');
+  expect(formatLength(48e-9)).toBe('48 nm');
+  expect(formatLength(0.5431e-9)).toBe('0.543 nm');
+  expect(formatLength(3000e3, 2)).toBe('3,000 km');
+  expect(formatLength(1e-3)).toBe('1 mm');
+  expect(niceLength(0.7e-6)).toBeCloseTo(0.5e-6, 12);
+});
+
+it('models a transistor that switches but still leaks', () => {
+  expect(relativeCurrent(VDD)).toBe(1);
+  expect(relativeCurrent(0)).toBeGreaterThan(0);
+  expect(relativeCurrent(0)).toBeLessThan(1e-3);
+  expect(describeCurrent(0)).toMatch(/^Off/);
+});
+
+it('picks the nearest part, and the smaller of two that touch', () => {
+  const part = (id: string, boxes: Part['boxes']): Part => ({ id, name: id, note: '', boxes });
+  const parts = [part('far', [[0, 0, -5, 1, 1, 1]]), part('big', [[0, 0, 0, 4, 4, 1]]), part('small', [[0, 0, 0, 1, 1, 1]])];
+  expect(hitBox([0, 0, 10], [0, 0, -1], [0, 0, 0, 2, 2, 2])).toBeCloseTo(9);
+  expect(pickPart(parts, [0, 0, 10], [0, 0, -1], 0.01)?.id).toBe('small');
+  expect(pickPart(parts, [1.5, 0, 10], [0, 0, -1], 0.01)?.id).toBe('big');
+  expect(pickPart(parts, [9, 9, 10], [0, 0, -1], 0.01)).toBeNull();
+});
+
+it('root is the only stage without a parent', () => {
+  expect([...registry.values()].filter((s) => !s.parent).map((s) => s.id)).toEqual([ROOT]);
+});
