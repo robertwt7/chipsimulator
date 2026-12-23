@@ -6,6 +6,7 @@ const STEPS: [number, string][] = [
   [1e-6, 'µm'],
   [1e-9, 'nm'],
   [1e-12, 'pm'],
+  [1e-15, 'fm'],
 ];
 
 /** 2.15e-1 -> "21.5 cm" */

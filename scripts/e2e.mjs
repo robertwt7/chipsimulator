@@ -40,8 +40,8 @@ await page.waitForSelector('.part h2:text("GeForce RTX 5090")');
 await page.waitForSelector('.actions .primary:text("Zoom into GeForce RTX 5090")');
 step('clicking a chip selects it and aims the zoom');
 await page.mouse.move(400, 200);
-for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -240);
-await arrive(page, 'rtx-5090');
+for (let i = 0; i < 2; i++) await page.mouse.wheel(0, -240);
+await arrive(page, 'rtx-5090/package');
 step('scrolling then goes to the clicked chip, wherever the pointer is');
 
 await page.keyboard.press('Home');
@@ -51,14 +51,14 @@ await page.waitForFunction(() => window.chip.labelSpots().length > 3);
 await page.mouse.move(x, y + 4);
 for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -240);
 await page.waitForFunction(() => window.chip.path.some((s) => s.def.id === 'ryzen-9950x'), null, { timeout: 60_000 });
-assert.equal(await page.evaluate(() => window.chip.path[1].def.id), 'ryzen-9950x');
+assert.equal(await page.evaluate(() => { const { path } = window.chip; return path[path.findIndex((s) => s.def.id === 'bench') + 1].def.id; }), 'ryzen-9950x/package');
 step('with nothing selected, scrolling goes to the chip under the pointer');
 await page.keyboard.press('Home');
 await arrive(page, 'bench');
 // Labels cover the chips, so the wheel has to work over them and mean the chip they name.
 await page.locator('.tag', { hasText: 'NVIDIA H100' }).hover();
-for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -240);
-await arrive(page, 'h100');
+for (let i = 0; i < 2; i++) await page.mouse.wheel(0, -240);
+await arrive(page, 'h100/package');
 step('scrolling over a label goes to the chip it names');
 await page.keyboard.press('Home');
 await arrive(page, 'bench');
@@ -91,7 +91,7 @@ step(`wheel zooms (now at ${await stage(page)})`);
 await page.keyboard.press('Home');
 await arrive(page, 'bench');
 await page.keyboard.press('ArrowDown');
-await arrive(page, 'a20-pro');
+await arrive(page, 'a20-pro/package');
 step('keyboard moves between stages');
 
 const yaw = () => page.evaluate(() => window.chip.camera.position.x);
@@ -113,10 +113,20 @@ await page.locator('.tag:visible', { hasText: 'Bank card' }).waitFor();
 step('familiar objects switch hides and shows them');
 
 await page.getByRole('button', { name: 'Play the descent' }).click();
-await page.waitForFunction(() => window.chip.current.def.id === 'a20-pro', null, { timeout: 180_000 });
+await page.waitForFunction(() => window.chip.current.def.id === 'a20-pro/package', null, { timeout: 180_000 });
 await page.getByRole('button', { name: 'Stop' }).click();
 assert.equal(await page.evaluate(() => window.chip.touring), false);
 step('the tour descends and stops');
+
+await page.keyboard.press('Home');
+await arrive(page, 'bench');
+await page.getByRole('searchbox').fill('motorola 68000');
+await page.locator('.finder li button').first().click();
+await arrive(page, 'motorola-68000/package');
+await page.keyboard.press('ArrowUp');
+await arrive(page, 'archive');
+assert.equal(await page.getByRole('searchbox').inputValue(), 'motorola 68000');
+step('search opens a catalogue chip, and is still there on the way back');
 await page.close();
 
 const phone = await open({ width: 390, height: 844 }, '#/a20-pro/channel');
@@ -126,6 +136,11 @@ const overflow = await phone.evaluate(() => document.documentElement.scrollWidth
 assert.ok(overflow <= 0, `page overflows by ${overflow}px`);
 await phone.screenshot({ path: 'shots/e2e-mobile.png', timeout: 120_000 });
 step('deep link and mobile layout');
+
+await phone.close();
+const deep = await open({ width: 1100, height: 700 }, '#/intel-8086/slice');
+assert.equal(await stage(deep), 'intel-8086/slice');
+step('a link opens a catalogue chip at its atoms');
 
 await browser.close();
 await server.close();

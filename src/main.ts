@@ -3,7 +3,7 @@ import './style.css';
 import { Engine } from './engine/engine';
 import { attachInput } from './engine/input';
 import type { Part, ToggleControl } from './engine/types';
-import { registry, ROOT } from './stages';
+import { HOME, registry } from './stages';
 import { h } from './ui/dom';
 import { Footer } from './ui/footer';
 import { Labels } from './ui/labels';
@@ -11,14 +11,14 @@ import { Panel } from './ui/panel';
 import { Ruler } from './ui/ruler';
 
 const app = document.getElementById('app')!;
+// The loading screen is in the page itself, so it shows while this script is still on its way.
+const loading = app.querySelector<HTMLElement>('.loading')!;
+const bar = loading.querySelector('i')!;
 const params = new URLSearchParams(location.search);
 
-const bar = h('i');
-const loading = h('div', { class: 'loading', role: 'status' }, h('h1', {}, 'Chip Descent'), h('p', {}, 'Setting out the chips'), h('div', {}, bar));
-app.append(loading);
 
 async function start() {
-  const engine = new Engine(registry, ROOT, params.has('webgl'), params.has('offscreen'));
+  const engine = new Engine(registry, HOME, params.has('webgl'), params.has('offscreen'));
 
   const enter = (p: Part) => {
     engine.stopTour();

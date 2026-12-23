@@ -1,32 +1,62 @@
 # Chip Descent
 
-One continuous zoom from a bench of real chips (0.72 m view) to a silicon atom (0.56 nm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
+One continuous zoom from a cleanroom (15 m view), to a table of 1,900 chips (2 m), then through a bench of the best known (0.72 m), to the nucleus of a silicon atom (21 fm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
 
 ## Mental model
 
-- A **stage** is one scale of the world: data plus a `build(kit)` function, one file each in `src/stages/`. Stages form a tree through `parent`. `bench` is the root; `mainChild` is where scrolling goes by default.
+- A **stage** is one scale of the world: data plus a `build(kit)` function, one file each in `src/stages/`. Stages form a tree through `parent`. `cleanroom` is the root, `archive` is the big table in it, and `bench` is where a visit starts; `mainChild` is where scrolling goes by default.
 - A **part** is something in a stage a visitor can click. Its `boxes` are the only hit-test geometry; meshes are never raycast. A part with `enter` is the **door** to a child stage.
 - A **companion** is a familiar object at true scale (hair, blood cell, DNA), built inside `kit.companion()` and hidden by the "Familiar objects" switch.
 
-- A **route** is one chip's path from bench to atom. Routes are generated: `chips.ts` (the catalogue) and `nodes.ts` (process generations) go through the factories in `route.ts`. Stage ids are `<chip>/<stage>`, such as `ryzen-9950x/transistor`.
+- A **route** is one chip's path from bench to nucleus. Routes are generated: `chips.ts` (the catalogue) and `nodes.ts` (process generations) go through the factories in `route.ts`. Stage ids are `<chip>/<stage>`, such as `ryzen-9950x/transistor`.
 - A **model** key lets stages share one built scene. Every 4 nm chip uses the same `wires:n4`. If `build` reads something, that something belongs in the key.
 - The **aim** is the route scrolling follows. Selecting a part with a door sets it; so does scrolling in with the pointer over one.
 
 Stages are authored in natural units (`unit` = metres per local unit, `size` = framed width in local units). `anchor` is the stage's origin in its **parent's** units.
 
-## How the zoom spans ten orders of magnitude
+## How the zoom spans fourteen orders of magnitude
 
-`src/engine/zoom.ts` keeps positions as JS doubles in metres from the root, which resolves far below an atom. Each frame the engine subtracts the camera focus, divides by the view width, and hands the GPU a scene that is always about 10 units wide. So lights, shadows, fog and near/far planes are constant at every scale. Keep world-space sizes out of materials: use stage units through `positionLocal`.
+`src/engine/zoom.ts` keeps positions as JS doubles in metres from the deepest stage of the current path, so small stages have small, exact numbers. Two paths have different origins: compare them through `shift()`. Each frame the engine subtracts the camera focus, divides by the view width, and hands the GPU a scene that is always about 10 units wide. So lights, shadows, fog and near/far planes are constant at every scale. Keep world-space sizes out of materials: use stage units through `positionLocal`.
 
-Crossfades come from the size ratio between neighbouring stages. A stage is gone by the time its child is framed, unless it sets `linger` (flat stages that stay underfoot).
+Crossfades come from the size ratio between neighbouring stages. A stage is gone by the time its child is framed, unless it sets `linger` (flat stages that stay underfoot). A child that sets `alone` clears a lingering parent away.
 
-## Adding a chip
+## The catalogue
 
-Add an entry to `CHIPS` in `src/stages/chips.ts` (die sizes in mm, a place on its row's mat, a `node`, a `plan`) and its figures to `docs/facts.md`. The bench, menu, route and tests follow. A new process generation is an entry in `NODES`; `kind` picks nanosheets or fins.
+`src/catalogue/data.json` holds the records and `src/catalogue/index.ts` turns one into a `Chip`: its shape, package, floorplan and process. Routes are made on demand, so `registry.get(id)` works for any chip but `registry.values()` lists only hand-made stages. `showcase()` in `src/stages/index.ts` picks chips that between them use every process, floorplan and package; the tests build all of their scenes.
+
+To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records read by hand) or the extractors, and rebuild (`fetch.py <folder>`, then `build.py <folder> src/catalogue/data.json`). Never edit `data.json`. A filled-in value must set `guess`, and the page must say it was not published.
+
+- `floorplan.ts` lays out the die, one `Plan` per kind and era. `inside.ts` draws what is inside a block.
+- `package.ts` draws flip-chip packages, `package-wired.ts` the older ones with bond wires.
+- `floors.ts` is the full stack of layers for a process, beside the logic gates. `wires.ts` shows only the lower floors.
+- `wafer-scale.ts` lists the three Cerebras chips, each a whole wafer, for `wafer-die.ts` and `wafer-cores.ts`. The first two lie on the big table, the third on the bench.
+- `wafer.ts` follows a wafer from crystal to loose chips, off the big table. `wafer-plan.ts` works out which chips fit and which fail.
+- `scanner/` is the EUV machine beside the table. `optics.ts` holds the light path with no drawing code; its tests bounce a ray off every mirror and check that no beam crosses another mirror. `mirror.ts` works out what a stack of thin layers reflects, and `mask-stack.ts` draws the wave it finds in each one.
+- `rim.ts` is the edge of a die: pads, static protection, output transistors and seal ring. It opens from the input and output strip of every CMOS chip.
+- `print.ts` shows one floor of wiring being made, by filling grooves (copper) or cutting a sheet (aluminium). It and both transistor build-ups play through `playSteps` in `fab.ts`.
+- `program.ts` is the six-instruction program that `core.ts` acts out. It has no drawing code, so tests run it alone.
+- `adder.ts` simulates eight one-bit adders gate by gate. Signals live in a `uniformArray`, indexed by instance.
+- `chain.ts` is a chain of four flip-flops with no drawing code, and `flop.ts` draws it.
+- `bit.ts` is one SRAM bit, found in the memory block of every logic stage. `memory/` holds the cells of memory chips: `Plan.cell` picks the kind, and `array.ts` fills the gap in scale above them. `memory/stack.ts` opens the memory beside a processor, for packages with dies tinted `MEM`.
+- `picture/` draws a turning cube on the graphics cores. `raster.ts` is the renderer, with no drawing code, and `picture.ts` hands its pixels to the lanes and shows the result. `beam.ts` and `sprites.ts` do the same for early video chips, which made each dot as the television needed it.
+- `matrix/` reads digits on the AI chips. `systolic.ts` is the grid of multipliers beat by beat, with no drawing code, and `scripts/digits/train.mjs` made its weights. The first TPU has its published floorplan (`tpu` in `floorplan.ts`).
+- `chores/` shows support chips at work: a timer that beeps, a serial port and an interrupt controller. `work.ts` has the logic, with no drawing code, and `Work` in `floorplan.ts` picks the page.
+- `lamps.ts` lays out and lights the rows of small blocks these pages share.
+- `sensor/` is the route for camera chips. `light.ts` has the physics and the colour mosaic, with no drawing code. `pixels.ts` takes pictures row by row, and `pixel.ts` drops packets of light into a few pixels cut open. `scripts/catalogue/sensors.py` reads the lists. `ccd/` replaces both pages for CCDs, with the charge moved in `charge.ts`; `Sensor.path` picks it.
+- `signal/` is the filter that signal processors (`dsp`) run. `fir.ts` has the arithmetic, with no drawing code, and `sound/loop.ts` plays it.
+- `sound/` is one voice of the SID. `voice.ts` has the arithmetic, `note.ts` draws it and `speaker.ts` plays it. The sound stops by itself when the stage stops updating, so nothing has to switch it off.
+- `bipolar/` is the whole route for chips made of bipolar transistors (`Entry.circuit`). `circuits.ts` places the parts, routes the wires and simulates the circuit, with no drawing code.
+- `matter.ts` fills boxes with atoms, and `element-picker.ts` lights up one element at a time. A new element needs a line in `ELEMENTS` and one in `ROLE`.
+- `atom.ts` ends every route through `atomRoute()`, with the three stages of `inside-atom.ts`. `nuclei.ts` is the table of elements and isotopes.
+- `flat/` holds the stages for processes before FinFETs. `flat.stretch` exaggerates heights, and the page says so.
+
+## Adding a chip to the bench
+
+Add an entry to `CHIPS` in `src/stages/chips.ts` (die sizes in mm, a place on its row's mat, a `node`, a `plan`) and its figures to `docs/facts.md`. The bench, menu, route and tests follow. A new process generation is an entry in `NODES`; `kind` picks nanosheets, fins or flat transistors. `nodeFor()` maps a published process to the nearest entry.
 
 ## Loading
 
-Only the opening stage compiles before the page appears. `Engine.warm()` then compiles the aimed route one stage at a time with `compileAsync`, and a stage stays hidden until it is ready. Keep `build` functions under about 50 ms, since they run on the main thread mid-session.
+Only the opening stage compiles before the page appears. The engine keeps about 40 built scenes and frees the oldest. `Engine.warm()` then compiles the aimed route one stage at a time with `compileAsync`, and a stage stays hidden until it is ready. Keep `build` functions under about 50 ms, since they run on the main thread mid-session.
 
 ## Adding a stage
 

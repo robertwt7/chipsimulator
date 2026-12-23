@@ -92,12 +92,25 @@ export class Kit {
   readonly root = new THREE.Group();
   readonly companions = new THREE.Group();
   readonly fade: N = t.uniform(0);
+  /** Shrinks moving dots as the view closes in, or they would grow into balls that hide the stage below. */
+  readonly dots: N = t.uniform(1);
   readonly time: N = globals.time;
   private seed = 1;
   private target: THREE.Group = this.root;
 
   constructor() {
     this.root.add(this.companions);
+  }
+
+  /** Frees everything this stage put on the GPU. */
+  dispose() {
+    this.root.removeFromParent();
+    this.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      (m as unknown as THREE.InstancedMesh).dispose?.();
+      m.geometry?.dispose();
+      (m.material as THREE.Material | undefined)?.dispose();
+    });
   }
 
   /** Deterministic random, so a stage looks the same on every visit. */
@@ -110,9 +123,21 @@ export class Kit {
 
   /** Everything added inside `fn` belongs to the "compare" layer. */
   companion(fn: () => void) {
+    const outer = this.target;
     this.target = this.companions;
     fn();
-    this.target = this.root;
+    this.target = outer;
+  }
+
+  /** Everything added inside `fn` moves together. Returns the group. */
+  group(fn: () => void): THREE.Group {
+    const outer = this.target;
+    const g = new THREE.Group();
+    outer.add(g);
+    this.target = g;
+    fn();
+    this.target = outer;
+    return g;
   }
 
   add<T extends THREE.Object3D>(o: T): T {
@@ -188,6 +213,34 @@ export class Kit {
     return this.add(mesh);
   }
 
+  /**
+   * Boxes that come and go along a timeline. Each grows out of one face between
+   * `from` and `from + 1`, and retreats to it (or to another) from `until` on.
+   * `swap` makes it appear or vanish at once, so a whole block can hand over to its pieces.
+   */
+  timeline(items: (BoxItem & { from: number; until?: number; grow?: Vec3; shrink?: Vec3; swap?: 'in' | 'out' | 'both' })[], o: SurfaceOpts & { step: N }) {
+    const life = new Float32Array(items.length * 4);
+    const pack = ([x, y, z]: Vec3) => x + 1 + (y + 1) * 3 + (z + 1) * 9;
+    items.forEach((b, i) => life.set([b.from, b.until ?? 1e6, pack(b.grow ?? [0, 1, 0]) + (b.swap === 'in' || b.swap === 'both' ? 27 : 0), pack(b.shrink ?? b.grow ?? [0, 1, 0]) + (b.swap === 'out' || b.swap === 'both' ? 27 : 0)], i * 4));
+    const mesh = this.boxes(items, o);
+    mesh.geometry.deleteAttribute('aSeed');
+    mesh.geometry.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 4));
+    const l = t.attribute('aLife', 'vec4');
+    const unpack = (k: N) => t.vec3(t.mod(k, 3), t.mod(t.floor(k.div(3)), 3), t.mod(t.floor(k.div(9)), 3)).sub(1);
+    const pace = (k: N) => t.select(k.greaterThan(26.5), 1000, 1);
+    const ease = (v: N) => t.smoothstep(0, 1, t.saturate(v));
+    const born = ease(o.step.sub(l.x).add(1).mul(pace(l.z)));
+    const gone = ease(o.step.sub(l.y).add(1).mul(pace(l.w)));
+    const size = t.attribute('aDim', 'vec3');
+    const g = t.positionGeometry;
+    // Pull each vertex toward the face it grows from, along the growth axis only.
+    const pull = (axis: N, k: N) => axis.mul(t.dot(g, axis).add(0.5)).mul(size).mul(k);
+    const mat = mesh.material as N;
+    const alive = born.greaterThan(0.001).and(gone.lessThan(0.999));
+    mat.positionNode = t.positionLocal.sub(pull(unpack(l.z), t.oneMinus(born))).sub(pull(unpack(l.w), gone)).mul(t.select(alive, 1, 0));
+    return mesh;
+  }
+
   /** Instanced spheres. `jitter` adds thermal vibration, in stage units. */
   balls(items: { p: Vec3; r: number; c: THREE.ColorRepresentation }[], o: SurfaceOpts & { detail?: number; jitter?: number } = {}) {
     const geo = new THREE.IcosahedronGeometry(1, o.detail ?? 3);
@@ -249,8 +302,8 @@ export class Kit {
     return this.add(new THREE.Mesh(g, mat));
   }
 
-  /** Glowing packets running from `a` to `b`, `n` per route, at `speed` units/s. */
-  packets(routes: { a: Vec3; b: Vec3; n?: number }[], o: { size: number; speed: number; color: THREE.ColorRepresentation; gain?: number }) {
+  /** Glowing packets running from `a` to `b`, `n` per route, at `speed` units/s. `place` can bend the path. */
+  packets(routes: { a: Vec3; b: Vec3; n?: number }[], o: { size: number; speed: number; color: THREE.ColorRepresentation; gain?: number; place?: (p: N) => N }) {
     const from: number[] = [];
     const to: number[] = [];
     const ph: number[] = [];
@@ -265,7 +318,8 @@ export class Kit {
     }
     const p = t.attribute('aPhase', 'vec2');
     const k = t.fract(p.x.add(this.time.mul(p.y)));
-    const pos = t.positionGeometry.mul(o.size).add(t.mix(t.attribute('aFrom', 'vec3'), t.attribute('aTo', 'vec3'), k));
+    const at = t.mix(t.attribute('aFrom', 'vec3'), t.attribute('aTo', 'vec3'), k);
+    const pos = t.positionGeometry.mul(this.dots.mul(o.size)).add(o.place ? o.place(at) : at);
     return this.glowInstances(
       new THREE.IcosahedronGeometry(0.5, 1),
       ph.length / 2,
@@ -307,8 +361,44 @@ export class Kit {
     return { density, phase };
   }
 
+  /**
+   * Opaque lit spheres drawn as one quad each, for tens of thousands of atoms.
+   * `at` is x, y, z, radius per atom; `tint` is r, g, b, random (0..255).
+   * `shade` receives the colour, the atom's centre in stage units and its random.
+   */
+  /**
+   * With `weights`, the whole part of each radius says which weight the atom follows: 1 is as normal, 0 is small and dark.
+   */
+  atoms(at: Float32Array, tint: Uint8Array, o: { jitter?: number; shade?: (c: N, centre: N, seed: N) => N; weights?: N } = {}): THREE.Sprite {
+    const a = t.instancedBufferAttribute(new THREE.InstancedBufferAttribute(at, 4));
+    const c = t.instancedBufferAttribute(new THREE.InstancedBufferAttribute(tint, 4, true));
+    const mat = new THREE.SpriteNodeMaterial({ transparent: false, depthWrite: true }) as N;
+    const s = c.w.mul(6.2832);
+    const w = this.time.mul(9);
+    const shake = t.vec3(t.sin(w.add(s)), t.sin(w.mul(1.13).add(s.mul(3))), t.sin(w.mul(0.91).add(s.mul(7)))).mul(o.jitter ?? 0);
+    mat.positionNode = a.xyz.add(shake);
+    const weight = o.weights && t.vertexStage(o.weights.element(t.int(a.w)));
+    mat.scaleNode = t.vec2(weight ? t.fract(a.w).mul(weight.mul(0.8).add(1.2)) : a.w.mul(2));
+    const q = t.uv().sub(0.5).mul(2);
+    const r2 = t.dot(q, q);
+    const n = t.vec3(q, t.sqrt(t.max(t.oneMinus(r2), 0.0)));
+    // The same key and rim lights as the scene, worked out by hand: far cheaper than the full material.
+    const dir = (x: number, y: number, z: number) => t.normalize(t.cameraViewMatrix.mul(t.vec4(x, y, z, 0)).xyz);
+    const key = t.saturate(t.dot(n, dir(-7, 13, 5)));
+    const rim = t.saturate(t.dot(n, dir(9, 5, -8)));
+    const up = t.dot(n, dir(0, 1, 0)).mul(0.5).add(0.5);
+    const base = t.mix(c.xyz.mul(c.xyz), c.xyz.mul(c.xyz).mul(c.xyz), 0.2); // sRGB to linear, near enough
+    const lit = base.mul(key.mul(0.95).add(up.mul(0.32)).add(0.14)).add(t.color('#9fb8ff').mul(rim.mul(rim)).mul(base.add(0.05)).mul(0.5)).add(key.pow(28).mul(0.22));
+    const shown = o.shade ? o.shade(lit, a.xyz, c.w) : lit;
+    mat.colorNode = weight ? shown.mul(weight.mul(0.72).add(0.28)) : shown;
+    mat.maskNode = r2.lessThan(1).and(ign().lessThan(this.fade.mul(1.02)));
+    const sprite = new THREE.Sprite(mat) as N;
+    sprite.count = at.length / 4;
+    return this.add(sprite as THREE.Sprite);
+  }
+
   /** Soft additive points: probability clouds. */
-  cloud(points: { p: Vec3; c: THREE.Color; r: number }[], alpha: number) {
+  cloud(points: { p: Vec3; c: THREE.Color; r: number }[], alpha: number, thin: number) {
     const geo = new THREE.PlaneGeometry(1, 1);
     const pos = new Float32Array(points.length * 3);
     const col = new Float32Array(points.length * 4);
@@ -323,7 +413,9 @@ export class Kit {
     mat.scaleNode = cAttr.w;
     mat.colorNode = cAttr.xyz;
     const d = t.length(t.uv().sub(0.5)).mul(2);
-    mat.opacityNode = t.pow(t.saturate(t.oneMinus(d)), 2).mul(alpha).mul(this.fade);
+    const size = t.length(t.modelWorldMatrix.element(t.int(0)).xyz).mul(cAttr.w);
+    const sparse = t.pow(t.min(t.float(thin).div(size), 1), 1.5);
+    mat.opacityNode = t.pow(t.saturate(t.oneMinus(d)), 2).mul(alpha).mul(this.fade).mul(sparse);
     const s = new THREE.Sprite(mat) as N;
     s.count = points.length;
     geo.dispose();

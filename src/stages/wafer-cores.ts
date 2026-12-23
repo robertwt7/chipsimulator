@@ -1,30 +1,32 @@
 import { dieShade } from '../engine/kit';
 import type { StageDef, Vec3 } from '../engine/types';
+import { memoryEach, pitchOfCore, type WaferChip } from './wafer-scale';
 
+/** Width of a core, in the units used here. Older chips have larger cores, so their unit is larger. */
 const P = 227;
 
 /** Where the logic stage opens, on top of the middle core's arithmetic block. */
 export const WAFER_DOOR: Vec3 = [56, 20, 34];
 
-export const waferCores: StageDef = {
-  id: 'wse-3/cores',
-  parent: 'wse-3',
+export const makeWaferCores = (c: WaferChip): StageDef => ({
+  id: `${c.id}/cores`,
+  parent: c.id,
   title: 'A sheet of tiny computers',
   short: 'Wafer cores',
-  unit: 1e-6,
+  unit: (pitchOfCore(c) / P) * 1e-6,
   size: 850,
   anchor: [0, 0.056, 0],
   yaw: 0.6,
   pitch: 0.72,
   backdrop: ['#5a1e3c', '#1a0814'],
-  mainChild: 'wse-3/logic',
+  mainChild: `${c.id}/logic`,
   linger: 1.6,
   story:
     'Every core talks only to its four neighbours. Data hops from router to router across the wafer like foot traffic on a street grid, and nothing has to leave the silicon.',
-  facts: [['Core pitch', 'about 0.23 mm'], ['Memory per core', '48 KB'], ['Human hair', '80 µm, a third of a core']],
+  facts: [['Core pitch', `about ${(pitchOfCore(c) / 1000).toFixed(2)} mm`], ['Memory per core', memoryEach(c)], ['Human hair', `80 µm, a ${pitchOfCore(c) > 300 ? 'quarter' : 'third'} of a core`]],
   parts: [
     { id: 'sram', name: 'Core memory', boxes: [[-45, 9, 0, 104, 14, 196]], note: 'About half of each core is SRAM. Keeping weights beside the arithmetic avoids trips to outside memory, the slow step in most AI hardware.' },
-    { id: 'compute', name: 'Arithmetic', enter: 'wse-3/logic', boxes: [[56, 11, 34, 82, 18, 128]], note: 'Multiply-and-add units, working on several numbers per clock cycle.' },
+    { id: 'compute', name: 'Arithmetic', enter: `${c.id}/logic`, boxes: [[56, 11, 34, 82, 18, 128]], note: 'Multiply-and-add units, working on several numbers per clock cycle.' },
     { id: 'router', name: 'Router', boxes: [[56, 14, -70, 82, 24, 56]], note: 'Five ports: north, south, east, west, and the core itself.' },
   ],
   build(kit) {
@@ -49,4 +51,4 @@ export const waferCores: StageDef = {
     kit.boxes(router, { color: '#e0b04a', metal: 0.7, rough: 0.35, shade: dieShade([0.1, 0.4], 0.1) });
     kit.packets(routes, { size: 13, speed: 130, color: '#ffd27a', gain: 3 });
   },
-};
+});

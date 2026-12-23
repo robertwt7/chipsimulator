@@ -4,6 +4,8 @@ import { h } from './dom';
 
 const BIG_CHIP = 0.215;
 const CSS_PX = 0.0254 / 96;
+/** Distance from the Earth to the Sun, m. */
+const SUN = 1.496e11;
 
 /** Scale bar, the "how big would the wafer chip be" line, and the main actions. */
 export class Footer {
@@ -47,8 +49,10 @@ export class Footer {
     this.bar.style.width = `${(len / mpp).toFixed(1)}px`;
     set(this.len, formatLength(len));
     const big = (BIG_CHIP / mpp) * CSS_PX;
-    set(this.analogy, big < 0.5 ? 'The wafer-scale chip is close to life size here.' : `Magnified this much, the wafer-scale chip would be ${formatLength(big, 2)} wide.`);
-    set(this.down, e.next ? `Zoom into ${e.next.short}` : 'Zoom in');
+    set(this.analogy, big < 0.15 ? `Seen this small, the wafer-scale chip would be ${formatLength(big, 2)} wide.` : big < 0.5 ? 'The wafer-scale chip is close to life size here.' : big > SUN / 2 ? `Magnified this much, the wafer-scale chip would reach ${big > SUN * 2 ? `${Math.round(big / SUN)} times as far as` : 'to'} the Sun.` : `Magnified this much, the wafer-scale chip would be ${formatLength(big, 2)} wide.`);
+    // From the bench or the big table, name the chip. Its first stage is just called "Package".
+    const door = e.next && !e.current.def.id.includes('/') && e.next.id.endsWith('/package') ? e.current.def.parts.find((p) => p.enter === e.next!.id)?.name : undefined;
+    set(this.down, e.next ? `Zoom into ${(door ?? e.next.short).replace(/^The /, 'the ')}` : 'Zoom in');
     set(this.gpu, this.gpuLine());
     set(this.tour, e.touring ? 'Stop' : 'Play the descent');
     this.compare.setAttribute('aria-pressed', String(e.compare));

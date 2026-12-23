@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { globals, Kit } from './kit';
 import { pickPart } from './pick';
 import type { Part, StageDef, StageRuntime, Vec3 } from './types';
-import { add, ancestry, clamp, currentIndex, focusAt, mix, pathThrough, progressAt, visibility, type PlacedStage, type Registry } from './zoom';
+import { add, ancestry, clamp, currentIndex, focusAt, mix, pathThrough, progressAt, shift, visibility, type PlacedStage, type Registry } from './zoom';
 
 /** World units across the framed width. Everything on screen is always about this big. */
 const VIEW = 10;
@@ -13,6 +13,8 @@ const FOV = 30;
 const MAX_RATE = 1.5; // decades per second while flying
 /** Enough for a sharp 1440p image. Beyond this, extra pixels cost more than they show. */
 const MAX_PIXELS = 2560 * 1440;
+/** Scenes kept in memory. One route needs about a dozen. */
+const MAX_BUILT = 40;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface Built {
@@ -76,11 +78,11 @@ export class Engine {
   private quality = 1;
   private inset = { left: 0, right: 0, bottom: 0 };
 
-  constructor(readonly reg: Registry, readonly rootId: string, forceWebGL: boolean, private offscreen = false) {
+  constructor(readonly reg: Registry, readonly homeId: string, forceWebGL: boolean, private offscreen = false) {
     this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL, powerPreference: 'high-performance' });
     this.canvas = this.renderer.domElement;
-    this.path = pathThrough(reg, rootId);
-    this.z = this.target = Math.log10(this.path[0].width);
+    this.path = pathThrough(reg, homeId);
+    this.z = this.target = Math.log10(this.path.find((s) => s.def.id === homeId)!.width);
   }
 
   async init(onProgress: (k: number) => void) {
@@ -165,6 +167,11 @@ export class Engine {
     return this.path.every((s, i) => visibility(this.path, i, this.width) < 0.001 || !!this.built.get(modelOf(s.def))?.ready);
   }
 
+  /** Nothing is moving, compiling or still dissolving in. */
+  get settled(): boolean {
+    return !this.flying && this.ready && this.path.every((s, i) => visibility(this.path, i, this.width) < 0.001 || this.built.get(modelOf(s.def))!.shown >= 1);
+  }
+
   get backend(): 'WebGPU' | 'WebGL 2' {
     return (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   }
@@ -175,6 +182,11 @@ export class Engine {
     const { width, height } = rt;
     return { width, height, data: (await this.renderer.readRenderTargetPixelsAsync(rt, 0, 0, width, height)) as Uint8Array };
   }
+  /** Moves the current stage's animation on without drawing, for screenshots. */
+  advance(dt: number) {
+    this.time += dt;
+    this.built.get(modelOf(this.current.def))?.runtime.update?.(dt, this.time);
+  }
   get width(): number {
     return 10 ** this.z;
   }
@@ -184,11 +196,11 @@ export class Engine {
   get controls() {
     return this.built.get(modelOf(this.current.def))?.runtime.controls ?? [];
   }
+  get caption() {
+    return this.built.get(modelOf(this.current.def))?.runtime.caption?.() ?? null;
+  }
   get flying(): boolean {
     return this.pending !== null || Math.abs(this.target - this.z) > 0.03;
-  }
-  children(id: string): StageDef[] {
-    return [...this.reg.values()].filter((s) => s.parent === id);
   }
 
   // ---- navigation -------------------------------------------------------
@@ -226,9 +238,11 @@ export class Engine {
       return { focus: focusAt(this.path, w), yaw: mix(a.yaw, b.yaw, t), pitch: mix(a.pitch, b.pitch, t) };
     };
     const old = pose();
+    const from = this.path;
     this.path = pathThrough(this.reg, id);
     const now = pose();
-    this.slip.focus = this.slip.focus.map((v, k) => v + (old.focus[k] - now.focus[k]) / w) as Vec3;
+    const moved = shift(from, this.path);
+    this.slip.focus = this.slip.focus.map((v, k) => v + (old.focus[k] + moved[k] - now.focus[k]) / w) as Vec3;
     this.slip.yaw += old.yaw - now.yaw;
     this.slip.pitch += old.pitch - now.pitch;
     this.target = this.clampZ(this.target);
@@ -275,7 +289,7 @@ export class Engine {
     this.orbit.tpitch = clamp(this.orbit.tpitch + dy * 0.005, -1.3, 1.3);
   }
   startTour() {
-    this.flyTo(this.rootId);
+    this.flyTo(this.homeId);
     this.touring = true;
     this.tourHold = 2.5;
     this.onChange();
@@ -288,8 +302,14 @@ export class Engine {
 
   // ---- parts ------------------------------------------------------------
 
+  /** A part's boxes where they are now. */
+  private boxesOf(p: Part): Part['boxes'] {
+    const d = this.built.get(modelOf(this.current.def))?.runtime.moves?.(p);
+    return d ? p.boxes.map(([x, y, z, ...s]) => [x + d[0], y + d[1], z + d[2], ...s]) : p.boxes;
+  }
   visibleParts(): Part[] {
-    return this.current.def.parts.filter((p) => this.compare || !p.companion);
+    const hides = this.built.get(modelOf(this.current.def))?.runtime.hides;
+    return this.current.def.parts.filter((p) => (this.compare || !p.companion) && !hides?.(p));
   }
   select(p: Part | null) {
     if (p === this.selected) return;
@@ -312,7 +332,8 @@ export class Engine {
     ray.setFromCamera(ndc, this.camera);
     const o = ray.ray.origin.clone().sub(root.position).divideScalar(root.scale.x);
     const d = ray.ray.direction;
-    return pickPart(this.visibleParts(), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, this.current.def.size * 0.022);
+    const hit = pickPart(this.visibleParts().map((p) => ({ ...p, boxes: this.boxesOf(p) })), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, this.current.def.size * 0.022);
+    return hit && (this.current.def.parts.find((p) => p.id === hit.id) ?? null);
   }
 
   labelSpots(): LabelSpot[] {
@@ -325,7 +346,7 @@ export class Engine {
     return this.visibleParts()
       .filter((p) => p.label !== false)
       .map((part) => {
-        const [x, y, z, , sy] = part.boxes[0];
+        const [x, y, z, , sy] = this.boxesOf(part)[0];
         v.set(x, y + sy / 2, z).multiplyScalar(root.scale.x).add(root.position).project(this.camera);
         return { part, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
       });
@@ -382,13 +403,35 @@ export class Engine {
     let b = this.built.get(key);
     if (!b) {
       const kit = new Kit();
-      const runtime = def.build(kit) ?? {};
+      let runtime: StageRuntime = {};
+      try {
+        runtime = def.build(kit) ?? {};
+      } catch (e) {
+        // Keep what was drawn. Trying again every frame would stop the rest of the route from loading.
+        console.error(`Stage ${def.id} failed to build`, e);
+      }
       kit.root.visible = false;
       this.scene.add(kit.root);
       b = { kit, runtime, ready: this.offscreen, shown: this.offscreen ? 1 : 0 };
       this.built.set(key, b);
+      this.evict();
     }
     return b;
+  }
+
+  /** Lets go of the scenes built longest ago, so browsing many chips does not fill the GPU's memory. */
+  private evict() {
+    const keep = new Set(this.path.map((s) => modelOf(s.def)));
+    for (const [key, b] of this.built) {
+      if (this.built.size <= MAX_BUILT) return;
+      if (keep.has(key) || !b.ready || b.kit.root.visible) continue;
+      this.built.delete(key);
+      if (this.outline.parent === b.kit.root) {
+        this.outline.removeFromParent();
+        this.outlinedKey = '';
+      }
+      b.kit.dispose();
+    }
   }
 
   /** Compiles off the main thread. The object list is gathered before the first await. */
@@ -416,6 +459,8 @@ export class Engine {
     } finally {
       this.warming = false;
     }
+    // Controls belong to the built stage, so the panel could not show them until now.
+    if (modelOf(this.current.def) === modelOf(next.def)) this.onChange();
   }
 
   private resize() {
@@ -488,6 +533,7 @@ export class Engine {
       kit.root.visible = true;
       kit.fade.value = Math.min(v, b.shown);
       kit.root.scale.setScalar(s.def.unit * k2);
+      kit.dots.value = Math.min(1, (1.5 * w) / (s.def.size * s.def.unit));
       kit.root.position.set((s.origin[0] - focus[0]) * k2, (s.origin[1] - focus[1]) * k2, (s.origin[2] - focus[2]) * k2);
       kit.companions.visible = this.compare;
       runtime.update?.(dt * (REDUCED ? 0.2 : 1), this.time);
@@ -518,7 +564,7 @@ export class Engine {
 
   private drawOutline() {
     const parts = [this.selected, this.hovered].filter((p): p is Part => !!p);
-    const key = this.currentId + parts.map((p) => p.id).join();
+    const key = this.currentId + parts.map((p) => p.id + this.boxesOf(p)[0].slice(0, 3).map((v) => v.toPrecision(4))).join();
     if (key !== this.outlinedKey) {
       this.outlinedKey = key;
       this.outline.removeFromParent();
@@ -527,7 +573,7 @@ export class Engine {
       const points: number[] = [];
       const g = this.current.def.size * 0.002;
       for (const p of parts)
-        for (const [x, y, z, sx, sy, sz] of p.boxes) {
+        for (const [x, y, z, sx, sy, sz] of this.boxesOf(p)) {
           const e = new THREE.EdgesGeometry(new THREE.BoxGeometry(sx + g, sy + g, sz + g)).translate(x, y, z);
           points.push(...(e.getAttribute('position').array as Float32Array));
           e.dispose();
@@ -547,7 +593,8 @@ export class Engine {
   /** Drops resolution when frames stay slow. Only ever goes down, so it cannot oscillate. */
   private adaptResolution(dt: number) {
     if (document.hidden || dt > 0.5 || dt <= 0) return;
-    this.fps = this.fps ? this.fps * 0.95 + 0.05 / dt : 1 / dt;
+    // Averaging times, not rates: two frames with nearly the same timestamp would count as billions per second.
+    this.fps = 1 / (this.fps ? 0.95 / this.fps + 0.05 * dt : dt);
     // Background compiling causes hiccups that say nothing about drawing speed.
     if (this.warming) return;
     this.slow = this.slow * 0.96 + (dt > 0.03 ? 0.04 : 0);

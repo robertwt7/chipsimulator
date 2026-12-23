@@ -24,13 +24,13 @@ export const i4004: StageDef = {
   yaw: 0.35,
   pitch: 0.85,
   backdrop: ['#75571d', '#231604'],
-  mainChild: 'planar',
+  mainChild: 'i4004/wires',
   linger: 1.6,
   story:
     'The whole processor is 2,300 transistors, few enough that we can draw every one: each pale fleck is a single transistor. The layout was drawn by hand and cut from red film. The arrangement here is simplified, not a trace of the real die.',
   facts: [['Transistors', '2,300'], ['Word size', '4 bits'], ['Smallest line', '10 µm'], ['Same area in N2 logic', 'about 3.8 billion transistors']],
   parts: [
-    { id: 'one', name: 'One transistor', enter: 'planar', boxes: [[-0.98, 0.02, -0.5, 0.09, 0.03, 0.09]], note: 'Go in and see how different a 1971 transistor is from the one in the phone chip.' },
+    { id: 'one', name: 'A few logic gates', enter: 'i4004/wires', boxes: [[-0.98, 0.02, -0.5, 0.3, 0.03, 0.3]], note: 'Go in and see how different a 1971 transistor is from the one in the phone chip.' },
     { id: 'reg', name: 'Registers', boxes: [blocks.registers], note: 'Sixteen 4-bit registers: 8 bytes of storage.' },
     { id: 'alu', name: 'Adder', boxes: [blocks.alu], note: 'Adds two 4-bit numbers. Bigger numbers were added one digit at a time.' },
     { id: 'ctl', name: 'Instruction decoder', boxes: [blocks.control], note: 'Turns 46 different instructions into control signals.' },

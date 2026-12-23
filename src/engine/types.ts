@@ -43,11 +43,24 @@ export interface ToggleControl extends ControlBase {
   value: boolean;
   set: (v: boolean) => void;
 }
-export type Control = RangeControl | ToggleControl;
+/** One of a few named things. `value` is its place in the list. */
+export interface ChoiceControl extends ControlBase {
+  kind: 'choice';
+  options: { label: string; color?: string }[];
+  value: number;
+  set: (v: number) => void;
+}
+export type Control = RangeControl | ToggleControl | ChoiceControl;
 
 export interface StageRuntime {
   controls?: Control[];
   update?: (dt: number, time: number) => void;
+  /** Replaces the stage's story while it applies, such as the current step of a process. */
+  caption?: () => { heading: string; text: string } | null;
+  /** Where a part has moved to, as an offset from its boxes, for things that come apart. */
+  moves?: (part: Part) => Vec3 | null;
+  /** Parts that are not on show in the current state, such as the other of two cuts. */
+  hides?: (part: Part) => boolean;
 }
 
 /** Everything about a stage that needs no GPU. Tests read this directly. */
@@ -75,6 +88,8 @@ export interface StageDef {
    * comes into view: how many child-widths wide the view is when it finally goes.
    */
   linger?: number;
+  /** Set on a stage that shows the inside of something, so that a lingering parent clears away. */
+  alone?: boolean;
   /** Followed when scrolling deeper with no explicit choice. */
   mainChild?: string;
   story: string;
@@ -84,6 +99,8 @@ export interface StageDef {
   model?: string;
   /** Grouped index of parts, shown in the panel. */
   menu?: { heading: string; parts: string[] }[];
+  /** Shows the searchable list of all chips in the panel. */
+  finder?: boolean;
   /** Plain text standing in the scene. */
   captions?: { text: string; at: Vec3 }[];
   build: (kit: Kit) => StageRuntime | void;

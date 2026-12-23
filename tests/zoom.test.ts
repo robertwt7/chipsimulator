@@ -3,14 +3,15 @@ import { describeCurrent, relativeCurrent, VDD } from '../src/engine/fet';
 import { hitBox, pickPart } from '../src/engine/pick';
 import type { Part } from '../src/engine/types';
 import { formatLength, niceLength } from '../src/engine/units';
-import { currentIndex, focusAt, pathThrough, visibility } from '../src/engine/zoom';
+import { currentIndex, focusAt, pathThrough, shift, visibility } from '../src/engine/zoom';
 import { registry, ROOT } from '../src/stages';
+import { WAFER_CHIPS } from '../src/stages/wafer-scale';
 import { CHIPS } from '../src/stages/chips';
 
 const leaves = [...registry.values()].filter((s) => !s.mainChild).map((s) => s.id);
 
-it('takes every modern chip down to an atom', () => {
-  expect(leaves.filter((id) => id.endsWith('/atom')).length).toBe(CHIPS.length + 1);
+it('takes every chip down to a nucleus', () => {
+  expect(leaves.filter((id) => id.endsWith('/nucleus')).length).toBe(CHIPS.length + WAFER_CHIPS.length + 1);
 });
 const sweep = (path: ReturnType<typeof pathThrough>, n = 4000) => {
   const a = Math.log10(path[0].width);
@@ -47,10 +48,22 @@ describe.each(leaves)('descent to %s', (leaf) => {
   });
 });
 
+it('keeps every stage exact, however small', () => {
+  const path = pathThrough(registry, leaves.find((id) => id.endsWith('/nucleus'))!);
+  path.slice(1).forEach((s, i) => s.origin.forEach((v, k) => expect(Math.abs(v - path[i].origin[k] - s.def.anchor[k] * path[i].def.unit) / s.width).toBeLessThan(1e-3)));
+});
+it('carries a position from one path to another', () => {
+  const [a, b] = leaves.filter((id) => id.endsWith('/nucleus')).map((id) => pathThrough(registry, id));
+  const by = shift(a, b);
+  // Both paths start at the same table.
+  a[0].origin.forEach((v, k) => expect(v + by[k]).toBeCloseTo(b[0].origin[k], 12));
+});
+
 it('formats lengths the way chip people say them', () => {
   expect(formatLength(0.215)).toBe('21.5 cm');
   expect(formatLength(48e-9)).toBe('48 nm');
   expect(formatLength(0.5431e-9)).toBe('0.543 nm');
+  expect(formatLength(7e-15)).toBe('7 fm');
   expect(formatLength(3000e3, 2)).toBe('3,000 km');
   expect(formatLength(1e-3)).toBe('1 mm');
   expect(niceLength(0.7e-6)).toBeCloseTo(0.5e-6, 12);

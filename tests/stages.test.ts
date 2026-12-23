@@ -48,3 +48,7 @@ it('lists every chip on the bench in the menu', () => {
   const listed = bench.menu!.flatMap((m) => m.parts).sort();
   expect(listed).toEqual(bench.parts.filter((p) => p.enter).map((p) => p.id).sort());
 });
+
+it('lets every stage with a way in carry on zooming', () => {
+  for (const s of registry.values()) if (s.parts.some((p) => p.enter)) expect(s.mainChild, `${s.id} has a door but nowhere to scroll to`).toBeTruthy();
+});

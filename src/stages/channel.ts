@@ -1,6 +1,6 @@
 import type { StageDef, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
-import { A, dna, siliconSites } from './shared';
+import { A, dna, finHeight, siliconSites, type Lie } from './shared';
 
 const X = 6.6;
 const Z = 1.95;
@@ -28,7 +28,7 @@ export const makeChannel = (slot: Slot): StageDef => {
   mainChild: `${slot.chip}/lattice`,
   story:
     `${fin ? 'A slice through one silicon fin, laid on its side.' : 'A slice through one silicon sheet.'} Every ball is an atom. The yellow bar is exactly ${node.nm} nm, about ${layers} layers of silicon. The DNA strand beside it is 2 nm wide. At this size materials are counted, not measured, and one atom out of place can change how a transistor behaves.`,
-  facts: [[`${node.nm} nm in silicon`, `about ${layers} atomic layers`], [fin ? 'Fin shown' : 'Sheet shown', `${T} nm thick`], [`Atoms under one gate, per ${body}`, `about ${(Math.round((node.gateLength * (fin ? 50 : 30) * T * 50) / 1e4) * 1e4).toLocaleString('en-US')}`]],
+  facts: [[`${node.nm} nm in silicon`, `about ${layers} atomic layers`], [fin ? 'Fin shown' : 'Sheet shown', `${T} nm thick`], [`Atoms under one gate, per ${body}`, `about ${(Math.round((node.gateLength * (fin ? finHeight(node) : 30) * T * 50) / 1e4) * 1e4).toLocaleString('en-US')}`]],
   parts: [
     { id: 'bar', name: `Exactly ${node.nm} nm`, boxes: [[-X / 2 - 0.7, 0, Z / 2, 0.55, node.nm, 0.3]], note: 'The number on the box. Nothing in the transistor has this length by design, but it is a fair picture of the scale engineers now control.' },
     { id: 'si', name: 'Silicon crystal', enter: `${slot.chip}/lattice`, boxes: [[0, 0, 0, X, T, Z]], note: 'One unbroken crystal, the same pattern repeated in every direction. Electrons slip through it because it is so regular.', facts: [['Atoms per nm³', '50']] },
@@ -39,7 +39,17 @@ export const makeChannel = (slot: Slot): StageDef => {
   ],
   build(kit) {
     type Ball = { p: Vec3; r: number; c: string };
-    kit.balls(siliconSites(X, T, Z).map(({ p, b }) => ({ p, r: 0.105, c: b ? '#6fa2ff' : '#8fb8ff' })), { detail: 2, metal: 0.25, jitter: 0.008 });
+    // Flat sprites lit like spheres: thousands of real ones would cost two million triangles.
+    const draw = (list: Ball[], jitter: number) => {
+      const at = new Float32Array(list.length * 4);
+      const tint = new Uint8Array(list.length * 4);
+      list.forEach(({ p, r, c }, i) => {
+        at.set([...p, r], i * 4);
+        tint.set([1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)).concat(kit.rand() * 255), i * 4);
+      });
+      kit.atoms(at, tint, { jitter });
+    };
+    draw(siliconSites(X, T, Z, fin ? 'fin' : 'sheet').map(({ p, b }) => ({ p, r: 0.105, c: b ? '#6fa2ff' : '#8fb8ff' })), 0.008);
 
     // Amorphous layers: random packing with a minimum gap (dart throwing).
     const pack = (y0: number, h: number, count: number, gap: number, pick: () => { r: number; c: string }): Ball[] => {
@@ -74,8 +84,8 @@ export const makeChannel = (slot: Slot): StageDef => {
         for (let j = 0; j < 5; j++)
           for (let k = 0; k * a < Z; k++) metal.push({ p: [i * a - X / 2 + a / 2, at(IL + HK + 0.12, 4 * a) + j * a, k * a - Z / 2 + a / 2], r: (i + j + k) % 2 ? 0.1 : 0.07, c: (i + j + k) % 2 ? '#c9a5e8' : '#7566c0' });
     }
-    kit.balls(amorphous, { detail: 2, jitter: 0.008 });
-    kit.balls(metal, { detail: 2, metal: 0.7, jitter: 0.006 });
+    draw(amorphous, 0.008);
+    draw(metal, 0.006);
     kit.dimension([-X / 2 - 0.7, -node.nm / 2, Z / 2], [-X / 2 - 0.7, node.nm / 2, Z / 2], 0.035);
     kit.companion(() => dna(kit, [5.1, 0, 0], 10, 'y'));
   },
@@ -83,4 +93,4 @@ export const makeChannel = (slot: Slot): StageDef => {
 };
 
 /** Offset, in nm, that lands the next stage on a whole unit cell near the front. */
-export const FRONT_CELL: Vec3 = [0, 0, A];
+export const frontCell = (lie: Lie): Vec3 => (lie === 'fin' ? [0, 0, A] : [0, 0, A / Math.SQRT2]);

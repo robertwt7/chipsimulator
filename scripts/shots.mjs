@@ -1,5 +1,5 @@
 // Renders stages headlessly and fails on any console error.
-// Usage: npm run shots -- [stage ids...] [--gpu] [--size=1440x900] [--url=http://...]
+// Usage: npm run shots -- [stage ids, "id:zoom" or "id@control,control=value", "...~seconds"...] [--gpu] [--size=1440x900] [--url=http://...]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -36,17 +36,40 @@ await mkdir('shots', { recursive: true });
 const ids = only.length ? only : await page.evaluate(() => [...window.chip.reg.values()].filter((s, i, all) => all.findIndex((o) => (o.model ?? o.id) === (s.model ?? s.id)) === i).map((s) => s.id));
 for (const id of ids) {
   // "a:0.3" stops at 0.3x stage a's width, for checking transitions.
-  const [stage, k] = id.split(':');
+  // "a@cut,vg=0.2" flips toggles and sets sliders by control id.
+  // "a@fire~2.5" shows what is on screen 2.5 seconds later.
+  const [setup, after] = id.split('~');
+  const [place, sets] = setup.split('@');
+  const [stage, k] = place.split(':');
   await page.evaluate(([s, z]) => {
     window.chip.jump(s);
     if (z) window.chip.scrubTo(window.chip.width * z);
   }, [stage, Number(k ?? 0)]);
-  if (!gpu) await page.waitForFunction(() => window.chip.ready, null, { timeout: 120_000 });
-  if (!gpu) await page.waitForTimeout(k ? 5000 : 2500);
-  const path = `shots/${id.replace(/[:/]/g, '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
+  if (!gpu) await page.waitForFunction(() => window.chip.settled, null, { timeout: 120_000 });
+  if (!gpu) await page.waitForTimeout(800);
+  if (sets) {
+    await page.evaluate((list) => {
+      if (window.chip.offscreen) window.chip.frame(performance.now());
+      for (const [name, v] of list.split(',').map((x) => x.split('='))) {
+        const c = window.chip.controls.find((x) => x.id === name);
+        if (!c) throw new Error(`No control "${name}"`);
+        c.set(v === undefined ? !c.value : Number(v));
+      }
+    }, sets);
+    if (!after && gpu) await page.evaluate(() => { for (let i = 0; i < 240; i++) window.chip.advance(0.05); });
+    else if (!after) await page.waitForTimeout(4000);
+  }
+  if (after) await page.evaluate((s) => {
+    // Off screen nothing is built until the first frame.
+    if (window.chip.offscreen) window.chip.frame(performance.now());
+    for (let i = 0; i < s * 20; i++) window.chip.advance(0.05);
+  }, Number(after));
+  const path = `shots/${id.replace(/[:/@,=~]/g, '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
   if (gpu) {
     // No interface in these: they read the 3D image straight back from the GPU.
     const data = await page.evaluate(async () => {
+      // The first frame after a jump in time still shows the values before it.
+      await window.chip.capture();
       const { width, height, data } = await window.chip.capture();
       const c = new OffscreenCanvas(width, height);
       const img = new ImageData(width, height);

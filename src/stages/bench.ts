@@ -1,21 +1,20 @@
+import { TOTAL } from '../catalogue';
 import * as THREE from 'three/webgpu';
-import { dieShade, hash21, iridescence, lines, resolvable, tsl as t } from '../engine/kit';
+import { dieShade, lines, tsl as t } from '../engine/kit';
 import type { StageDef, Vec3 } from '../engine/types';
 import { BOARD, DIE_TOP, I4004_AT } from './bench-layout';
 import { CHIPS, ROWS } from './chips';
 import { NODES } from './nodes';
 import { roundedPlate } from './shared';
-
-const DIE_W = 215 / 12;
-const DIE_D = 215 / 7;
+import { drawWaferChip } from './wafer-scale';
 
 const [X4, Z4] = I4004_AT;
 
 export const bench: StageDef = {
   id: 'bench',
-  parent: null,
+  parent: 'archive',
   title: 'The chips that run the world',
-  short: 'All chips',
+  short: 'The bench',
   unit: 1e-3,
   size: 720,
   anchor: [0, 0, 0],
@@ -23,10 +22,11 @@ export const bench: StageDef = {
   yaw: 0.07,
   pitch: 1.0,
   backdrop: ['#8a5a14', '#2a1704'],
-  mainChild: 'a20-pro',
+  mainChild: 'a20-pro/package',
   story:
-    'Every chip here is at true relative size on a 1 cm grid, from the largest ever made to phone chips smaller than a stamp. Point at one and scroll to fall into it. Every modern route ends at a single atom.',
+    `Every chip here is at true relative size on a 1 cm grid, from the largest ever made to phone chips smaller than a stamp. Point at one and scroll to fall into it. Every route ends inside a single atom. Zoom out, or search below, for ${(Math.floor(TOTAL / 50) * 50).toLocaleString('en-US')} more.`,
   facts: [],
+  finder: true,
   menu: [
     { heading: 'Largest ever made', parts: ['wse-3'] },
     ...ROWS.map(({ group }) => ({ heading: group, parts: [...CHIPS.filter((c) => c.group === group).map((c) => c.id), ...(group === 'Older' ? ['i4004'] : [])] })),
@@ -39,7 +39,7 @@ export const bench: StageDef = {
       facts: [['Area', '46,225 mm²'], ['Transistors', '4 trillion'], ['Cores', '900,000'], ['Process', 'TSMC 5 nm']],
     },
     ...CHIPS.map((c) => ({
-      id: c.id, name: c.name, tag: c.tag, enter: c.id, note: c.note,
+      id: c.id, name: c.name, tag: c.tag, enter: `${c.id}/package`, note: c.note,
       facts: [...c.facts, ['Transistor type', NODES[c.node].blurb] as [string, string]],
       boxes: [[c.at[0], DIE_TOP / 2, c.at[1], c.pkg[0], DIE_TOP, c.pkg[1]]] as [[number, number, number, number, number, number]],
     })),
@@ -65,23 +65,7 @@ export const bench: StageDef = {
     // One mat per process row.
     kit.boxes(ROWS.map(({ x, z, w, d, mat }) => ({ p: [x, 0.05, z] as Vec3, s: [w, 0.1, d] as Vec3, c: mat })), { rough: 0.8, edge: 0.25, shadow: false });
 
-    // Wafer-scale engine: 12 x 7 dies, visible as blocks with thin seams.
-    const pos = t.positionLocal;
-    const die = t.vec2(pos.x.add(107.5).div(DIE_W), pos.z.add(107.5).div(DIE_D));
-    const seam = t.max(lines(die.x, 0.012), lines(die.y, 0.007));
-    const block = t.floor(die.mul(t.vec2(8, 14)));
-    const wave = t.sin(t.length(pos.xz.sub(t.vec2(-30, 20))).mul(0.07).sub(kit.time.mul(1.6))).mul(0.5).add(0.5);
-    const lit = t.step(0.8, hash21(block.add(t.floor(kit.time.mul(1.3).add(hash21(block).mul(9))))));
-    kit.mesh(new THREE.BoxGeometry(215, 0.8, 215), {
-      color: '#b98a4a', metal: 0.85, rough: 0.32,
-      shade: (b) => {
-        const tone = hash21(block).mul(0.22).add(hash21(t.floor(die)).mul(0.14)).add(0.62);
-        const cores = hash21(t.floor(die.mul(t.vec2(40, 68)))).sub(0.5).mul(0.25).mul(resolvable(die.mul(t.vec2(40, 68))));
-        const rainbow = iridescence(pos.x.add(pos.z).mul(0.0035));
-        return t.mix(b, rainbow, 0.4).mul(tone.add(cores)).mul(seam.mul(-0.75).add(1));
-      },
-      glow: t.color('#ffb347').mul(lit.mul(wave.pow(3)).mul(0.9)).mul(t.oneMinus(seam)).mul(t.step(0.9, t.normalLocal.y)),
-    }, [0, 0.4, 0]);
+    drawWaferChip(kit, [0, 0.4, 0]);
 
     kit.mesh(new THREE.TorusGeometry(150, 0.35, 8, 256).rotateX(-Math.PI / 2), { color: '#ffd24a', glow: t.color('#ffd24a').mul(0.5), shadow: false }, [0, 0.2, 0]);
 
