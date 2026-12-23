@@ -56,10 +56,14 @@ for (const id of ids) {
         c.set(v === undefined ? !c.value : Number(v));
       }
     }, sets);
-    if (after) await page.evaluate((s) => { for (let i = 0; i < s * 20; i++) window.chip.advance(0.05); }, Number(after));
-    else if (gpu) await page.evaluate(() => { for (let i = 0; i < 240; i++) window.chip.advance(0.05); });
-    else await page.waitForTimeout(4000);
+    if (!after && gpu) await page.evaluate(() => { for (let i = 0; i < 240; i++) window.chip.advance(0.05); });
+    else if (!after) await page.waitForTimeout(4000);
   }
+  if (after) await page.evaluate((s) => {
+    // Off screen nothing is built until the first frame.
+    if (window.chip.offscreen) window.chip.frame(performance.now());
+    for (let i = 0; i < s * 20; i++) window.chip.advance(0.05);
+  }, Number(after));
   const path = `shots/${id.replace(/[:/@,=~]/g, '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
   if (gpu) {
     // No interface in these: they read the 3D image straight back from the GPU.
