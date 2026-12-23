@@ -288,3 +288,16 @@ Chips older than CMOS do not have this stage, because their protection was simpl
 | Molybdenum about eight atoms deep | 1.81 nm ÷ 0.2225 nm between its closest-packed planes | worked out from a cell of 0.3147 nm |
 
 Simplified: light bends round the edges of the dark lines, which is left out. The ruthenium is drawn as one clean crystal. Which way the molybdenum crystals lie is assumed.
+
+## The clock
+
+| Figure | Value | Source |
+|---|---|---|
+| Flip-flop of about 24 transistors | Two doors (2 each), two rings of an inverter and a clocked inverter (2 + 4 each), inverters on the way in and out (2 each) and two for the clock (4): 4 + 12 + 4 + 4 = 24 | The usual complementary design, counted |
+| Size of a flip-flop | 21 transistor columns by one row of the process | worked out, representative |
+| One tick | 1 ÷ 5 GHz = 0.2 ns, 1 ÷ 500 MHz = 2 ns, 1 ÷ 25 MHz = 40 ns. The speed shown is typical of the process, not of the chip | worked out |
+| Ticks arrive within about 10 trillionths of a second | Itanium, under 10 ps; its later version aimed for 6 ps | [Itanium processor clock design](https://www.academia.edu/10510728/Itanium_processor_clock_design) and [Montecito, ISSCC 2005](https://ewh.ieee.org/r5/denver/sscs/References/2005_02_Mahoney.pdf), read as quoted in a search result |
+| The clock takes a large share of the power | About 40% in the global network of one design | [Stanford lecture on clocking](https://web.stanford.edu/class/ee380/Abstracts/ClockingInMicroprocessorsLecture2005-final.pdf), read as quoted in a search result |
+| 1,024 ends | 4⁵, as drawn. A real core has many thousands of flip-flops | drawn |
+
+Chips with only one type of transistor are left without a flip-flop stage, because they held bits in other ways.

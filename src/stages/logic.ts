@@ -5,6 +5,7 @@ import { adderShape } from './adder';
 import { bitShape, bitSpot } from './bit';
 import { familiar } from './familiar';
 import { floorsShape, hasFloors } from './floors';
+import { flopShape } from './flop';
 import type { Node, Slot } from './nodes';
 
 /** Older, taller rows need a wider view. 1 is a modern process, 30 µm across. */
@@ -31,6 +32,9 @@ export const floorsDoor = (node: Node): [number, number, number] => {
 };
 /** Where the adder sits among the gates. */
 export const adderDoor = (node: Node): [number, number, number] => [2.5 * scaleOf(node), 0, 6.5 * scaleOf(node)];
+/** Chips with only one kind of transistor held bits in other ways, so they do without this stage. */
+export const hasFlop = (node: Node) => !node.flat || node.flat.logic === 'cmos';
+export const flopDoor = (node: Node): [number, number, number] => [-3.5 * scaleOf(node), 0, -3 * scaleOf(node)];
 const KINDS: { c: string; w: [number, number]; p: number }[] = [
   { c: '#1f5fb0', w: [3, 6], p: 0.46 }, // simple gates
   { c: '#c9781a', w: [14, 22], p: 0.09 }, // flip-flops
@@ -52,6 +56,7 @@ export const makeLogic = (slot: Slot): StageDef => {
   const CPP = node.gatePitch / 1000;
   const sum = adderShape(node);
   const add = adderDoor(node);
+  const flop = hasFlop(node) ? { ...flopShape(node), at: flopDoor(node) } : null;
   const shape = hasFloors(node) ? floorsShape(node) : null;
   const tower = shape && { at: floorsDoor(node), T: shape.T / 1000, side: shape.side / 1000 };
   return {
@@ -74,6 +79,7 @@ export const makeLogic = (slot: Slot): StageDef => {
     { id: 'spot', name: 'Wiring', enter: `${slot.chip}/wires`, boxes: [[0, 0.5 * K, 0, 1.7 * K, 0.85 * K, 1.7 * K]], note: 'Go here to put the metal back and see how these gates are joined together.' },
     { id: 'sram', name: 'SRAM array', enter: `${slot.chip}/bit`, boxes: [[7 * K, 0.06 * K, -5.5 * K, 8 * K, 0.12 * K, 9 * K]], note: 'Memory built from ordinary transistors, six per bit. It shrinks far more slowly than logic does, so newer chips spend more of their area on it. Go in to see how six transistors can remember.', facts: [['One bit', `about ${node.sram} µm²`]] },
     { id: 'adder', name: 'An adder', enter: `${slot.chip}/adder`, boxes: [[add[0], 0.06 * K, add[2], sum.W, 0.12 * K, sum.D]], note: 'Forty gates that add two numbers. Go in to work it yourself.' },
+    ...(flop ? [{ id: 'flop', name: 'Flip-flops', enter: `${slot.chip}/flop`, boxes: [[flop.at[0], 0.06 * K, flop.at[2], flop.W, 0.12 * K, flop.D]] as Box[], note: 'Four of the one-bit memories that move everything along in step with the clock. Go in to watch a tick.' }] : []),
     ...(tower ? [{ id: 'floors', name: 'Every layer', enter: `${slot.chip}/floors`, boxes: [[tower.at[0], tower.at[1], tower.at[2], tower.side, tower.T, tower.side]] as Box[], note: 'A core sample through the whole thickness of the chip, wiring and all. Go in to see each layer.' }] : []),
     thing.part,
   ],
@@ -89,6 +95,7 @@ export const makeLogic = (slot: Slot): StageDef => {
         x += w;
         if (cx > SRAM.x0 - 0.3 * K && cx < SRAM.x1 + 0.3 * K && z > SRAM.z0 - ROW && z < SRAM.z1 + ROW) continue;
         if (Math.abs(cx - add[0]) < sum.W / 2 + w / 2 && Math.abs(z - add[2]) < sum.D / 2) continue;
+        if (flop && Math.abs(cx - flop.at[0]) < flop.W / 2 + w / 2 && Math.abs(z - flop.at[2]) < flop.D / 2) continue;
         const h = (0.05 + kit.rand() * 0.05) * K;
         cells.push({ p: [cx, h / 2, z], s: [w * 0.93, h, ROW * 0.86], c: k.c });
       }
@@ -100,6 +107,11 @@ export const makeLogic = (slot: Slot): StageDef => {
 
     const adds: BoxItem[] = Array.from({ length: 40 }, (_, i) => ({ p: [add[0] + ((i % 5) - 2) * (sum.W / 5), 0.05 * K, add[2] + (Math.floor(i / 5) - 3.5) * sum.R], s: [(sum.W / 5) * 0.92, 0.1 * K, sum.R * 0.84] }));
     kit.boxes(adds, { color: '#ffb03a', metal: 0.4, rough: 0.4, edge: 0.12, glow: t.color('#ffd98a').mul(flash).mul(0.6) });
+
+    if (flop) {
+      const steps: BoxItem[] = Array.from({ length: 4 }, (_, i) => ({ p: [flop.at[0], 0.05 * K, flop.at[2] + (i - 1.5) * flop.R], s: [flop.W * 0.97, 0.1 * K, flop.R * 0.84] }));
+      kit.boxes(steps, { color: '#a98cf0', metal: 0.4, rough: 0.4, edge: 0.3, glow: t.color('#b49aff').mul(t.step(0.5, t.fract(kit.time.mul(0.33)))).mul(0.35) });
+    }
 
     const bits: BoxItem[] = [];
     for (let x = SRAM.x0, i = 0; x < SRAM.x1; x += bitW, i++)

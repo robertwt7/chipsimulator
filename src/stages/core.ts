@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { dieShade, tsl as t } from '../engine/kit';
+import type { BoxItem } from '../engine/kit';
 import type { Box, StageDef, ToggleControl, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
 import { advance, over, PROGRAM, remark, start, type Place } from './program';
@@ -99,6 +100,39 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
       }, [0, 40, d / 2 + 150]);
     });
 
+    // The clock: a tree in which every end is the same distance from the middle.
+    const DEEP = 5;
+    const wide = Math.min(cx, cz);
+    const tick = t.uniform(0);
+    const tree = kit.group(() => {
+      let ends: [number, number][] = [[0, 0]];
+      for (let level = 0; level < DEEP; level++) {
+        const bars: BoxItem[] = [];
+        const next: [number, number][] = [];
+        const [sx, sz] = [(w * 0.47) / 2 ** level, (d * 0.47) / 2 ** level];
+        const fat = (15 - level * 2.4) * wide + 1;
+        const y = 104 - level * 5;
+        for (const [px, pz] of ends) {
+          bars.push({ p: [px, y, pz], s: [sx + fat, 5, fat] });
+          for (const a of [-1, 1]) {
+            bars.push({ p: [px + (a * sx) / 2, y, pz], s: [fat, 5, sz + fat] });
+            for (const b of [-1, 1]) next.push([px + (a * sx) / 2, pz + (b * sz) / 2]);
+          }
+        }
+        ends = next;
+        const since = tick.sub(level * 0.22);
+        kit.boxes(bars, { color: '#6f5fa8', metal: 0.8, rough: 0.3, edge: 0.1, shadow: false, glow: t.color('#c0a8ff').mul(t.exp(t.max(since, 0).mul(-2.6))).mul(t.step(0, since)).mul(1.7) });
+      }
+      const since = tick.sub(DEEP * 0.22);
+      kit.boxes(ends.map(([px, pz]) => ({ p: [px, 74, pz] as Vec3, s: [9 * wide + 2, 14, 9 * wide + 2] as Vec3 })), { color: '#8dffb0', metal: 0.3, rough: 0.4, edge: 0.2, shadow: false, glow: t.color('#8dffb0').mul(t.exp(t.max(since, 0).mul(-2.6))).mul(t.step(0, since)).mul(1.8) });
+    });
+    tree.visible = false;
+    const pulse: ToggleControl = {
+      id: 'clock', kind: 'toggle', label: 'Show the clock', value: false,
+      set: (v) => (pulse.value = v),
+      readout: () => (pulse.value ? `Every branch splits evenly, so a tick reaches all ${(4 ** DEEP).toLocaleString('en-US')} ends drawn here at the same moment. Real chips get it right to within about 10 trillionths of a second.` : 'One signal keeps the whole core in step.'),
+    };
+
     // One short program, acted out by the core.
     const r = 34 * Math.min(cx, cz) + 6;
     const balls = PROGRAM.map(({ color }) => kit.group(() => kit.balls([{ p: [0, 0, 0], r, c: color }], { detail: 5, rough: 0.3, glow: t.color(color).mul(0.55) })));
@@ -122,8 +156,10 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
       readout: () => (follow.value ? remark(run) : 'Off.'),
     };
     return {
-      controls: [follow],
+      controls: [follow, pulse],
       update(dt) {
+        tree.visible = pulse.value;
+        tick.value = (tick.value + dt) % 3;
         clock += dt;
         if (over(run) ? clock > 5 : clock > 1.5) {
           clock = 0;
