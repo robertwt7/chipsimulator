@@ -27,7 +27,7 @@ interface Spot {
 }
 
 /** Fills rows left to right, oldest at the back, like lines of text. */
-function arrange(): { spots: Spot[]; rows: { z: number; from: number; to: number }[] } {
+function arrange(): { spots: Spot[]; rows: { z: number; from: number }[] } {
   const rows: Spot[][] = [[]];
   let x = 0;
   for (const e of CATALOGUE) {
@@ -44,13 +44,13 @@ function arrange(): { spots: Spot[]; rows: { z: number; from: number; to: number
     x += w + 9;
   }
   let z = FRONT;
-  const out: { z: number; from: number; to: number }[] = [];
+  const out: { z: number; from: number }[] = [];
   for (const row of [...rows].reverse()) {
     const deep = Math.max(...row.map((s) => s.d));
     z -= deep / 2;
     const slack = row === rows[rows.length - 1] ? 0 : (RIGHT - LEFT - (row[row.length - 1].at[0] + row[row.length - 1].w / 2)) / Math.max(1, row.length - 1);
     row.forEach((s, i) => (s.at = [LEFT + s.at[0] + slack * i, z]));
-    out.unshift({ z, from: row[0].e.year, to: row[row.length - 1].e.year });
+    out.unshift({ z, from: row[0].e.year });
     z -= deep / 2 + 13;
   }
   return { spots: rows.flat(), rows: out };
@@ -82,7 +82,8 @@ export const archive: StageDef = {
   story:
     'Every chip here is the size of the real piece of silicon, without its package, and you can fall into any of them. The oldest are at the back. No list of every chip ever made exists, because there are hundreds of thousands. These are the ones whose history has been written down. Where a size or process was never published, the chip says so and uses a typical one.',
   facts: [],
-  captions: rows.map(({ z, from, to }) => ({ text: from === to ? String(from) : `${from}–${String(to).slice(2)}`, at: [LEFT - 88, 0, z] as Vec3 })),
+  // One row in three, counting from the front, or the years would run into each other.
+  captions: rows.filter((_, i) => (rows.length - 1 - i) % 3 === 0).map(({ z, from }) => ({ text: String(from), at: [LEFT - 60, 0, z] as Vec3 })),
   parts: [
     { id: 'bench', name: 'The best known, side by side', enter: 'bench', boxes: [[105, 1, 128, 480, 2, 520]], note: 'The bench you started from, with the largest chip ever made and the newest processors.' },
     ...spots.map(({ e, chip, at, w, d }) => ({

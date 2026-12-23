@@ -14,7 +14,8 @@ export function makeWiredPackage(chip: Chip, anchor: Vec3): StageDef {
   const [w, d] = chip.pkg;
   const die = chip.dies[0];
   const S = Math.max(w, d);
-  const size = Math.max(S * 1.55, Math.max(die.w, die.d) * 1.42 * 1.95);
+  // The catalogue table is about 1.9 m across, and a stage may be at most 150 times smaller.
+  const size = Math.max(14, S * 1.55, Math.max(die.w, die.d) * 1.42 * 1.95);
   const slim = wired === 'balls' || wired === 'leads';
   const base = slim ? 0.35 : 1.6;
   const cap = slim ? 0.6 : 1.3;

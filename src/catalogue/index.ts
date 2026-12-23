@@ -121,8 +121,10 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
     const side = Math.max(34, Math.ceil((S + 18) / 2.54) * 2.54);
     return { pkg: [side, side], board: '#6b5f6c', package: { cover: 'bare', mount: 'balls', wired: 'pins', ceramic: true } };
   }
-  if ((e.kind === 'gpu' && era < 1998) || (e.kind === 'soc' && era < 2001)) {
-    const side = Math.max(20, S + 10);
+  // Small, cheap chips still use wires today.
+  const tiny = e.kind === 'soc' && e.mm2 <= 20;
+  if ((e.kind === 'gpu' && era < 1998) || (e.kind === 'soc' && era < 2001) || tiny) {
+    const side = tiny ? Math.max(8, S + 4) : Math.max(20, S + 10);
     return { pkg: [side, side], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'leads' } };
   }
   if (e.kind === 'soc' && S < 14) {

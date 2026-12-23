@@ -136,7 +136,9 @@ export function layout(chip: Chip): Layout {
   if (p.kind === 'mesh') {
     const cols = Math.max(1, Math.round(Math.sqrt((p.cores * w) / d)));
     const rows = Math.ceil(p.cores / cols);
-    const cells = at(0.06, 0.06, 0.94, 0.94, cols, rows, p.cores);
+    const all = at(0.06, 0.06, 0.94, 0.94, cols, rows);
+    const cells = all.slice(0, p.cores);
+    const spare = all.slice(p.cores);
     const cores = trim(cells.map(([x, y, z, sx, sy, sz]): Box => [x - sx * 0.16, y, z, sx * 0.66, sy, sz]));
     return {
       door: 'big',
@@ -145,6 +147,7 @@ export function layout(chip: Chip): Layout {
         { id: 'big', kind: 'big', name: 'CPU core', note: 'One of many identical cores. Server chips trade the speed of each core for the number of them.', boxes: cores.kept },
         ...own(cores.rest),
         { id: 'l3', kind: 'cache', name: 'Shared memory', note: 'Each core has a slice beside it. Any core can reach every slice through the network of wires between them.', boxes: cells.map(([x, y, z, sx, sy, sz]): Box => [x + sx * 0.34, y, z, sx * 0.27, sy, sz * 0.94]) },
+        ...(spare.length ? [{ id: 'links', kind: 'misc' as const, name: 'Links and controllers', note: 'Everything the cores share: connections to other chips, memory controllers and power management.', boxes: spare }] : []),
         { id: 'io', kind: 'io', name: 'Memory interface', note: IO, boxes: edge },
       ],
     };

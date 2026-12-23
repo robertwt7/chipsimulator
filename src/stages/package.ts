@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { dieShade, lines, tsl as t } from '../engine/kit';
+import { dieShade, hash21, lines, resolvable, tsl as t } from '../engine/kit';
 import type { BoxItem, Kit } from '../engine/kit';
 import type { Box, Part, RangeControl, StageDef, Vec3 } from '../engine/types';
 import type { Chip } from './chips';
@@ -105,7 +105,15 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
         const ax = t.abs(p.x);
         const az = t.abs(p.y);
         const c = t.select(ax.greaterThan(az), p.y.add(ax.mul(0.35).mul(t.sign(p.y))), p.x.add(az.mul(0.35).mul(t.sign(p.x))));
-        return t.mix(b, t.color(color), lines(c, 0.16).mul(0.75));
+        // Tracks run in bundles, and each one breaks off where it dives to another layer.
+        const out = t.max(ax, az);
+        const side = t.select(ax.greaterThan(az), t.sign(p.x), t.sign(p.y).mul(3));
+        const track = t.floor(c.add(0.5));
+        const bundle = t.step(0.3, hash21(t.vec2(t.floor(track.div(7)), side)));
+        const stretch = t.floor(out.add(hash21(t.vec2(track, side)).mul(14)).div(14));
+        const on = bundle.mul(t.step(0.3, hash21(t.vec2(track, stretch.add(side.mul(31)))))).mul(t.step(0.5, t.normalLocal.y));
+        // From far away the tracks blend into an even tint.
+        return t.mix(b, t.color(color), t.mix(t.float(0.16), lines(c, 0.12).mul(on).mul(0.85), resolvable(c)));
       };
 
       if (cb)
@@ -194,7 +202,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
         else kit.boxes(at.map((p) => ({ p, s: [keep * 0.62, tall, keep * 0.8] as Vec3 })), { color: '#f0c860', metal: 0.95, rough: 0.25, edge: 0 });
       });
       layer('board', () => {
-        kit.boxes([{ p: [0, Y.board - 0.8, 0], s: [w * 1.24, 1.6, d * 1.24] }], { color: '#173a52', rough: 0.55, metal: 0.2, shade: traces(small ? 1.6 : 0.6, '#c98a4c'), edge: 0.4 });
+        kit.boxes([{ p: [0, Y.board - 0.8, 0], s: [w * 1.24, 1.6, d * 1.24] }], { color: '#173a52', rough: 0.55, metal: 0.2, shade: traces(small ? 2.4 : 1, '#4f93ad'), edge: 0.4 });
         const bits: BoxItem[] = [];
         for (let i = 0; i < 46; i++) {
           const side = i % 4;
