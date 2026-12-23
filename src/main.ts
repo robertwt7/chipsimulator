@@ -46,9 +46,11 @@ async function start() {
   app.append(engine.canvas, labels.el, ruler.el, panel.el, footer.el);
   const point = attachInput(engine, open);
 
+  const sideways = matchMedia('(max-height: 500px) and (orientation: landscape)');
   const layout = () => {
-    if (innerWidth > 860) engine.setInset(ruler.el.offsetWidth, panel.el.offsetWidth, footer.el.offsetHeight - 30);
-    else engine.setInset(0, 0, innerHeight * 0.46 + 90);
+    if (innerWidth > 860 || sideways.matches) engine.setInset(ruler.el.offsetWidth, panel.el.offsetWidth, footer.el.offsetHeight - 30);
+    // The panel covers the lower part of a phone. The picture runs a little way under its edge.
+    else engine.setInset(0, 0, footer.el.offsetHeight, innerHeight * 0.46 - 8);
   };
   addEventListener('resize', layout);
   // The footer grows when its text wraps, and the picture has to make room.

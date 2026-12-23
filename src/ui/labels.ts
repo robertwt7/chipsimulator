@@ -47,15 +47,14 @@ export class Labels {
       if (small) placed.push([x + 20, last, 44]);
     });
     const rank = (p: Part) => (p.id === this.engine.selected?.id ? 0 : p.enter && p.enter === aimed ? 1 : 2);
-    const all = this.engine.labelSpots();
+    const { left, right, bottom } = this.engine.margins;
+    const all = this.engine.labelSpots().filter(({ x, y, extra }) => !extra || (x > left + 20 && x < wide - right - 20 && y > 34 && y < high - bottom));
     if (small) all.sort((a, b) => rank(a.part) - rank(b.part));
     // The many come last, and those already showing first, so names do not trade places while things move.
     const shown = (id: string) => (this.tags.get(id)?.el.hidden === false ? 0 : 1);
     if (all.some((s) => s.extra)) all.sort((a, b) => Number(a.extra) - Number(b.extra) || (a.extra ? shown(a.part.id) - shown(b.part.id) : 0));
-    const { left, right, bottom } = this.engine.margins;
     for (const { part, x, y, extra } of all) {
       if (extra) {
-        if (x < left + 20 || x > wide - right - 20 || y < 34 || y > high - bottom) continue;
         // Measuring makes the page lay itself out, so guess first whether there is room.
         const w = this.tags.get(part.id)?.w ?? part.name.length * 6.5 + 12;
         if (placed.some(([px, py, pw]) => Math.abs(px - x) < (pw + w) / 2 + 8 && Math.abs(py - y + 24) < 25)) continue;

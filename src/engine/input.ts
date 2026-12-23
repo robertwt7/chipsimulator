@@ -14,12 +14,24 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
   let aim: { x: number; y: number; target: EventTarget | null; reach?: number } | null = null;
   let hold = 0;
   let pinch = 0;
+  /** Pinching since the last frame. Screens report touches faster than they draw. */
+  let pinched = { by: 0, x: 0, y: 0 };
 
   /** The part at a point, counting a label as the part it names. */
   const partUnder = (x: number, y: number, target?: EventTarget | null) => {
     const id = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-part]')?.dataset.part;
     return id ? engine.current.def.parts.find((p) => p.id === id) : engine.partAt(x, y);
   };
+
+  /** The part named by a label at this point. Labels let fingers through, so a tap has to look for them. */
+  const labelAt = (x: number, y: number) => {
+    for (const tag of document.querySelectorAll<HTMLElement>('.tag:not([hidden])')) {
+      const r = tag.getBoundingClientRect();
+      if (x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 6 && y <= r.bottom + 6) return engine.current.def.parts.find((p) => p.id === tag.dataset.part);
+    }
+  };
+  // Safari would otherwise magnify the page itself.
+  addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 
   addEventListener(
     'wheel',
@@ -41,6 +53,7 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     pinch = 0;
     clearTimeout(hold);
     if (e.pointerType === 'mouse') return;
+    engine.held = true;
     if (down.size > 1) return stopReading();
     // Fingers cannot hover. Holding still, then sliding, does the same job.
     hold = window.setTimeout(() => {
@@ -71,13 +84,14 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     } else if (down.size === 2) {
       const [a, b] = [...down.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) engine.nudge(-Math.log10(d / pinch) * 1.6, () => partUnder((a.x + b.x) / 2, (a.y + b.y) / 2));
+      if (pinch) pinched = { by: pinched.by - Math.log10(d / pinch) * 1.6, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       pinch = d;
       moved = 99;
     }
   });
   const up = (e: PointerEvent) => {
     if (!down.delete(e.pointerId)) return;
+    engine.held = down.size > 0 && e.pointerType !== 'mouse';
     pinch = 0;
     if (engine.reading) {
       const part = engine.hovered;
@@ -89,7 +103,7 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     const touch = e.pointerType !== 'mouse';
     if (e.type === 'pointerup' && moved <= (touch ? 10 : 5) && down.size === 0) {
       engine.stopTour();
-      const part = engine.partAt(e.clientX, e.clientY, touch ? FINGER : undefined);
+      const part = (touch && labelAt(e.clientX, e.clientY)) || engine.partAt(e.clientX, e.clientY, touch ? FINGER : undefined);
       if (part) open(part);
       else engine.select(null);
     }
@@ -121,6 +135,11 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
 
   /** Every frame, because things also move under a pointer that rests. */
   return () => {
+    if (pinched.by) {
+      const { by, x, y } = pinched;
+      pinched = { by: 0, x, y };
+      engine.nudge(by, () => partUnder(x, y));
+    }
     engine.hovered = aim && !engine.flying ? ((aim.reach ? engine.partAt(aim.x, aim.y, aim.reach) : partUnder(aim.x, aim.y, aim.target)) ?? null) : null;
     el.style.cursor = engine.hovered ? 'pointer' : '';
   };

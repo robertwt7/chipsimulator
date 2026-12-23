@@ -125,6 +125,9 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .peek small:empty { display: none; }
 .peek::after { content: ''; position: absolute; left: var(--at, 50%); top: 100%; width: 2px; margin-left: -1px; height: var(--stem, 8px); background: var(--ink); }
 
+/* A finger on a label belongs to the picture under it. A tap still finds the label. */
+@media (hover: none) { .tag { pointer-events: none; } }
+
 /* footer */
 .footer { position: fixed; left: 250px; right: 390px; bottom: 0; padding: 60px 20px 24px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; pointer-events: none; }
 .footer::before { content: ''; position: absolute; z-index: -1; inset: 0 -390px 0 -250px; background: linear-gradient(0deg, rgb(var(--scrim) / 0.6), transparent); }
@@ -159,11 +162,26 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
   .ruler-stops button { left: 0; width: 40px; height: 22px; padding: 0; color: transparent !important; overflow: hidden; }
   .ruler-stops button::before { content: ''; position: absolute; left: 14px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
   .ruler-stops button[aria-current]::before { background: var(--sodium); }
-  .panel { left: 0; width: auto; top: 54%; padding: 18px 20px 24px; background: linear-gradient(0deg, rgb(var(--scrim) / 0.9) 80%, rgb(var(--scrim) / 0.5)); }
+  .panel { left: 0; width: auto; top: 54%; padding: 18px 20px 24px; background: rgb(var(--scrim)); }
   .panel h1 { font-size: 24px; margin-bottom: 8px; }
   .footer { left: 48px; right: 0; bottom: 46%; padding: 20px 14px 10px; gap: 8px; }
   .analogy, .gpu { display: none; }
   .actions { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .actions button { flex: none; padding: 7px 10px; font-size: 13px; }
+}
+/* A phone held sideways: the text goes beside the picture. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ruler { width: 44px; bottom: 0; padding: 14px 0; background: none; }
+  .ruler-ticks i { left: 18px; }
+  .ruler-refs, .ruler-readout, .analogy, .gpu { display: none; }
+  .ruler-marker { width: 34px; }
+  .ruler-stops button { left: 0; width: 40px; height: 22px; padding: 0; color: transparent !important; overflow: hidden; }
+  .ruler-stops button::before { content: ''; position: absolute; left: 14px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+  .ruler-stops button[aria-current]::before { background: var(--sodium); }
+  .panel { left: auto; right: 0; top: 0; bottom: 0; width: 40vw; max-width: 340px; padding: 14px max(16px, env(safe-area-inset-right)) 20px 18px; background: rgb(var(--scrim) / 0.92); }
+  .panel h1 { font-size: 21px; margin-bottom: 8px; }
+  .footer { left: 48px; right: min(40vw, 340px); bottom: 0; padding: 10px 12px 12px; gap: 6px 14px; flex-wrap: nowrap; }
+  .actions { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .actions button { flex: none; padding: 7px 10px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import { pass, uniform, mix as tmix, screenUV, fog as tfog, positionView, smoothstep as tsmooth } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { globals, Kit } from './kit';
+import { LITE } from './device';
+import { direct, globals, graded, Kit } from './kit';
 import { pickPart } from './pick';
 import type { Part, StageDef, StageRuntime, Vec3 } from './types';
 import { add, ancestry, clamp, currentIndex, focusAt, mix, pathThrough, progressAt, shift, visibility, type PlacedStage, type Registry } from './zoom';
@@ -14,7 +15,9 @@ const MAX_RATE = 1.5; // decades per second while flying
 /** Enough for a sharp 1440p image. Beyond this, extra pixels cost more than they show. */
 const MAX_PIXELS = 2560 * 1440;
 /** Scenes kept in memory. One route needs about a dozen. */
-const MAX_BUILT = 40;
+const MAX_BUILT = LITE ? 12 : 40;
+/** Seconds without a touch before a phone prepares scenes further along. */
+const REST = 1.2;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface Built {
@@ -50,6 +53,8 @@ export class Engine {
   hovered: Part | null = null;
   /** True while a finger held on the picture reads out names. */
   reading = false;
+  /** True while fingers move the picture, which then has to keep up with them. */
+  held = false;
   compare = true;
   fps = 0;
   touring = false;
@@ -58,12 +63,12 @@ export class Engine {
 
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
-  private pipeline!: THREE.RenderPipeline;
+  private pipeline?: THREE.RenderPipeline;
   private built = new Map<string, Built>();
   private top = uniform(new THREE.Color());
   private bottom = uniform(new THREE.Color());
   private outline = new THREE.Group();
-  private outlineMat = new THREE.LineBasicNodeMaterial();
+  private outlineMat = direct(new THREE.LineBasicNodeMaterial());
   private outlinedKey = '';
 
   private z: number;
@@ -72,7 +77,7 @@ export class Engine {
   private orbit = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0 };
   /** Leftover from switching route mid-zoom, in view widths and radians. Decays to zero. */
   private slip = { focus: [0, 0, 0] as Vec3, yaw: 0, pitch: 0 };
-  private scenePass!: ReturnType<typeof pass>;
+  private scenePass?: ReturnType<typeof pass>;
   private warming = false;
   private last = 0;
   private time = 0;
@@ -80,7 +85,8 @@ export class Engine {
   private currentId = '';
   private slow = 0;
   private quality = 1;
-  private inset = { left: 0, right: 0, bottom: 0 };
+  private touched = 0;
+  private inset = { left: 0, right: 0, bottom: 0, cover: 0 };
 
   constructor(readonly reg: Registry, readonly homeId: string, forceWebGL: boolean, private offscreen = false) {
     this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL, powerPreference: 'high-performance' });
@@ -92,16 +98,47 @@ export class Engine {
   async init(onProgress: (k: number) => void) {
     const r = this.renderer;
     await r.init();
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.05;
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFShadowMap;
+    if (LITE) {
+      // Materials do both themselves. With these off, the picture goes straight to the screen in one pass.
+      r.toneMapping = THREE.NoToneMapping;
+      r.outputColorSpace = THREE.LinearSRGBColorSpace;
+    } else {
+      r.toneMapping = THREE.ACESFilmicToneMapping;
+      r.toneMappingExposure = 1.05;
+      r.shadowMap.enabled = true;
+      r.shadowMap.type = THREE.PCFShadowMap;
+    }
 
     const backdrop = tmix(this.bottom, this.top, screenUV.y.oneMinus()) as any;
-    (this.scene as any).backgroundNode = backdrop;
+    (this.scene as any).backgroundNode = LITE ? graded(backdrop) : backdrop;
     const depth = positionView.z.negate() as any;
     (this.scene as any).fogNode = tfog(backdrop, tsmooth(globals.camDist.mul(1.5), globals.camDist.mul(4.2), depth) as any);
 
+    if (!LITE) this.light();
+
+    this.outlineMat.color.set('#ffd24a').multiplyScalar(1.8);
+    this.outlineMat.depthTest = false;
+    this.outlineMat.transparent = true;
+    this.outlineMat.fog = false;
+    // Test mode: never touch the canvas texture, which crashes software WebGPU in headless Chromium.
+    if (this.offscreen) r.setRenderTarget(new THREE.RenderTarget(innerWidth, innerHeight));
+
+    this.resize();
+    addEventListener('resize', () => this.resize());
+
+    // Only the opening view has to be ready. The rest compiles in the background.
+    onProgress(0.3);
+    const first = this.build(this.path[currentIndex(this.path, this.width)].def);
+    if (this.offscreen) first.ready = true;
+    else await this.compile(first);
+    onProgress(1);
+    this.last = performance.now();
+    if (!this.offscreen) r.setAnimationLoop((now: number) => this.frame(now));
+  }
+
+  /** Lamps, reflections, shadows and glow, for computers. */
+  private light() {
+    const r = this.renderer;
     const pmrem = new THREE.PMREMGenerator(r);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.45;
@@ -120,33 +157,18 @@ export class Engine {
     rim.position.set(9, 5, -8);
     this.scene.add(key, rim);
 
-    this.outlineMat.color.set('#ffd24a').multiplyScalar(1.8);
-    this.outlineMat.depthTest = false;
-    this.outlineMat.transparent = true;
-    this.outlineMat.fog = false;
-
     this.scenePass = pass(this.scene, this.camera);
     const color = this.scenePass.getTextureNode() as any;
     this.pipeline = new THREE.RenderPipeline(r, color.add(bloom(color, 0.42, 0.55, 1.0)));
-
-    // Test mode: never touch the canvas texture, which crashes software WebGPU in headless Chromium.
-    if (this.offscreen) r.setRenderTarget(new THREE.RenderTarget(innerWidth, innerHeight));
-
-    this.resize();
-    addEventListener('resize', () => this.resize());
-
-    // Only the opening view has to be ready. The rest compiles in the background.
-    onProgress(0.3);
-    const first = this.build(this.path[currentIndex(this.path, this.width)].def);
-    if (this.offscreen) first.ready = true;
-    else await this.compile(first);
-    onProgress(1);
-    this.last = performance.now();
-    if (!this.offscreen) r.setAnimationLoop((now: number) => this.frame(now));
   }
 
   /** What is actually drawing. Browsers may ignore the request for the fast GPU. */
   get gpu(): GpuInfo {
+    // Asked once: the page has to stop and wait for the answer.
+    return (this.gpuInfo ??= this.askGpu());
+  }
+  private gpuInfo?: GpuInfo;
+  private askGpu(): GpuInfo {
     const backend = this.renderer.backend as any;
     let name = '';
     let raw = '';
@@ -392,8 +414,9 @@ export class Engine {
     return (metres / this.width) * VIEW * perWorld;
   }
 
-  setInset(left: number, right: number, bottom: number) {
-    this.inset = { left, right, bottom };
+  /** `cover` is the height at the bottom that is hidden completely, so nothing has to be drawn there. */
+  setInset(left: number, right: number, bottom: number, cover = 0) {
+    this.inset = { left, right, bottom, cover };
     this.resize();
   }
 
@@ -459,7 +482,7 @@ export class Engine {
     const others = this.scene.children.filter((c) => c.visible && (c as THREE.Group).isGroup && c !== b.kit.root);
     others.forEach((c) => (c.visible = false));
     b.kit.root.visible = true;
-    const done = (this.scenePass as any).compileAsync(this.renderer);
+    const done = this.scenePass ? (this.scenePass as any).compileAsync(this.renderer) : this.renderer.compileAsync(this.scene, this.camera);
     b.kit.root.visible = false;
     others.forEach((c) => (c.visible = true));
     await done;
@@ -471,7 +494,14 @@ export class Engine {
     if (this.warming || this.offscreen) return;
     const here = currentIndex(this.path, this.width);
     const order = [...this.path.slice(here), ...this.path.slice(0, here).reverse()];
-    const next = order.find((s) => !this.built.get(modelOf(s.def))?.ready);
+    const todo = (s: PlacedStage) => !this.built.get(modelOf(s.def))?.ready;
+    let next = order.find(todo);
+    if (LITE) {
+      // Preparing a scene takes time from the same thread that follows the fingers. So a phone does what is in
+      // view at once, then the next one down and up when nobody is touching it, and leaves the rest for later.
+      const idle = !this.held && !this.flying && this.last - this.touched > REST * 1000;
+      next = this.path.find((s, i) => todo(s) && visibility(this.path, i, this.width) > 0.001) ?? (idle ? [this.path[here + 1], this.path[here - 1], this.path[here + 2]].find((s) => s && todo(s)) : undefined);
+    }
     if (!next) return;
     this.warming = true;
     try {
@@ -484,10 +514,10 @@ export class Engine {
   }
 
   /** Size of the picture. Kept, because asking the page makes it lay itself out again. */
-  view = { w: innerWidth, h: innerHeight };
+  view = { w: 1, h: 1 };
   private resize() {
     const w = innerWidth;
-    const h = innerHeight;
+    const h = Math.round(innerHeight - this.inset.cover);
     this.view = { w, h };
     const { left, right, bottom } = this.inset;
     const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (w * h)));
@@ -515,8 +545,10 @@ export class Engine {
 
     // Proportional approach with a speed limit: long flights cruise, then settle.
     // On a slow computer it keeps real time by moving further each frame. One late frame is not enough for that.
+    const grip = this.held ? 4 : 1;
+    if (this.held) this.touched = this.last;
     const pace = Math.min(raw, Math.max(0.05, Math.min(0.35, 1.3 / (this.fps || 60))));
-    this.z += clamp((this.target - this.z) * (1 - Math.exp(-5 * pace)), -MAX_RATE * pace, MAX_RATE * pace);
+    this.z += clamp((this.target - this.z) * (1 - Math.exp(-5 * grip * pace)), -MAX_RATE * pace * grip, MAX_RATE * pace * grip);
     if (Math.abs(this.target - this.z) < 0.002) this.z = this.target;
     this.arrivePending();
     this.tour(dt);
@@ -532,7 +564,7 @@ export class Engine {
     const a = this.path[i].def;
     const b = this.path[Math.min(i + 1, this.path.length - 1)].def;
 
-    const ease = 1 - Math.exp(-9 * dt);
+    const ease = 1 - Math.exp(-9 * grip * pace);
     const o = this.orbit;
     o.yaw += (o.tyaw - o.yaw) * ease;
     o.pitch += (o.tpitch - o.pitch) * ease;
@@ -573,7 +605,8 @@ export class Engine {
       this.onChange();
     }
     this.drawOutline();
-    this.pipeline.render();
+    if (this.pipeline) this.pipeline.render();
+    else this.renderer.render(this.scene, this.camera);
     this.onFrame();
   }
 
@@ -617,13 +650,14 @@ export class Engine {
 
   /** Drops resolution when frames stay slow. Only ever goes down, so it cannot oscillate. */
   private adaptResolution(dt: number) {
-    if (document.hidden || dt > 0.5 || dt <= 0) return;
+    if (document.hidden || dt > (LITE ? 2 : 0.5) || dt <= 0) return;
     // Averaging times, not rates: two frames with nearly the same timestamp would count as billions per second.
     this.fps = 1 / (this.fps ? 0.95 / this.fps + 0.05 * dt : dt);
     // Background compiling causes hiccups that say nothing about drawing speed.
     if (this.warming) return;
     this.slow = this.slow * 0.96 + (dt > 0.03 ? 0.04 : 0);
-    if (this.slow > 0.8 && this.quality > 0.5) {
+    // Phones start sharp and settle at one step down per second or so if they cannot hold it.
+    if (this.slow > (LITE ? 0.55 : 0.8) && this.quality > 0.5) {
       this.quality *= 0.75;
       this.slow = 0;
       this.resize();

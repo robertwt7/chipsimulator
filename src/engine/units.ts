@@ -9,6 +9,9 @@ const STEPS: [number, string][] = [
   [1e-15, 'fm'],
 ];
 
+/** Making one of these is slow, and lengths are written on every frame. */
+const PLAIN = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+
 /** 2.15e-1 -> "21.5 cm" */
 export function formatLength(metres: number, digits = 3): string {
   // Below 1 nm chip people still say "0.5 nm", so pm starts at 0.1 nm.
@@ -17,7 +20,7 @@ export function formatLength(metres: number, digits = 3): string {
       ? ([1e-9, 'nm'] as [number, string])
       : (STEPS.find(([m]) => metres >= m * 0.9999) ?? STEPS[STEPS.length - 1]);
   const n = Number((metres / step[0]).toPrecision(digits));
-  return `${n.toLocaleString('en-US', { maximumFractionDigits: 3 })} ${step[1]}`;
+  return `${PLAIN.format(n)} ${step[1]}`;
 }
 
 /** Largest 1/2/5 x 10^n length that fits in `max` metres. */

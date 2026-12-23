@@ -45,15 +45,19 @@ export class Footer {
   update() {
     const e = this.engine;
     const mpp = 1 / e.pixelsFor(1);
-    const len = niceLength(mpp * Math.min(220, innerWidth * 0.4));
+    const len = niceLength(mpp * Math.min(220, e.view.w * 0.4));
     this.bar.style.width = `${(len / mpp).toFixed(1)}px`;
     set(this.len, formatLength(len));
-    const big = (BIG_CHIP / mpp) * CSS_PX;
-    set(this.analogy, big < 0.15 ? `Seen this small, the wafer-scale chip would be ${formatLength(big, 2)} wide.` : big < 0.5 ? 'The wafer-scale chip is close to life size here.' : big > SUN / 2 ? `Magnified this much, the wafer-scale chip would reach ${big > SUN * 2 ? `${Math.round(big / SUN)} times as far as` : 'to'} the Sun.` : `Magnified this much, the wafer-scale chip would be ${formatLength(big, 2)} wide.`);
+    // Phones have no room for these two lines.
+    const roomy = e.view.w > 860;
+    if (roomy) {
+      const big = (BIG_CHIP / mpp) * CSS_PX;
+      set(this.analogy, big < 0.15 ? `Seen this small, the wafer-scale chip would be ${formatLength(big, 2)} wide.` : big < 0.5 ? 'The wafer-scale chip is close to life size here.' : big > SUN / 2 ? `Magnified this much, the wafer-scale chip would reach ${big > SUN * 2 ? `${Math.round(big / SUN)} times as far as` : 'to'} the Sun.` : `Magnified this much, the wafer-scale chip would be ${formatLength(big, 2)} wide.`);
+    }
     // From the bench or the big table, name the chip. Its first stage is just called "Package".
     const door = e.next && !e.current.def.id.includes('/') && e.next.id.endsWith('/package') ? e.current.def.parts.find((p) => p.enter === e.next!.id)?.name : undefined;
     set(this.down, e.next ? `Zoom into ${(door ?? e.next.short).replace(/^The /, 'the ')}` : 'Zoom in');
-    set(this.gpu, this.gpuLine());
+    if (roomy) set(this.gpu, this.gpuLine());
     set(this.tour, e.touring ? 'Stop' : 'Play the descent');
     this.compare.setAttribute('aria-pressed', String(e.compare));
     this.up.disabled = e.current === e.path[0];

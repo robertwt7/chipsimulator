@@ -59,6 +59,16 @@ Add an entry to `CHIPS` in `src/stages/chips.ts` (die sizes in mm, a place on it
 
 Only the opening stage compiles before the page appears. The engine keeps about 40 built scenes and frees the oldest. `Engine.warm()` then compiles the aimed route one stage at a time with `compileAsync`, and a stage stays hidden until it is ready. Keep `build` functions under about 50 ms, since they run on the main thread mid-session.
 
+## Phones
+
+`LITE` in `src/engine/device.ts` is true on touch screens (`?lite` and `?full` force it). `kit.ts` then swaps the full material for `simpleLight()`, worked out per corner, and each material does its own tone curve through `direct()`, so the picture goes straight to the screen: no shadows, bloom, reflections or second pass. Thousands of boxes draw only the three sides that face the camera, and atoms are sorted nearest first.
+
+- The canvas ends where the panel begins (`cover` in `setInset`).
+- `warm()` prepares only what is in view, then the next stages once nobody has touched the screen for a moment. Preparing a scene blocks the thread that follows the fingers.
+- A finger on a label moves the picture. Taps look for labels in `input.ts`.
+- Never ask the graphics chip anything in a frame (`getParameter`, `readPixels`). The page stops until it answers, worst of all in Safari.
+- Software rendering charges per instance and says little about phones. Slow the processor in the browser's tools instead, and count late frames while pinching.
+
 ## Adding a stage
 
 1. Create `src/stages/<name>.ts` exporting a `StageDef`, or a factory taking a `Slot` if every chip gets one. Register it in `index.ts` or `route.ts`. Ruler, routing (`#/<id>`), preloading and tests pick it up from there.
@@ -78,6 +88,7 @@ Done means the check passes, you have looked at the stage and both transitions a
 
 ## Gotchas
 
+- `npm run shots -- --lite` renders what phones get. `npm run check` does every stage both ways.
 - `npm run shots` renders through WebGL 2 with the interface. `--gpu` renders through WebGPU without it. Shader changes need both: the backends compile different code.
 - Headless Chromium's software WebGPU crashes when a page touches the canvas texture, even for a bare cube. `?offscreen` (used by `--gpu`) renders to a target instead. A "WebGPU Device Lost" error without `?offscreen` in headless is that bug.
 - Hash per-instance randoms inside `perBox(...)`. Hashing `aSeed` in the fragment stage turns interpolation error into speckle.

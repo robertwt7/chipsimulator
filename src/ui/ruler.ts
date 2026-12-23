@@ -80,6 +80,8 @@ export class Ruler {
     });
   }
 
+  private drawn: { path?: unknown; current?: unknown; width?: number } = {};
+
   private y(m: number) {
     const d = Math.log10(m);
     return 100 * (d > KNEE ? ((d - TOP) / (KNEE - TOP)) * BEND : BEND + ((d - KNEE) / (BOTTOM - KNEE)) * (1 - BEND));
@@ -87,6 +89,8 @@ export class Ruler {
 
   update() {
     const { path, current, width } = this.engine;
+    if (path === this.drawn.path && current === this.drawn.current && width === this.drawn.width) return;
+    this.drawn = { path, current, width };
     const key = path.map((s) => s.def.id).join() + current.def.id;
     if (key !== this.key) {
       this.key = key;
