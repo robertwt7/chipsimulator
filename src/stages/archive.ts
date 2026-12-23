@@ -12,7 +12,7 @@ import { flaws, planWafer, RADIUS } from './wafer-plan';
 const TOP = 0.5;
 /** The bench lies in front, in the same coordinates. */
 const FRONT = -185;
-const [LEFT, RIGHT] = [-690, 930];
+const [LEFT, RIGHT] = [-690, 1080];
 
 /** Edges of the table, set once the rows are laid out. */
 export const TABLE = { x0: LEFT - 130, x1: RIGHT + 90, z0: 0, z1: 420 };
@@ -57,7 +57,7 @@ function arrange(): { spots: Spot[]; rows: { z: number; from: number }[] } {
     const slack = row === rows[rows.length - 1] ? 0 : (RIGHT - LEFT - (row[row.length - 1].at[0] + row[row.length - 1].w / 2)) / Math.max(1, row.length - 1);
     row.forEach((s, i) => (s.at = [LEFT + s.at[0] + slack * i, z]));
     out.unshift({ z, from: row[0].e.year });
-    z -= deep / 2 + 13;
+    z -= deep / 2 + 12;
   }
   return { spots: rows.flat(), rows: out };
 }
@@ -80,7 +80,7 @@ export const archive: StageDef = {
   unit: 1e-3,
   size: Math.max(1700, deep * 1.5),
   anchor: TABLE_AT,
-  focus: [120, 0, (390 + back) / 2],
+  focus: [(LEFT + RIGHT) / 2, 0, (390 + back) / 2],
   yaw: 0.03,
   pitch: 1.08,
   backdrop: ['#8a5a14', '#2a1704'],

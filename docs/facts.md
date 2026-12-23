@@ -301,3 +301,9 @@ Simplified: light bends round the edges of the dark lines, which is left out. Th
 | 1,024 ends | 4⁵, as drawn. A real core has many thousands of flip-flops | drawn |
 
 Chips with only one type of transistor are left without a flip-flop stage, because they held bits in other ways.
+
+## Sound, video and support chips
+
+Years are when the chip was introduced where its article says so (SN76489, TMS9918, AY-3-8910, YM3526, YM3812, 8259, Clipper, NS32000, WTL 3167 and 4167, VR4200, VR4300, Ascend). Otherwise they are the year of the first product it was in: TIA with the Atari 2600 (1977), POKEY, ANTIC and CTIA with the Atari 400 and 800 (1979), GTIA (1981), VIC with the VIC-20 (1980), SID with the Commodore 64 (1982), TED with the Plus/4 (1984), YM2612 with the Mega Drive (1988), S-SMP and 5A22 with the Super Famicom (1990). The 8253 is dated by its first data sheet (1975), and the 16550A by its corrected version (1987).
+
+Almost none of their die sizes are published there. Those are marked as typical on the page. Pin counts are the standard packages.

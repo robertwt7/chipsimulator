@@ -12,7 +12,7 @@ export interface Entry {
   name: string;
   maker: string;
   year: number;
-  kind: 'cpu' | 'gpu' | 'soc' | 'mcu' | 'basic' | 'memory' | 'fpga' | 'ai';
+  kind: 'cpu' | 'gpu' | 'soc' | 'mcu' | 'basic' | 'sound' | 'support' | 'memory' | 'fpga' | 'ai';
   nm: number;
   mm2: number;
   /** What was not published: n = process, t = area worked out from transistors, a = a typical area. */
@@ -25,6 +25,8 @@ export interface Entry {
   gpu?: number;
   /** Repeated blocks on a graphics chip. What the source counts changes with the design. */
   units?: number;
+  /** Legs on its package, where known. */
+  pins?: number;
   /** False for a microcontroller that keeps its program in a separate chip. */
   flash?: boolean;
   /** Set for the few chips made of bipolar transistors. */
@@ -59,7 +61,7 @@ const length = (nm: number) => (nm >= 1000 ? `${+(nm / 1000).toPrecision(3)} µm
 export const processOf = (e: Entry) => (e.nm === 1.8 ? '18A' : length(e.nm));
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', basic: '#a8a27c', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90' };
+const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', basic: '#a8a27c', sound: '#a8a27c', support: '#8fa3a0', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90' };
 export const tintOf = (e: Entry) => (e.year < 1985 && e.kind !== 'memory' ? '#a8a27c' : TINT[e.kind]);
 
 const cellOf = (e: Entry): MemoryCell => {
@@ -81,7 +83,7 @@ const layersOf = (e: Entry) => Number(/(\d{2,})L/.exec(`${e.mem ?? ''} ${e.name}
 
 /** Largest piece a printing machine can expose at once is 858 mm², so anything bigger is several dies. */
 const RETICLE = 858;
-const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, basic: 1.05, gpu: 1.1, fpga: 1.15, ai: 1.05 };
+const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, basic: 1.05, sound: 1.1, support: 1.1, gpu: 1.1, fpga: 1.15, ai: 1.05 };
 
 export interface Shape {
   /** Size of one die, mm. */
@@ -101,6 +103,7 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), f: Math.max(17, e.nm), layers: layersOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
   if (e.circuit) return { kind: 'bipolar', circuit: e.circuit };
   if (e.kind === 'fpga') return { kind: 'fpga' };
+  if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind };
   if (e.kind === 'mcu') return { kind: 'mcu', cores: clamp(e.big ?? 1, 1, 2), flash: e.flash ?? true, analog: !/8048|8051|PIC16|AT90S8515/.test(e.name) };
   if (e.kind === 'ai') return { kind: 'tiles', cols: Math.max(2, Math.round(w / 2.6)), rows: Math.max(2, Math.round(d / 2.6)) };
   if (e.kind === 'gpu') {
@@ -128,8 +131,9 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
 function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: string; package: Package } {
   const S = Math.max(w, d);
   const era = e.year;
-  if (e.kind === 'memory' ? era < 1988 : e.kind === 'gpu' ? era < 1987 : e.kind === 'cpu' && era < 1984 && S < 11) {
-    const pins = e.kind === 'memory' ? (era < 1980 ? 16 : 24) : (e.bits ?? 8) > 8 ? 40 : (e.bits ?? 8) < 8 ? 24 : 40;
+  const own = e.kind === 'sound' || e.kind === 'support';
+  if (own || (e.kind === 'memory' ? era < 1988 : e.kind === 'gpu' ? era < 1987 : e.kind === 'cpu' && era < 1984 && S < 11)) {
+    const pins = e.pins ? e.pins : e.kind === 'memory' ? (era < 1980 ? 16 : 24) : (e.bits ?? 8) > 8 ? 40 : (e.bits ?? 8) < 8 ? 24 : 40;
     return { pkg: [pins * 1.29 + 0.6, Math.max(pins > 24 ? 14.5 : 7.4, d + 4)], board: '#3a3340', package: { cover: 'bare', mount: 'balls', wired: 'dip', ceramic: true } };
   }
   if (e.kind === 'memory') return era < 2003 ? { pkg: [Math.max(18, w + 3), Math.max(8, d + 2)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'leads' } } : { pkg: [Math.max(13, w + 1.5), Math.max(9, d + 1.5)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'balls' } };
@@ -158,7 +162,7 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
   return { pkg: [side, side], board: '#1d4a3a', package: { cover: e.kind === 'cpu' && era >= 2003 ? 'lid' : 'bare', mount: e.kind === 'cpu' ? 'pads' : 'balls' } };
 }
 
-const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', mcu: 'microcontroller', basic: 'basic chip', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor' };
+const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', mcu: 'microcontroller', basic: 'basic chip', sound: 'sound chip', support: 'support chip', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor' };
 const article = (s: string) => (/^[aeio]/i.test(s) ? 'an' : 'a');
 const WHAT: Record<Entry['kind'], string> = {
   cpu: 'The part of a computer that follows a program, one instruction after another.',
@@ -166,6 +170,8 @@ const WHAT: Record<Entry['kind'], string> = {
   soc: 'Processor, graphics, radio or sound, and much of the rest of a device, all on one piece of silicon.',
   mcu: 'A whole small computer on one chip, with its program and memory inside. They run washing machines, keyboards, cars and toys, and far more of them are made than of any other processor.',
   basic: 'A few dozen parts that do one job.',
+  sound: 'It made the music and noises of a home computer or game console, so that the processor did not have to.',
+  support: 'It took one chore off a processor that had no room for it, such as counting time or talking to a printer.',
   memory: 'Row upon row of identical cells, each holding a single bit.',
   fpga: 'Its circuits can be rewired by loading a file, long after it leaves the factory.',
   ai: 'Built to multiply and add in bulk, which is most of what a neural network needs.',

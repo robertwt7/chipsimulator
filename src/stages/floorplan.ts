@@ -17,7 +17,7 @@ export type Plan =
   | { kind: 'cpu'; big: number; small: number; simple?: boolean }
   | { kind: 'gpu'; cols: number; rows: number; old?: boolean }
   /** Processors and controllers before about 1989: no caches, one block of everything. */
-  | { kind: 'early'; role: 'cpu' | 'video' | 'radio' }
+  | { kind: 'early'; role: 'cpu' | 'video' | 'radio' | 'sound' | 'support' }
   /** One processor with caches, drawn block by block. */
   | { kind: 'classic'; l2: boolean }
   | { kind: 'mesh'; cores: number }
@@ -222,6 +222,8 @@ export function layout(chip: Chip): Layout {
     const T = {
       cpu: ['Registers', 'The few numbers the chip can hold on to while it works.', 'Arithmetic unit', 'Adds, subtracts and compares.', 'Instruction decoder', 'A grid of transistors that turns each instruction into the signals that carry it out.', 'Addresses', 'Keeps track of the place in the program and works out where in memory to look.', 'Bus interface', 'Drives the wires to memory. These transistors are large, because they have to push a signal off the chip.'],
       video: ['Registers', 'Settings the processor writes, such as colours and positions.', 'Drawing engine', 'Moves blocks of pixels or draws lines without help from the processor.', 'Control', 'Steers the other blocks, step by step.', 'Display timing', 'Counts out every line and frame, so the picture stays in step with the screen.', 'Memory interface', 'Shares the picture memory between the screen and the processor.'],
+      sound: ['Registers', 'Settings the processor writes: which note, how loud, which kind of wave.', 'Voices', 'Counters that run round at the pitch of each note. Their value, turned into a voltage, is the sound wave.', 'Loudness shapes', 'Make each note swell and die away, so that it sounds plucked or blown instead of just switched on.', 'Mixer and output', 'Adds the voices together and turns the numbers into a voltage for the loudspeaker.', 'Bus interface', 'The processor writes a few bytes here for each note and can then forget about it.'],
+      support: ['Registers', 'Settings and results that the processor reads and writes.', 'Counters', 'Count ticks of the clock, or shift bits in and out one at a time.', 'Control', 'Steers the other blocks, step by step.', 'Signals to the outside', 'Watches the wires from other parts and answers them.', 'Bus interface', 'Drives the wires to the processor. These transistors are large, because they have to push a signal off the chip.'],
       radio: ['Registers', 'The numbers being worked on now.', 'Signal processor', 'Multiplies and adds, over and over, to pull a voice or data out of a radio signal.', 'Controller', 'A small processor that runs the protocol: when to listen, when to answer.', 'Timing and filters', 'Keeps step with the network and removes noise.', 'Bus interface', 'Talks to memory, the radio chip and the keypad.'],
     }[p.role];
     return {
