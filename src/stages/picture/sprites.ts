@@ -1,6 +1,5 @@
-import * as THREE from 'three/webgpu';
-import { tsl as t } from '../../engine/kit';
 import type { Box, ChoiceControl, RangeControl, StageDef, ToggleControl, Vec3 } from '../../engine/types';
+import { Lamps, plot } from '../lamps';
 import type { Slot } from '../nodes';
 import { type Beam, dot, FIGURE, MAP, next } from './beam';
 import { HIGH, WIDE } from './raster';
@@ -14,7 +13,7 @@ const X_MAX = WIDE - 8;
 export function makeSprites(slot: Slot, w: number, d: number, inside: string): { stage: StageDef; door: Vec3 } {
   const S = Math.max(w, d);
   const h = S * 0.022;
-  const at = (u0: number, v0: number, u1: number, v1: number): Box => [((u0 + u1) / 2 - 0.5) * w, h / 2, ((v0 + v1) / 2 - 0.5) * d, (u1 - u0) * w, h, (v1 - v0) * d];
+  const at = plot(w, d, h);
   const B = {
     column: at(0.03, 0.04, 0.46, 0.13), line: at(0.03, 0.17, 0.46, 0.26), place: at(0.54, 0.04, 0.97, 0.13), match: at(0.54, 0.17, 0.97, 0.26),
     shape: at(0.03, 0.34, 0.46, 0.76), map: at(0.03, 0.84, 0.46, 0.96), figure: at(0.54, 0.34, 0.97, 0.45), back: at(0.54, 0.51, 0.97, 0.62), out: at(0.54, 0.72, 0.97, 0.96),
@@ -42,22 +41,12 @@ export function makeSprites(slot: Slot, w: number, d: number, inside: string): {
     ],
     build(kit) {
       kit.boxes([{ p: [0, h * 0.05, 0], s: [w, h * 0.1, d] }], { color: '#142c3a', rough: 0.6, edge: 0 });
-      const cells: { p: Vec3; s: Vec3; c: string }[] = [];
-      const grid = ([x, , z, sx, , sz]: Box, cols: number, rows: number, c: string) => {
-        const from = cells.length;
-        for (let i = 0; i < cols * rows; i++) cells.push({ p: [x + (((i % cols) + 0.5) / cols - 0.5) * sx, h / 2, z + ((Math.floor(i / cols) + 0.5) / rows - 0.5) * sz], s: [(sx / cols) * 0.86, h, (sz / rows) * 0.86], c });
-        return from;
-      };
+      const lamps = new Lamps();
       const I = {
-        column: grid(B.column, 6, 1, '#7d5a2c'), line: grid(B.line, 6, 1, '#7d5a2c'), place: grid(B.place, 6, 1, '#40589e'), match: grid(B.match, 1, 1, '#5f6a3a'),
-        shape: grid(B.shape, 8, 8, '#4c4466'), map: grid(B.map, 8, 1, '#3d5a4c'), figure: grid(B.figure, 8, 1, '#5e5236'), back: grid(B.back, 8, 1, '#3d5a4c'), out: grid(B.out, 1, 1, '#2a2f38'),
+        column: lamps.lay(B.column, 6, 1, '#7d5a2c'), line: lamps.lay(B.line, 6, 1, '#7d5a2c'), place: lamps.lay(B.place, 6, 1, '#40589e'), match: lamps.lay(B.match, 1, 1, '#5f6a3a'),
+        shape: lamps.lay(B.shape, 8, 8, '#4c4466'), map: lamps.lay(B.map, 8, 1, '#3d5a4c'), figure: lamps.lay(B.figure, 8, 1, '#5e5236'), back: lamps.lay(B.back, 8, 1, '#3d5a4c'), out: lamps.lay(B.out, 1, 1, '#2a2f38'),
       };
-      const light = cells.map(() => new THREE.Vector4());
-      const live = t.uniformArray(light, 'vec4');
-      const c = t.vertexStage(live.element(t.int(t.instanceIndex)));
-      kit.boxes(cells, { metal: 0.45, rough: 0.4, edge: 0.3, glow: c.xyz.mul(c.w) });
-      const lit = (i: number, on: number, [r, g, b]: Vec3) => light[i].set(r, g, b, on);
-      const bits = (from: number, n: number, value: number, tone: Vec3, on = 0.9) => { for (let k = 0; k < n; k++) lit(from + k, (value >> (n - 1 - k)) & 1 ? on : 0, tone); };
+      lamps.draw(kit);
 
       const y = h * 1.7;
       const mid = (b: Box, u = 0, v = 0): Vec3 => [b[0] + u * b[3], y, b[2] + v * b[5]];
@@ -97,15 +86,15 @@ export function makeSprites(slot: Slot, w: number, d: number, inside: string): {
           paint(beam.x, beam.y, 1);
           const q = dot(beam, figure);
           const amber: Vec3 = [1, 0.62, 0.2];
-          bits(I.column, 6, beam.x, amber);
-          bits(I.line, 6, beam.y, amber);
-          bits(I.place, 6, figure.x, [0.35, 0.6, 1]);
-          lit(I.match, q.match ? 1.6 : 0, [0.8, 1, 0.3]);
-          FIGURE.forEach((b, r) => bits(I.shape + r * 8, 8, b, [1, 0.8, 0.25], r === q.row ? 1.1 : 0.22));
-          for (let k = 0; k < 8; k++) lit(I.map + k, k === beam.x >> 3 ? 0.9 : MAP[beam.y >> 3][k] === ' ' ? 0 : 0.2, [0.4, 1, 0.65]);
-          bits(I.figure, 8, q.figure, [1, 0.8, 0.25]);
-          bits(I.back, 8, q.back, [0.4, 1, 0.65]);
-          lit(I.out, 1, q.colour.map((v) => (v / 255) ** 2.2) as Vec3);
+          lamps.bits(I.column, 6, beam.x, amber);
+          lamps.bits(I.line, 6, beam.y, amber);
+          lamps.bits(I.place, 6, figure.x, [0.35, 0.6, 1]);
+          lamps.set(I.match, q.match ? 1.6 : 0, [0.8, 1, 0.3]);
+          FIGURE.forEach((b, r) => lamps.bits(I.shape + r * 8, 8, b, [1, 0.8, 0.25], r === q.row ? 1.1 : 0.22));
+          for (let k = 0; k < 8; k++) lamps.set(I.map + k, k === beam.x >> 3 ? 0.9 : MAP[beam.y >> 3][k] === ' ' ? 0 : 0.2, [0.4, 1, 0.65]);
+          lamps.bits(I.figure, 8, q.figure, [1, 0.8, 0.25]);
+          lamps.bits(I.back, 8, q.back, [0.4, 1, 0.65]);
+          lamps.set(I.out, 1, q.colour.map((v) => (v / 255) ** 2.2) as Vec3);
         },
       };
     },

@@ -398,3 +398,24 @@ The NVLink4 NVSwitch has 64 ports and arithmetic units of its own, from [Nvidia]
 | One red, two green, one blue | the Bayer pattern | [Bayer filter](https://en.wikipedia.org/wiki/Bayer_filter) |
 
 Filters 0.5 µm thick, the shape of the lenses, the wires and the transistors in the pixel are typical, not measured. That a Samsung sensor of more than 10 megapixels is stacked is our assumption, and the page says that too. The scene is ours. Its propeller turns 0.42 of the way round while the rows are read. Real cameras read all rows in a few hundredths of a second.
+
+## Support chips at work
+
+The 8253, 8259, Z80 SIO and 16550A each act out their job. The layouts are ours, and the arithmetic is tested in `tests/chores.test.ts`.
+
+| Figure | Value | Source |
+|---|---|---|
+| Counters on an 8253 | 3, of 16 bits | [Intel 8253](https://en.wikipedia.org/wiki/Intel_8253) |
+| Ticks a second in a PC | 1,193,182 | 105 ÷ 88 MHz, same article |
+| Starting number for a note | ticks a second ÷ frequency, such as 2,712 for 440 Hz | Same article |
+| High for the first half of the count, one tick longer if it is odd | square-wave mode | Same article |
+| What the three counters did in an IBM PC | time of day, memory refresh, loudspeaker | Same article |
+| Slower than the sound | 400 times | Our choice |
+| Bits on the wire for a letter | 10: a start bit, eight bits with the smallest first, a stop bit | [UART](https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter) |
+| Looks at the wire | 16 for each bit | The usual choice for these chips |
+| Drift that spoils a letter | about 5% | The last bit is judged 9.5 bits after the start, and half a bit is too much: 0.5 ÷ 9.5 = 5.3% |
+| Slowed down | thousands of times | We send about 2 bits a second. A common speed was 9,600 |
+| Letters a 16550A holds | 16 | [16550 UART](https://en.wikipedia.org/wiki/16550_UART) |
+| Letters waiting in a Z80 SIO | 3, drawn but not stated | Early versions of its successor held [3 bytes](https://en.wikipedia.org/wiki/Zilog_SCC). We assume the same |
+| Lines into an 8259 | 8, or up to 64 with chips chained | [Intel 8259](https://en.wikipedia.org/wiki/Intel_8259) |
+| Who used which line | clock, keyboard, spare, serial 2, serial 1, hard disk, floppy disk, printer | [PC interrupt lines](https://en.wikipedia.org/wiki/Interrupt_request_(PC_architecture)). The hard disk on line 5 is how the PC XT had it |

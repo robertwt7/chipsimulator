@@ -1,6 +1,5 @@
-import * as THREE from 'three/webgpu';
-import { tsl as t } from '../../engine/kit';
 import type { Box, ChoiceControl, RangeControl, StageDef, ToggleControl, Vec3 } from '../../engine/types';
+import { Lamps, plot } from '../lamps';
 import type { Slot } from '../nodes';
 import { picturePart, Screen } from '../picture/screen';
 import { WIDE } from '../picture/raster';
@@ -18,7 +17,7 @@ const [BACK, INK, RIGHT, WRONG]: Vec3[] = [[34, 24, 40], [255, 236, 200], [130, 
 export function makeMatrix(slot: Slot, w: number, d: number, inside: string): { stage: StageDef; door: Vec3 } {
   const S = Math.max(w, d);
   const h = S * 0.02;
-  const at = (u0: number, v0: number, u1: number, v1: number): Box => [((u0 + u1) / 2 - 0.5) * w, h / 2, ((v0 + v1) / 2 - 0.5) * d, (u1 - u0) * w, h, (v1 - v0) * d];
+  const at = plot(w, d, h);
   const B = { entry: at(0.03, 0.05, 0.85, 0.13), grid: at(0.03, 0.17, 0.85, 0.8), score: at(0.875, 0.17, 0.94, 0.8), load: at(0.03, 0.86, 0.62, 0.96), ctl: at(0.65, 0.86, 0.97, 0.96) };
   const door: Vec3 = [B.grid[0], h, B.grid[2]];
   const stage: StageDef = {
@@ -40,17 +39,9 @@ export function makeMatrix(slot: Slot, w: number, d: number, inside: string): { 
     captions: CLEAN.map((_, k) => ({ text: String(k), at: [B.score[0] + B.score[3] * 0.85, h, B.score[2] + ((k + 0.5) / DIGITS - 0.5) * B.score[5]] as Vec3 })),
     build(kit) {
       kit.boxes([{ p: [0, h * 0.05, 0], s: [w, h * 0.1, d] }], { color: '#2c1626', rough: 0.6, edge: 0 });
-      const cells: { p: Vec3; s: Vec3; c: string }[] = [];
-      const lay = ([x, , z, sx, , sz]: Box, cols: number, rows: number, c: string) => {
-        const from = cells.length;
-        for (let i = 0; i < cols * rows; i++) cells.push({ p: [x + (((i % cols) + 0.5) / cols - 0.5) * sx, h / 2, z + ((Math.floor(i / cols) + 0.5) / rows - 0.5) * sz], s: [(sx / cols) * 0.8, h, (sz / rows) * 0.86], c });
-        return from;
-      };
-      const I = { grid: lay(B.grid, DOTS, DIGITS, '#2b2630'), entry: lay(B.entry, DOTS, 1, '#4a4048'), score: lay(B.score, 1, DIGITS, '#3f3a34') };
-      const live = cells.map(() => new THREE.Vector4());
-      const uniform = t.uniformArray(live, 'vec4');
-      const c = t.vertexStage(uniform.element(t.int(t.instanceIndex)));
-      kit.boxes(cells, { metal: 0.4, rough: 0.45, edge: 0.2, glow: c.xyz.mul(c.w) });
+      const lamps = new Lamps();
+      const I = { grid: lamps.lay(B.grid, DOTS, DIGITS, '#2b2630', [0.8, 0.86]), entry: lamps.lay(B.entry, DOTS, 1, '#4a4048'), score: lamps.lay(B.score, 1, DIGITS, '#3f3a34') };
+      lamps.draw(kit);
       const block = (b: Box, cols: number, color: string) => kit.boxes(Array.from({ length: cols }, (_, i) => ({ p: [b[0] + ((i + 0.5) / cols - 0.5) * b[3], h / 2, b[2]] as Vec3, s: [(b[3] / cols) * 0.94, h, b[5]] as Vec3 })), { color, metal: 0.6, rough: 0.4 });
       block(B.load, 16, '#5b6bd0');
       block(B.ctl, 3, '#d9a441');
@@ -116,7 +107,6 @@ export function makeMatrix(slot: Slot, w: number, d: number, inside: string): { 
         }
       };
       let clockTime = 0;
-      const blend = (i: number, tone: Vec3, on: number, quick: number, slow = quick) => { const v = live[i]; v.set(...tone, v.w + (on - v.w) * (on > v.w ? quick : slow)); };
       start();
       return {
         controls: [digit, noise, weights, stream],
@@ -132,12 +122,12 @@ export function makeMatrix(slot: Slot, w: number, d: number, inside: string): { 
           const [quick, tail] = [1 - Math.exp(-dt * 20), 1 - Math.exp(-dt * (stream.value ? 14 : 3))];
           for (let k = 0; k < DIGITS; k++) for (let i = 0; i < DOTS; i++) {
             const v = unit.weights[k][i] / 127;
-            blend(I.grid + k * DOTS + i, v > 0 ? PLUS : MINUS, Math.abs(v) * 0.3 + (unit.dots[k][i] ? 0.4 + Math.abs(v) * 2 : 0), quick, tail);
+            lamps.ease(I.grid + k * DOTS + i, Math.abs(v) * 0.3 + (unit.dots[k][i] ? 0.4 + Math.abs(v) * 2 : 0), v > 0 ? PLUS : MINUS, quick, tail);
           }
-          for (let i = 0; i < DOTS; i++) blend(I.entry + i, [1, 0.9, 0.7], unit.entering(i, unit.beat + 1) ? 1 : 0, quick);
+          for (let i = 0; i < DOTS; i++) lamps.ease(I.entry + i, unit.entering(i, unit.beat + 1) ? 1 : 0, [1, 0.9, 0.7], quick);
           const list = last?.got;
           const [low, high] = list ? [Math.min(...list), Math.max(...list)] : [0, 1];
-          for (let k = 0; k < DIGITS; k++) blend(I.score + k, [1, 0.85, 0.4], list ? (list[k] === high ? 1.5 : 0.35 * ((list[k] - low) / (high - low || 1)) ** 2) : 0, 1 - Math.exp(-dt * 4));
+          for (let k = 0; k < DIGITS; k++) lamps.ease(I.score + k, list ? (list[k] === high ? 1.5 : 0.35 * ((list[k] - low) / (high - low || 1)) ** 2) : 0, [1, 0.85, 0.4], 1 - Math.exp(-dt * 4));
         },
       };
     },

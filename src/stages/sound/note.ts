@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { dieShade, tsl as t } from '../../engine/kit';
 import type { BoxItem } from '../../engine/kit';
 import type { Box, ChoiceControl, RangeControl, StageDef, ToggleControl, Vec3 } from '../../engine/types';
+import { plot } from '../lamps';
 import type { Slot } from '../nodes';
 import { Speaker } from './speaker';
 import { COUNTER_BITS, hertz, loudness, noteName, numberFor, PITCH_BITS, pitchOf, shape, stir, TUNE, WAVES } from './voice';
@@ -17,7 +18,7 @@ const BEAT = 0.42;
 export function makeNote(slot: Slot, w: number, d: number, next: string): { stage: StageDef; door: Vec3 } {
   const S = Math.max(w, d);
   const h = S * 0.022;
-  const at = (u0: number, v0: number, u1: number, v1: number, tall = h): Box => [((u0 + u1) / 2 - 0.5) * w, tall / 2, ((v0 + v1) / 2 - 0.5) * d, (u1 - u0) * w, tall, (v1 - v0) * d];
+  const at = plot(w, d, h);
   const B = { pitch: at(0.03, 0.04, 0.62, 0.14), count: at(0.03, 0.2, 0.78, 0.33), add: at(0.82, 0.04, 0.97, 0.33), wave: at(0.03, 0.4, 0.78, 0.64), loud: at(0.82, 0.4, 0.97, 0.96), out: at(0.03, 0.72, 0.78, 0.96) };
   const door: Vec3 = [B.add[0], B.add[4], B.add[2]];
   const tall = S * 0.13;

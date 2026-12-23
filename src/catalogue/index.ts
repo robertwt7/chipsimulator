@@ -1,7 +1,7 @@
 import type { Fact, StageDef, Vec3 } from '../engine/types';
 import { CIRCUITS, type CircuitId } from '../stages/bipolar/circuits';
 import type { Chip, Die, Package } from '../stages/chips';
-import type { MemoryCell, Plan } from '../stages/floorplan';
+import type { MemoryCell, Plan, Work } from '../stages/floorplan';
 import { sensorEdge } from '../stages/floorplan';
 import type { Sensor } from '../stages/sensor';
 import { nodeFor, NODES } from '../stages/nodes';
@@ -116,13 +116,14 @@ export function shapeOf(e: Entry): Shape {
   return { w: +w.toFixed(2), d: +(one / w).toFixed(2), pieces };
 }
 
+const WORK: Record<string, Work> = { SID: 'voice', 8253: 'timer', 8259: 'queue', 'Z80 SIO': 'serial', '16550A': 'serial16' };
 function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   const share = (n: number) => Math.max(1, Math.round(n / pieces));
   if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), f: Math.max(17, e.nm), layers: layersOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
   if (e.circuit) return { kind: 'bipolar', circuit: e.circuit };
   if (e.kind === 'sensor') return { kind: 'sensor', ...sensorOf(e) };
   if (e.kind === 'fpga') return { kind: 'fpga' };
-  if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind, work: /^SID/.test(e.name) ? 'voice' : undefined };
+  if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind, work: WORK[e.name.split(' ')[0]] ?? WORK[e.name] };
   if (e.kind === 'mcu') return { kind: 'mcu', cores: clamp(e.big ?? 1, 1, 2), flash: e.flash ?? true, analog: !/8048|8051|PIC16|AT90S8515/.test(e.name) };
   if (e.id === TPU) return { kind: 'tpu' };
   if (isSwitch(e)) return { kind: 'switch', ports: 64 };
