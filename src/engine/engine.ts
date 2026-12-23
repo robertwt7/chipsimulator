@@ -533,6 +533,7 @@ export class Engine {
       kit.root.visible = true;
       kit.fade.value = Math.min(v, b.shown);
       kit.root.scale.setScalar(s.def.unit * k2);
+      kit.dots.value = Math.min(1, (1.5 * w) / (s.def.size * s.def.unit));
       kit.root.position.set((s.origin[0] - focus[0]) * k2, (s.origin[1] - focus[1]) * k2, (s.origin[2] - focus[2]) * k2);
       kit.companions.visible = this.compare;
       runtime.update?.(dt * (REDUCED ? 0.2 : 1), this.time);

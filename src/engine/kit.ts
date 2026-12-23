@@ -92,6 +92,8 @@ export class Kit {
   readonly root = new THREE.Group();
   readonly companions = new THREE.Group();
   readonly fade: N = t.uniform(0);
+  /** Shrinks moving dots as the view closes in, or they would grow into balls that hide the stage below. */
+  readonly dots: N = t.uniform(1);
   readonly time: N = globals.time;
   private seed = 1;
   private target: THREE.Group = this.root;
@@ -317,7 +319,7 @@ export class Kit {
     const p = t.attribute('aPhase', 'vec2');
     const k = t.fract(p.x.add(this.time.mul(p.y)));
     const at = t.mix(t.attribute('aFrom', 'vec3'), t.attribute('aTo', 'vec3'), k);
-    const pos = t.positionGeometry.mul(o.size).add(o.place ? o.place(at) : at);
+    const pos = t.positionGeometry.mul(this.dots.mul(o.size)).add(o.place ? o.place(at) : at);
     return this.glowInstances(
       new THREE.IcosahedronGeometry(0.5, 1),
       ph.length / 2,
