@@ -15,6 +15,7 @@ export class Footer {
   private analogy = h('p', { class: 'analogy' });
   private tour: HTMLButtonElement;
   private compare: HTMLButtonElement;
+  private move: HTMLButtonElement;
   private gpu = h('p', { class: 'gpu' });
   private up: HTMLButtonElement;
   private down: HTMLButtonElement;
@@ -26,9 +27,12 @@ export class Footer {
     this.down.className = 'primary';
     this.tour = b('Play the descent', () => (engine.touring ? engine.stopTour() : engine.startTour()));
     this.compare = b('Familiar objects', () => engine.setCompare(!engine.compare));
+    this.move = b('Move', () => engine.setMoving(!engine.moving));
+    this.move.className = 'move';
+    this.move.title = 'Slide the view instead of turning it. Dragging with the right mouse button, or with Shift, always does.';
     this.el = h('footer', { class: 'footer' },
       h('div', { class: 'scalebar' }, this.len, this.bar, this.analogy),
-      h('div', { class: 'actions' }, this.down, this.up, this.tour, this.compare),
+      h('div', { class: 'actions' }, this.down, this.up, this.move, this.tour, this.compare),
       this.gpu,
     );
   }
@@ -60,6 +64,7 @@ export class Footer {
     if (roomy) set(this.gpu, this.gpuLine());
     set(this.tour, e.touring ? 'Stop' : 'Play the descent');
     this.compare.setAttribute('aria-pressed', String(e.compare));
+    this.move.setAttribute('aria-pressed', String(e.moving));
     this.up.disabled = e.current === e.path[0];
     this.down.disabled = e.current === e.path[e.path.length - 1];
   }

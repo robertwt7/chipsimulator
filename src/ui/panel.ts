@@ -49,7 +49,7 @@ export class Panel {
     this.sliders = [];
 
     const body: (Node | null)[] = [h('h1', {}, def.title)];
-    if (def.finder && !selected && TOUCH.matches) body.push(h('p', { class: 'hint' }, 'Hold a finger down and slide to read the names. Let go to pick.'));
+    if (def.finder && !selected) body.push(h('p', { class: 'hint' }, TOUCH.matches ? 'Drag with two fingers to move around, and pinch to zoom. Hold one finger down to read the names.' : 'Drag with the right mouse button to move around, or hold Shift and drag. Scroll to zoom.'));
     if (selected) {
       body.push(
         h('section', { class: 'part' },

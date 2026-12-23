@@ -42,6 +42,77 @@ const plainChip = (p) => p.evaluate(() => {
   }
 });
 
+const still = async (p) => {
+  let last = '';
+  for (;;) {
+    const now = await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(JSON.stringify(window.chip.labelSpots().slice(0, 3).map((s) => [Math.round(s.x), Math.round(s.y)])))))));
+    if (now === last) return;
+    last = now;
+  }
+};
+/** Where a chip is on the screen, and how the view is turned and zoomed. */
+const pose = (p) => p.evaluate(() => { const c = window.chip, s = c.spotOf(c.current.def.parts.find((q) => /^Apple M(5|1 Ultra)$/.test(q.name))); return { x: s.x, y: s.y, yaw: c.orbit.tyaw, pitch: c.orbit.tpitch, width: c.target }; });
+/** Waits until that chip has followed the pointer, near enough: things further away move less. */
+const moved = async (p, from, dx, dy) => {
+  await still(p);
+  const now = await pose(p);
+  assert.ok(Math.abs(now.x - from.x - dx) < 12 + Math.abs(dx) * 0.3 && Math.abs(now.y - from.y - dy) < 12 + Math.abs(dy) * 0.3, `moved ${Math.round(now.x - from.x)}, ${Math.round(now.y - from.y)} instead of ${dx}, ${dy}`);
+  assert.deepEqual([now.yaw, now.pitch], [from.yaw, from.pitch], 'the view must not turn');
+  assert.ok(Math.abs(now.width - from.width) < 0.02, 'the view must not zoom');
+};
+
+/** Moving the view sideways, in each way a mouse can. */
+async function slides() {
+  const page = await open({ width: 1000, height: 640 });
+  await page.waitForFunction(() => window.chip.labelSpots().length > 3);
+  const drag = async (dx, dy, o = {}, at = [330, 440]) => {
+    assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('button, a, input')?.className ?? '', at).then((c) => /tag|^$/.test(c)), true, 'the drag must not begin on a button');
+    await page.mouse.move(...at);
+    await page.mouse.down(o);
+    await page.mouse.move(at[0] + dx, at[1] + dy, { steps: 6 });
+    await page.mouse.up(o);
+  };
+  let from = await pose(page);
+  await drag(90, -70, { button: 'right' });
+  await moved(page, from, 90, -70);
+  step('dragging with the right button moves the view and does not turn it');
+  from = await pose(page);
+  await page.keyboard.down('Shift');
+  await drag(-60, 50);
+  await page.keyboard.up('Shift');
+  await moved(page, from, -60, 50);
+  await page.click('.actions .move');
+  from = await pose(page);
+  await drag(-50, 0);
+  await moved(page, from, -50, 0);
+  await page.click('.actions .move');
+  await drag(60, 0);
+  assert.notEqual((await pose(page)).yaw, from.yaw);
+  step('so do Shift and the button, and an ordinary drag still turns');
+  await page.keyboard.press('Home');
+  await arrive(page, 'bench');
+  await still(page);
+  const tag = await page.locator('.tag:visible', { hasText: 'Apple M5' }).boundingBox();
+  await drag(70, 0, { button: 'right' }, [tag.x + tag.width / 2, tag.y + tag.height / 2]);
+  await still(page);
+  const again = await page.locator('.tag:visible', { hasText: 'Apple M5' }).boundingBox();
+  await drag(70, 0, {}, [again.x + again.width / 2, again.y + again.height / 2]);
+  assert.equal(await page.evaluate(() => window.chip.selected), null, 'a drag that begins on a label must not pick it');
+  step('a drag can begin on a label');
+  await page.keyboard.press('Home');
+  await arrive(page, 'bench');
+  // With the big chip out of sight, zooming in over bare table goes to a chip that is near.
+  await drag(0, 170, { button: 'right' });
+  await still(page);
+  assert.ok(await page.evaluate(() => window.chip.panned));
+  const [x, y] = await where(page, 'rtx-3080');
+  await page.mouse.move(x + 40, y + 45);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -240);
+  await page.waitForFunction(() => window.chip.path.some((s) => s.def.id === 'rtx-3080'), null, { timeout: 30_000 });
+  step('after moving, zooming in goes to what is near the pointer');
+  return page;
+}
+
 /** Each visit has a page of its own, so they can all run at once. */
 async function travels() {
   const page = await open({ width: 1100, height: 700 });
@@ -206,6 +277,19 @@ async function touches() {
   await spread(120, 30);
   await touch.waitForFunction((w) => !window.chip.flying && window.chip.width > w * 0.8, wide);
   step('two fingers zoom in and out');
+  // The middle between the two moves, and the space between them stays the same.
+  const slide = async (dx, dy) => {
+    const at = (k) => [[150 + dx * k, 180 + dy * k], [240 + dx * k, 180 + dy * k]].map(([x, y], id) => ({ x, y, id }));
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let k = 1; k <= 8; k++) await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(k / 8) });
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const start = await pose(touch);
+  await slide(0, 60);
+  await moved(touch, start, 0, 60);
+  step('dragging with two fingers moves the view and does not turn it');
+  await touch.keyboard.press('Escape');
+  await still(touch);
   await touch.evaluate(() => window.chip.select(null));
   const label = touch.locator('.tag:visible', { hasText: 'Apple M1 Ultra' });
   const at = await label.boundingBox();
@@ -232,7 +316,7 @@ async function followsLink() {
   step('a link opens a catalogue chip at its atoms');
   return deep;
 }
-const visits = { travels, works, clocks, turns, tours, searches, points, touches, readsOnPhone, followsLink };
+const visits = { travels, works, clocks, turns, tours, searches, points, slides, touches, readsOnPhone, followsLink };
 const chosen = process.argv.slice(2);
 const queue = Object.keys(visits).filter((k) => !chosen.length || chosen.includes(k));
 const failed = [];

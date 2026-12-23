@@ -13,6 +13,8 @@ One continuous zoom from a cleanroom (15 m view), to a table of 1,900 chips (2 m
 - A **model** key lets stages share one built scene. Every 4 nm chip uses the same `wires:n4`. If `build` reads something, that something belongs in the key.
 - The **aim** is the route scrolling follows. Selecting a part with a door sets it; so does scrolling in with the pointer over one.
 
+- The view can be **moved** sideways (`Engine.move`): two fingers, the right mouse button, Shift, or the Move button. The offset is `pan`, in metres on top of the route's focus. `carried()` in `zoom.ts` uses it up on the way in, so what was moved to the middle stays there. After a move, zooming in goes to the nearest door.
+
 Stages are authored in natural units (`unit` = metres per local unit, `size` = framed width in local units). `anchor` is the stage's origin in its **parent's** units.
 
 ## How the zoom spans fourteen orders of magnitude

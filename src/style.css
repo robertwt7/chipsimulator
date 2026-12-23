@@ -126,7 +126,7 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .peek::after { content: ''; position: absolute; left: var(--at, 50%); top: 100%; width: 2px; margin-left: -1px; height: var(--stem, 8px); background: var(--ink); }
 
 /* A finger on a label belongs to the picture under it. A tap still finds the label. */
-@media (hover: none) { .tag { pointer-events: none; } }
+@media (hover: none) { .tag { pointer-events: none; } .move { display: none; } }
 
 /* footer */
 .footer { position: fixed; left: 250px; right: 390px; bottom: 0; padding: 60px 20px 24px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; pointer-events: none; }
@@ -156,6 +156,8 @@ input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
   .panel { width: 330px; padding-left: 36px; }
   .panel h1 { font-size: 27px; }
   .footer { left: 150px; right: 330px; }
+  .actions { gap: 6px; }
+  .actions button { padding: 7px 8px; font-size: 13px; }
 }
 @media (max-width: 860px) {
   .ruler { width: 44px; bottom: 46%; padding: 20px 0; background: none; }

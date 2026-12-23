@@ -78,6 +78,28 @@ export function focusAt(path: PlacedStage[], w: number): Vec3 {
   return add(b.focus, [a.focus[0] - b.focus[0], a.focus[1] - b.focus[1], a.focus[2] - b.focus[2]], k);
 }
 
+/**
+ * How much of a sideways move is left after zooming from `from` to `to`. Zooming in, it runs out by the time the
+ * next stage is framed, at the same rate as `focusAt`. So what was moved to the middle stays there on the way in.
+ */
+export function carried(path: PlacedStage[], from: number, to: number): number {
+  if (to >= from) return 1;
+  const end = path[segment(path, from) + 1]?.width ?? 0;
+  return from <= end ? 0 : clamp((to - end) / (from - end), 0, 1);
+}
+
+/** Above this pitch, dragging slides along the floor. Below it, the view is from the side, and dragging slides along the screen. */
+const FLAT = 0.42;
+/** Where the camera's focus goes when the picture is dragged right by `dx` and down by `dy`, in the same unit. */
+export function dragged(dx: number, dy: number, yaw: number, pitch: number): Vec3 {
+  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+  if (pitch > FLAT) {
+    const away = dy / Math.sin(pitch);
+    return [-c * dx - s * away, 0, s * dx - c * away];
+  }
+  return [-c * dx - s * Math.sin(pitch) * dy, Math.cos(pitch) * dy, s * dx - c * Math.sin(pitch) * dy];
+}
+
 /** Segment index and eased 0..1 progress in log space, for angles and colours. */
 export function progressAt(path: PlacedStage[], w: number): { i: number; t: number } {
   const i = segment(path, w);

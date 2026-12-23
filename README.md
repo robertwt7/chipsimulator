@@ -13,6 +13,7 @@ Open the printed address in a browser with WebGPU (current Chrome, Edge, Safari 
 | --- | --- |
 | Scroll or pinch | Zoom toward the chosen chip, or the one under the pointer |
 | Drag | Orbit |
+| Drag with the right button or Shift, or with two fingers | Move around |
 | Click | Explain a part; click it again to go in |
 | Up / Down | Previous / next stage |
 | Home | Back to the bench |

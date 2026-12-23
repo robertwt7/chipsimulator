@@ -15,12 +15,23 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
   let hold = 0;
   let pinch = 0;
   /** Pinching since the last frame. Screens report touches faster than they draw. */
-  let pinched = { by: 0, x: 0, y: 0 };
+  let pinched = { by: 0, x: 0, y: 0, dx: 0, dy: 0 };
+  /** Set by a second finger. The one left behind when the other lifts must not turn the view. */
+  let both = false;
+  /** Set while the mouse moves the view, and while a drag that began on a label may still be a click on it. */
+  let sliding = false;
+  let onLabel = false;
 
   /** The part at a point, counting a label as the part it names. */
   const partUnder = (x: number, y: number, target?: EventTarget | null) => {
     const id = (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-part]')?.dataset.part;
     return id ? engine.current.def.parts.find((p) => p.id === id) : engine.partAt(x, y);
+  };
+
+  /** Where zooming in should go. After moving around, that is whatever is close by, not a chip left behind out of view. */
+  const toward = (x: number, y: number, target?: EventTarget | null) => () => {
+    const p = partUnder(x, y, target);
+    return p?.enter || !engine.panned ? p : (engine.doorNear(x, y) ?? p);
   };
 
   /** The part named by a label at this point. Labels let fingers through, so a tap has to look for them. */
@@ -41,20 +52,31 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
       e.preventDefault();
       const px = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
       const k = e.ctrlKey ? 0.008 : 0.0016; // trackpad pinch arrives as ctrl+wheel with small deltas
-      engine.nudge(Math.max(-0.4, Math.min(0.4, px * k)), () => partUnder(e.clientX, e.clientY, e.target));
+      engine.nudge(Math.max(-0.4, Math.min(0.4, px * k)), toward(e.clientX, e.clientY, e.target));
     },
     { passive: false },
   );
 
-  el.addEventListener('pointerdown', (e) => {
-    el.setPointerCapture(e.pointerId);
+  addEventListener('pointerdown', (e) => {
+    onLabel = e.pointerType === 'mouse' && !!(e.target as HTMLElement).closest?.('.tag');
+    if (e.target !== el && !onLabel) return;
+    // A label keeps the mouse until it is clear that this is a drag, or it could not be clicked.
+    if (!onLabel) el.setPointerCapture(e.pointerId);
     down.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (down.size === 1) moved = 0;
+    if (down.size === 1) {
+      moved = 0;
+      both = false;
+    }
+    sliding = e.pointerType === 'mouse' && (engine.moving !== e.shiftKey || e.button > 0);
+    if (e.button === 1) e.preventDefault(); // the browser's own scrolling
     pinch = 0;
     clearTimeout(hold);
     if (e.pointerType === 'mouse') return;
     engine.held = true;
-    if (down.size > 1) return stopReading();
+    if (down.size > 1) {
+      both = true;
+      return stopReading();
+    }
     // Fingers cannot hover. Holding still, then sliding, does the same job.
     hold = window.setTimeout(() => {
       const p = down.get(e.pointerId);
@@ -70,7 +92,7 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     if (engine.reading) aim = null;
     engine.reading = false;
   };
-  el.addEventListener('pointermove', (e) => {
+  addEventListener('pointermove', (e) => {
     const p = down.get(e.pointerId);
     if (!p) return;
     const dx = e.clientX - p.x;
@@ -80,11 +102,15 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     p.y = e.clientY;
     if (engine.reading) aim = { x: p.x, y: p.y - LIFT, target: null, reach: FINGER };
     else if (down.size === 1) {
-      if (moved > (e.pointerType === 'mouse' ? 5 : 10)) engine.rotate(dx, dy);
+      if (both || moved <= (e.pointerType === 'mouse' ? 5 : 10)) return;
+      if (onLabel && !el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId);
+      if (sliding) engine.move(dx, dy);
+      else engine.rotate(dx, dy);
     } else if (down.size === 2) {
       const [a, b] = [...down.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) pinched = { by: pinched.by - Math.log10(d / pinch) * 1.6, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      // Each finger reports on its own, and moves the middle between them by half as much.
+      pinched = { by: pinched.by - (pinch ? Math.log10(d / pinch) * 1.6 : 0), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dx: pinched.dx + dx / 2, dy: pinched.dy + dy / 2 };
       pinch = d;
       moved = 99;
     }
@@ -101,6 +127,7 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     }
     clearTimeout(hold);
     const touch = e.pointerType !== 'mouse';
+    if (onLabel || e.button > 0) return; // labels open themselves
     if (e.type === 'pointerup' && moved <= (touch ? 10 : 5) && down.size === 0) {
       engine.stopTour();
       const part = (touch && labelAt(e.clientX, e.clientY)) || engine.partAt(e.clientX, e.clientY, touch ? FINGER : undefined);
@@ -108,10 +135,19 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
       else engine.select(null);
     }
   };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-  // A long press must not open the browser's own menu.
-  el.addEventListener('contextmenu', (e) => engine.reading && e.preventDefault());
+  // A drag that began on a label ends in a click on it, as far as the browser is concerned.
+  addEventListener(
+    'click',
+    (e) => {
+      if (onLabel && moved > 5) e.stopPropagation();
+      onLabel = false;
+    },
+    { capture: true },
+  );
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+  // Neither a long press nor a drag with the right button may open the browser's own menu.
+  addEventListener('contextmenu', (e) => (e.target === el || (e.target as HTMLElement).closest?.('.tag')) && e.preventDefault());
   // On the whole page, because names lie over the things they name.
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
@@ -123,24 +159,28 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
   addEventListener('keydown', (e) => {
     const typing = (e.target as HTMLElement).closest?.('input, [role=slider]');
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'ArrowDown' || e.key === 'PageDown') engine.step(1);
+    const slide = e.shiftKey && ({ ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] } as Record<string, [number, number]>)[e.key];
+    if (slide) engine.move(...slide);
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown') engine.step(1);
     else if (e.key === 'ArrowUp' || e.key === 'PageUp') engine.step(-1);
     else if (e.key === 'ArrowLeft') engine.rotate(-40, 0);
     else if (e.key === 'ArrowRight') engine.rotate(40, 0);
     else if (e.key === 'Home') engine.flyTo(engine.homeId);
-    else if (e.key === 'Escape') engine.select(null);
+    else if (e.key === 'Escape') {
+      engine.select(null);
+      engine.recentre();
+    }
     else return;
     e.preventDefault();
   });
 
   /** Every frame, because things also move under a pointer that rests. */
   return () => {
-    if (pinched.by) {
-      const { by, x, y } = pinched;
-      pinched = { by: 0, x, y };
-      engine.nudge(by, () => partUnder(x, y));
-    }
+    const { by, x, y, dx, dy } = pinched;
+    if (dx || dy) engine.move(dx, dy);
+    if (by) engine.nudge(by, toward(x, y));
+    pinched = { by: 0, x, y, dx: 0, dy: 0 };
     engine.hovered = aim && !engine.flying ? ((aim.reach ? engine.partAt(aim.x, aim.y, aim.reach) : partUnder(aim.x, aim.y, aim.target)) ?? null) : null;
-    el.style.cursor = engine.hovered ? 'pointer' : '';
+    el.style.cursor = down.size ? '' : engine.hovered ? 'pointer' : engine.moving ? 'move' : '';
   };
 }

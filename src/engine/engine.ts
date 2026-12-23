@@ -7,7 +7,7 @@ import { LITE } from './device';
 import { direct, globals, graded, Kit } from './kit';
 import { pickPart } from './pick';
 import type { Part, StageDef, StageRuntime, Vec3 } from './types';
-import { add, ancestry, clamp, currentIndex, focusAt, mix, pathThrough, progressAt, shift, visibility, type PlacedStage, type Registry } from './zoom';
+import { add, ancestry, carried, clamp, currentIndex, dragged, focusAt, mix, pathThrough, progressAt, shift, visibility, type PlacedStage, type Registry } from './zoom';
 
 /** World units across the framed width. Everything on screen is always about this big. */
 const VIEW = 10;
@@ -41,6 +41,23 @@ export interface GpuInfo {
 }
 
 const modelOf = (def: StageDef) => def.model ?? def.id;
+
+const extents = new WeakMap<StageDef, { min: Vec3; max: Vec3 }>();
+/** The space a stage's parts take up, in its own units. */
+function extent(def: StageDef) {
+  let e = extents.get(def);
+  if (!e) {
+    e = { min: [0, 0, 0], max: [0, 0, 0] };
+    for (const p of def.parts)
+      for (const box of p.boxes)
+        for (let k = 0; k < 3; k++) {
+          e.min[k] = Math.min(e.min[k], box[k] - box[k + 3] / 2);
+          e.max[k] = Math.max(e.max[k], box[k] + box[k + 3] / 2);
+        }
+    extents.set(def, e);
+  }
+  return e;
+}
 
 export interface LabelSpot {
   part: Part;
@@ -82,6 +99,12 @@ export class Engine {
   private orbit = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0 };
   /** Leftover from switching route mid-zoom, in view widths and radians. Decays to zero. */
   private slip = { focus: [0, 0, 0] as Vec3, yaw: 0, pitch: 0 };
+  /** How far the view was moved sideways, in metres, and how far it is going. */
+  private pan: Vec3 = [0, 0, 0];
+  private tpan: Vec3 = [0, 0, 0];
+  private look = { yaw: 0, pitch: 0 };
+  /** True while an ordinary drag moves the view instead of turning it. */
+  moving = false;
   private scenePass?: ReturnType<typeof pass>;
   private warming = false;
   private last = 0;
@@ -239,6 +262,7 @@ export class Engine {
 
   flyTo(id: string) {
     this.select(null);
+    this.recentre();
     this.orbit.tyaw = this.orbit.tpitch = 0;
     const here = this.path.findIndex((s) => s.def.id === id);
     if (here >= 0) {
@@ -287,6 +311,8 @@ export class Engine {
   /** Instant move, used by deep links and the screenshot script. */
   jump(id: string) {
     this.pending = null;
+    this.pan = [0, 0, 0];
+    this.tpan = [0, 0, 0];
     this.path = pathThrough(this.reg, id);
     this.z = this.target = Math.log10(this.path.find((s) => s.def.id === id)!.width);
     this.select(null);
@@ -319,6 +345,30 @@ export class Engine {
     this.stopTour();
     this.orbit.tyaw -= dx * 0.006;
     this.orbit.tpitch = clamp(this.orbit.tpitch + dy * 0.005, -1.3, 1.3);
+  }
+  /** Slides the view without turning it. `dx` and `dy` are pixels, and the picture follows them. */
+  move(dx: number, dy: number) {
+    this.stopTour();
+    if (this.pending) return;
+    const to = add(this.tpan, dragged(dx, dy, this.look.yaw, this.look.pitch), 1 / this.pixelsFor(1));
+    // No further than the things on show.
+    const { def, origin } = this.current;
+    const { min, max } = extent(def);
+    const at = focusAt(this.path, this.width);
+    this.tpan = to.map((v, k) => clamp(v, Math.min(0, origin[k] + min[k] * def.unit - at[k]), Math.max(0, origin[k] + max[k] * def.unit - at[k]))) as Vec3;
+  }
+  /** True when the view has been moved well away from where the route would put it. */
+  get panned(): boolean {
+    return Math.hypot(...this.tpan) > this.width * 0.08;
+  }
+  /** Glides back to the middle. */
+  recentre() {
+    this.slip.focus = add(this.slip.focus, this.pan, 1 / this.width);
+    this.pan = [0, 0, 0];
+    this.tpan = [0, 0, 0];
+  }
+  setMoving(on: boolean) {
+    this.moving = on;
   }
   startTour() {
     this.flyTo(this.homeId);
@@ -368,6 +418,18 @@ export class Engine {
     const { unit } = this.current.def;
     const { moves } = this.built.get(modelOf(this.current.def))!.runtime;
     return pickPart(this.visibleParts(), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, (reach * 2) / this.pixelsFor(unit), moves ? (p) => this.boxesOf(p) : undefined);
+  }
+
+  /** The nearest part that can be entered, if one is close to this point. */
+  doorNear(x: number, y: number): Part | null {
+    let best: Part | null = null;
+    let least = Math.min(this.view.w, this.view.h) * 0.35;
+    for (const part of this.visibleParts()) {
+      const at = part.enter && this.spotOf(part);
+      const d = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
+      if (d < least) [best, least] = [part, d];
+    }
+    return best;
   }
 
   labelSpots(): LabelSpot[] {
@@ -594,6 +656,7 @@ export class Engine {
     // On a slow computer it keeps real time by moving further each frame. One late frame is not enough for that.
     const grip = this.held ? 4 : 1;
     if (this.held) this.touched = this.last;
+    const before = this.width;
     const pace = Math.min(raw, Math.max(0.05, Math.min(0.35, 1.3 / (this.fps || 60))));
     this.z += clamp((this.target - this.z) * (1 - Math.exp(-5 * grip * pace)), -MAX_RATE * pace * grip, MAX_RATE * pace * grip);
     if (Math.abs(this.target - this.z) < 0.002) this.z = this.target;
@@ -603,10 +666,14 @@ export class Engine {
     const w = this.width;
     const slip = this.slip;
     const settle = Math.exp(-5 * dt);
+    const kept = carried(this.path, before, w);
+    const follow = 1 - Math.exp(-22 * pace);
+    this.tpan = this.tpan.map((v) => v * kept) as Vec3;
+    this.pan = this.pan.map((v, k) => v * kept + (this.tpan[k] - v * kept) * follow) as Vec3;
     slip.focus = slip.focus.map((v) => v * settle) as Vec3;
     slip.yaw *= settle;
     slip.pitch *= settle;
-    const focus = add(focusAt(this.path, w), slip.focus, w);
+    const focus = add(add(focusAt(this.path, w), slip.focus, w), this.pan);
     const { i, t } = progressAt(this.path, w);
     const a = this.path[i].def;
     const b = this.path[Math.min(i + 1, this.path.length - 1)].def;
@@ -618,6 +685,7 @@ export class Engine {
     const drift = this.touring ? Math.sin(this.time * 0.25) * 0.18 : 0;
     const yaw = mix(a.yaw, b.yaw, t) + o.yaw + slip.yaw + drift;
     const pitch = clamp(mix(a.pitch, b.pitch, t) + o.pitch + slip.pitch, 0.06, 1.5);
+    this.look = { yaw, pitch };
     const dist = globals.camDist.value as number;
     this.camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
     this.camera.lookAt(0, 0, 0);

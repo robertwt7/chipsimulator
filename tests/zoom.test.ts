@@ -3,7 +3,7 @@ import { describeCurrent, relativeCurrent, VDD } from '../src/engine/fet';
 import { hitBox, pickPart } from '../src/engine/pick';
 import type { Part } from '../src/engine/types';
 import { formatLength, niceLength } from '../src/engine/units';
-import { currentIndex, focusAt, pathThrough, shift, visibility } from '../src/engine/zoom';
+import { carried, currentIndex, dragged, focusAt, pathThrough, shift, visibility } from '../src/engine/zoom';
 import { registry, ROOT } from '../src/stages';
 import { WAFER_CHIPS } from '../src/stages/wafer-scale';
 import { CHIPS } from '../src/stages/chips';
@@ -100,4 +100,33 @@ it('finds the right one among crowded small parts', () => {
 
 it('root is the only stage without a parent', () => {
   expect([...registry.values()].filter((s) => !s.parent).map((s) => s.id)).toEqual([ROOT]);
+});
+
+describe('moving around', () => {
+  const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9));
+
+  it('slides along a table, and along the screen when seen from the side', () => {
+    near(dragged(1, 0, 0, 1), [-1, 0, 0]);
+    near(dragged(0, 1, 0, Math.PI / 2), [0, 0, -1]);
+    expect(dragged(3, 5, 0.7, 0.9)[1]).toBe(0);
+    near(dragged(0, 1, 0, 0), [0, 1, 0]);
+    near(dragged(1, 0, Math.PI / 2, 0.1), [0, 0, 1]);
+  });
+
+  it('keeps what was moved to the middle there on the way in', () => {
+    const path = pathThrough(registry, 'm5');
+    const i = path.findIndex((s) => s.def.id === 'bench');
+    const [bench, door] = [path[i], path[i + 1]];
+    // Move the chip to the middle of the view, then zoom in on it.
+    let pan = door.focus.map((v, k) => v - bench.focus[k]);
+    let from = bench.width;
+    for (let k = 1; k <= 60; k++) {
+      const to = bench.width * (door.width / bench.width) ** (k / 60);
+      pan = pan.map((v) => v * carried(path, from, to));
+      from = to;
+      focusAt(path, to).forEach((v, a) => expect(Math.abs(v + pan[a] - door.focus[a]) / to).toBeLessThan(1e-6));
+    }
+  });
+
+  it('keeps its distance when zooming out', () => expect(carried(pathThrough(registry, 'bench'), 0.1, 0.5)).toBe(1));
 });
