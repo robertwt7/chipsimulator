@@ -3,12 +3,14 @@ import { formatLength } from '../engine/units';
 import { clamp } from '../engine/zoom';
 import { h } from './dom';
 
-const TOP = 0.45; // 2.8 m
+const TOP = 1.3; // 20 m
 const BOTTOM = -14; // 10^-14 m
 /** Below an atom there are few stops, so that end is squeezed: `KNEE` sits `BEND` of the way down. */
 const [KNEE, BEND] = [-10, 0.84];
 
 const REFERENCES: [number, string][] = [
+  [10, 'A bus'],
+  [1.75, 'A person'],
   [0.3, 'Dinner plate'],
   [0.024, 'Coin'],
   [1e-3, 'Pinhead'],
@@ -44,7 +46,7 @@ export class Ruler {
       'aria-valuemax': 100,
     }, this.readout);
     const ticks = h('div', { class: 'ruler-ticks', 'aria-hidden': 'true' });
-    for (let d = 0; d >= BOTTOM; d--) {
+    for (let d = 1; d >= BOTTOM; d--) {
       ticks.append(h('i', { class: d % 3 === 0 ? 'major' : '', style: `top:${this.y(10 ** d)}%` }));
       if (d > KNEE) for (const m of [2, 5]) ticks.append(h('i', { class: 'minor', style: `top:${this.y(m * 10 ** (d - 1))}%` }));
     }

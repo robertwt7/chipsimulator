@@ -233,3 +233,25 @@ The 555, 741 and 7400 have their own stages, in `src/stages/bipolar/`. The numbe
 | 1 in 1,100 hits | (8.9 ÷ 300)² | worked out |
 
 Simplified: the X-ray is drawn as a dot although its wave is 0.7 nm long, 30 times wider than the view. Neutrons are slowed down enormously. A struck nucleus breaks in many ways; a light piece and a heavy rest is one of them.
+
+## The printing machine
+
+| Figure | Value | Source |
+|---|---|---|
+| Machine | About 10 m long and 180 tonnes, 100,000 parts | [Laser Focus World](https://laserfocusworld.com/blogs/article/14039015/how-does-the-laser-technology-in-euv-lithography-work) and [Rossetti](https://rossettisimone.github.io/blog/2026/the-most-insane-machine), read as quoted in a search result |
+| One company sells them | ASML | [Wikipedia](https://en.wikipedia.org/wiki/Extreme_ultraviolet_lithography) |
+| Drops of tin | 25 µm, 70 m/s, 50,000 a second, hit twice | [ASML](https://www.asml.com/en/technology/lithography-principles/light-and-lasers) |
+| Gap between drops | 70 m/s ÷ 50,000 = 1.4 mm | worked out |
+| Time slowed 300,000 times | One drop every 6 s here, every 20 µs there | worked out |
+| Cloud of tin, over 200,000 °C | 20 to 50 eV is 230,000 to 580,000 K; the Sun's surface is 5,772 K | Wikipedia, as above |
+| Cloud about 0.1 mm across, 250 W sent on, 5 to 6% of the laser light turned into it, mirror replaced about once a year, tin that has lost 8 to 13 electrons, hydrogen that carries off tin | | Wikipedia, as above |
+| Mirrors | Over 100 layers, smoother than an atom, "the size of Germany" comparison | [ASML](https://www.asml.com/en/technology/lithography-principles/lenses-and-mirrors) |
+| About 70% kept by each mirror, 11 reflections | 0.7¹¹ = 2% | [US patent 7,920,323](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7920323), read as quoted in a search result |
+| Collector | 200 mm from the tin at its middle and 1.1 m to where the light meets again, which makes it 0.65 m wide | The 200 mm is from [US patent 8,558,202](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8558202), whose mirror is smaller; the rest is representative |
+| Wafer table | Known to 60 pm, moved at up to 7 g, "faster than a fighter jet"; mask at up to 15 g, the opposite way | [ASML](https://www.asml.com/en/technology/lithography-principles/mechanics-and-mechatronics) |
+| Patch 26 × 33 mm, four times larger on the mask | 104 × 132 mm on a plate 152 mm wide | Patch: [ASML](https://www.asml.com/en/products/euv-lithography-systems/twinscan-nxe3400c). The mask is the standard 6-inch plate |
+| Real speed | 0.18 s for each of about 110 patches is 20 s a wafer | Near the 200 wafers an hour used elsewhere on the site |
+| Flattened drop | 0.4 mm wide, hit again after 0.2 mm | Representative |
+| Wafers in a carrier | 25 | Standard 300 mm carrier |
+
+Simplified: the path between the mirrors, which is laid out so that every mirror faces the right way but is not a real design. The outside of the machine is generic.

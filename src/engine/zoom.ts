@@ -111,7 +111,7 @@ export function visibility(path: PlacedStage[], i: number, w: number): number {
   }
   if (i < path.length - 1) {
     const child = path[i + 1].width;
-    const linger = path[i].def.linger;
+    const linger = path[i + 1].def.alone ? undefined : path[i].def.linger;
     const end = child * (linger ?? 1.12);
     const begin = linger ? end * 2.2 : child * Math.min(3, (own / child) ** 0.6);
     v *= fade(end, begin);

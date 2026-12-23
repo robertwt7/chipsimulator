@@ -51,7 +51,7 @@ await page.waitForFunction(() => window.chip.labelSpots().length > 3);
 await page.mouse.move(x, y + 4);
 for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -240);
 await page.waitForFunction(() => window.chip.path.some((s) => s.def.id === 'ryzen-9950x'), null, { timeout: 60_000 });
-assert.equal(await page.evaluate(() => window.chip.path[2].def.id), 'ryzen-9950x/package');
+assert.equal(await page.evaluate(() => { const { path } = window.chip; return path[path.findIndex((s) => s.def.id === 'bench') + 1].def.id; }), 'ryzen-9950x/package');
 step('with nothing selected, scrolling goes to the chip under the pointer');
 await page.keyboard.press('Home');
 await arrive(page, 'bench');

@@ -8,11 +8,17 @@ import { CHIPS } from './chips';
 import { i4004 } from './i4004';
 import { NODES } from './nodes';
 import { chipRoute, descend } from './route';
+import { droplet, hit } from './scanner/droplet';
+import { machine } from './scanner/machine';
+import { mask } from './scanner/mask';
+import { room } from './scanner/room';
+import { source } from './scanner/source';
 import { wafer } from './wafer';
 import { WAFER_DOOR, waferCores } from './wafer-cores';
 import { waferDie } from './wafer-die';
 
 const all: StageDef[] = [
+  room, machine, source, droplet, hit, mask,
   archive,
   bench,
   wafer,
@@ -23,8 +29,8 @@ const all: StageDef[] = [
 const curated = new Map(all.map((s) => [s.id, s]));
 if (curated.size !== all.length) throw new Error('Two stages share an id');
 
-/** Everything on the table. */
-export const ROOT = archive.id;
+/** The outermost view. */
+export const ROOT = room.id;
 /** Where a visit starts. */
 export const HOME = bench.id;
 

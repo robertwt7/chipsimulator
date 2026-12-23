@@ -18,7 +18,7 @@ Open the printed address in a browser with WebGPU (current Chrome, Edge, Safari 
 | Home | Back to the bench |
 | Search box | Find any chip |
 
-Zoom out from the bench for a table of every chip in the catalogue at true size, or search for one by name, maker, year or process. Each opens into its package, die, logic, wiring, transistor and atoms (memory chips also open into their cells, from three-transistor DRAM to 232-layer flash), drawn with the process of its time: early flat transistors, later flat ones, FinFETs or nanosheets. The 555 timer, 741 amplifier and 7400 gates use bipolar transistors and show every part. "How chips are made", also on the big table, follows a wafer from melted silicon to loose chips. Where a size or process was never published, the page says so and shows a typical one.
+Zoom out from the bench for a table of every chip in the catalogue at true size, or search for one by name, maker, year or process. Each opens into its package, die, logic, wiring, transistor and atoms (memory chips also open into their cells, from three-transistor DRAM to 232-layer flash), drawn with the process of its time: early flat transistors, later flat ones, FinFETs or nanosheets. The 555 timer, 741 amplifier and 7400 gates use bipolar transistors and show every part. "How chips are made", also on the big table, follows a wafer from melted silicon to loose chips. Zoom out once more for the cleanroom and the EUV machine that prints them, from its mirrors down to a single drop of tin. Where a size or process was never published, the page says so and shows a typical one.
 
 The catalogue comes from Wikipedia, under CC BY-SA 4.0. [docs/facts.md](docs/facts.md) explains what is known and what is filled in.
 

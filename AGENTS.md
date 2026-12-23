@@ -1,10 +1,10 @@
 # Chip Descent
 
-One continuous zoom from a table of 1,600 chips (1.8 m view), through a bench of the best known (0.72 m), to the nucleus of a silicon atom (21 fm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
+One continuous zoom from a cleanroom (15 m view), to a table of 1,600 chips (2 m), then through a bench of the best known (0.72 m), to the nucleus of a silicon atom (21 fm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
 
 ## Mental model
 
-- A **stage** is one scale of the world: data plus a `build(kit)` function, one file each in `src/stages/`. Stages form a tree through `parent`. `archive` is the root and `bench` is where a visit starts; `mainChild` is where scrolling goes by default.
+- A **stage** is one scale of the world: data plus a `build(kit)` function, one file each in `src/stages/`. Stages form a tree through `parent`. `cleanroom` is the root, `archive` is the big table in it, and `bench` is where a visit starts; `mainChild` is where scrolling goes by default.
 - A **part** is something in a stage a visitor can click. Its `boxes` are the only hit-test geometry; meshes are never raycast. A part with `enter` is the **door** to a child stage.
 - A **companion** is a familiar object at true scale (hair, blood cell, DNA), built inside `kit.companion()` and hidden by the "Familiar objects" switch.
 
@@ -18,7 +18,7 @@ Stages are authored in natural units (`unit` = metres per local unit, `size` = f
 
 `src/engine/zoom.ts` keeps positions as JS doubles in metres from the deepest stage of the current path, so small stages have small, exact numbers. Two paths have different origins: compare them through `shift()`. Each frame the engine subtracts the camera focus, divides by the view width, and hands the GPU a scene that is always about 10 units wide. So lights, shadows, fog and near/far planes are constant at every scale. Keep world-space sizes out of materials: use stage units through `positionLocal`.
 
-Crossfades come from the size ratio between neighbouring stages. A stage is gone by the time its child is framed, unless it sets `linger` (flat stages that stay underfoot).
+Crossfades come from the size ratio between neighbouring stages. A stage is gone by the time its child is framed, unless it sets `linger` (flat stages that stay underfoot). A child that sets `alone` clears a lingering parent away.
 
 ## The catalogue
 
@@ -30,6 +30,7 @@ To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records re
 - `package.ts` draws flip-chip packages, `package-wired.ts` the older ones with bond wires.
 - `floors.ts` is the full stack of layers for a process, beside the logic gates. `wires.ts` shows only the lower floors.
 - `wafer.ts` follows a wafer from crystal to loose chips, off the big table. `wafer-plan.ts` works out which chips fit and which fail.
+- `scanner/` is the EUV machine beside the table. `optics.ts` holds the light path with no drawing code; its tests bounce a ray off every mirror and check that no beam crosses another mirror.
 - `print.ts` shows one floor of wiring being made, by filling grooves (copper) or cutting a sheet (aluminium). It and both transistor build-ups play through `playSteps` in `fab.ts`.
 - `program.ts` is the six-instruction program that `core.ts` acts out. It has no drawing code, so tests run it alone.
 - `adder.ts` simulates eight one-bit adders gate by gate. Signals live in a `uniformArray`, indexed by instance.

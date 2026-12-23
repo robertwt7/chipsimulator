@@ -5,6 +5,7 @@ import type { BoxItem } from '../engine/kit';
 import type { Box, StageDef, Vec3 } from '../engine/types';
 import { BOARD, DIE_TOP } from './bench-layout';
 import { CHIPS, ROWS, type Chip } from './chips';
+import { TABLE_AT } from './scanner/place';
 import { WAFER_AT } from './wafer';
 import { flaws, planWafer, RADIUS } from './wafer-plan';
 
@@ -12,6 +13,9 @@ const TOP = 0.5;
 /** The bench lies in front, in the same coordinates. */
 const FRONT = -185;
 const [LEFT, RIGHT] = [-690, 930];
+
+/** Edges of the table, set once the rows are laid out. */
+export const TABLE = { x0: LEFT - 130, x1: RIGHT + 90, z0: 0, z1: 420 };
 
 /** Chips a visitor may know, labelled so the rows have landmarks. */
 const FAMOUS: Record<string, string> = {
@@ -66,15 +70,16 @@ export const archiveAnchor = (id: string): Vec3 => {
 
 const back = rows[0].z - 30;
 const deep = 390 - back;
+TABLE.z0 = back - 40;
 
 export const archive: StageDef = {
   id: 'archive',
-  parent: null,
+  parent: 'cleanroom',
   title: `${(Math.floor(TOTAL / 50) * 50).toLocaleString('en-US')} chips, ${ALL[0].year} to now`,
   short: 'Every chip',
   unit: 1e-3,
   size: Math.max(1700, deep * 1.5),
-  anchor: [0, 0, 0],
+  anchor: TABLE_AT,
   focus: [120, 0, (390 + back) / 2],
   yaw: 0.03,
   pitch: 1.08,
@@ -96,7 +101,7 @@ export const archive: StageDef = {
     })),
   ],
   build(kit) {
-    kit.mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), {
+    kit.mesh(new THREE.BoxGeometry(TABLE.x1 - TABLE.x0, 40, TABLE.z1 - TABLE.z0).translate((TABLE.x0 + TABLE.x1) / 2, -20, (TABLE.z0 + TABLE.z1) / 2), {
       color: '#6d5637', rough: 0.62, metal: 0.05, shadow: false,
       shade: (b) => {
         const p = t.positionLocal.xz;

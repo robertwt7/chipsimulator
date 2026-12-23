@@ -81,6 +81,8 @@ export interface StageDef {
    * comes into view: how many child-widths wide the view is when it finally goes.
    */
   linger?: number;
+  /** Set on a stage that shows the inside of something, so that a lingering parent clears away. */
+  alone?: boolean;
   /** Followed when scrolling deeper with no explicit choice. */
   mainChild?: string;
   story: string;
