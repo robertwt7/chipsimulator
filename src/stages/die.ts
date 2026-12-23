@@ -28,6 +28,8 @@ export interface DieStage {
   inner: Layout['inner'];
   /** The second way in, if there is one. */
   side?: Box;
+  /** The strip of inputs and outputs nearest the left edge, which opens onto the chip's edge. */
+  rim?: Box;
 }
 
 /** `next` names the stage below, given what the way in opens onto. */
@@ -41,9 +43,13 @@ export function makeDie(chip: Chip, anchor: Vec3, next: (inner: Layout['inner'])
   const fine = Math.min(1, 9 / Math.max(w, d));
   const { kind } = chip.plan;
   const count = chip.transistors ?? Infinity;
+  // The oldest chips had simpler protection than the one drawn there.
+  const io = node.flat && node.flat.logic !== 'cmos' ? undefined : plan.blocks.find((b) => b.kind === 'io' && b.name && b.id !== plan.door && b.id !== plan.side);
+  const far = (b: Box) => (b[0] - b[3] / 2) * 4 + Math.abs(b[2]);
+  const rim = io && [...io.boxes].sort((a, b) => far(a) - far(b))[0];
   const parts: Part[] = plan.blocks
     .filter((b) => b.name)
-    .map((b) => ({ id: b.id, name: b.name!, note: b.note!, boxes: b.boxes, enter: b.id === plan.door ? child : b.id === plan.side ? side : undefined }));
+    .map((b) => ({ id: b.id, name: b.name!, note: b.note!, boxes: b.boxes, enter: b.id === plan.door ? child : b.id === plan.side ? side : b === io ? `${chip.id}/rim` : undefined }));
   const stage: StageDef = {
     id: chip.id,
     parent: `${chip.id}/package`,
@@ -89,7 +95,7 @@ export function makeDie(chip: Chip, anchor: Vec3, next: (inner: Layout['inner'])
       kit.packets(routes, { size: w * 0.0045, speed: w * 0.11, color: '#ffe08a', gain: 2 });
     },
   };
-  return { stage, door, inner: plan.inner, side: plan.blocks.find((b) => b.id === plan.side)?.boxes[0] };
+  return { stage, door, rim, inner: plan.inner, side: plan.blocks.find((b) => b.id === plan.side)?.boxes[0] };
 }
 
 /** One fleck per transistor, spread over the blocks by area. */

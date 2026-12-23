@@ -27,6 +27,7 @@ import { besideRoute } from './memory/stack';
 import { makeNanosheet } from './nanosheet';
 import { NODES, type Node } from './nodes';
 import { makePackage } from './package';
+import { makeRim, RIM_IN } from './rim';
 import { makeWiredPackage } from './package-wired';
 import type { Lie } from './shared';
 import { makeSlice, sliceOrigin } from './slice';
@@ -84,8 +85,9 @@ export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   // A block's stage is about 1.45 times as wide as the block.
   const below = (mm: number) => entryFor(mm * 1.45e-3, node);
   const plan = chip.plan.kind === 'memory' ? chip.plan : null;
-  const { stage, door, inner, side } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z], (kind) => at(kind ? 'core' : entryFor(Math.max(w, d) * 1.42e-3, node)), (plan && memoryDoor(chip.id, plan)) ?? undefined);
+  const { stage, door, inner, side, rim } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z], (kind) => at(kind ? 'core' : entryFor(Math.max(w, d) * 1.42e-3, node)), (plan && memoryDoor(chip.id, plan)) ?? undefined);
   const cells = plan && side ? memoryRoute(chip.id, plan, node, chip.id, [side[0], H + 0.001, side[2]], stage.size) : chip.package.wired ? [] : besideRoute(chip);
+  if (rim) cells.push(makeRim({ chip: chip.id, node, parent: chip.id, anchor: [rim[0] - rim[3] / 2 + Math.min(RIM_IN, rim[3] / 2), H + 0.001, rim[2]] }, !!chip.package.wired, stage.size));
   const top: Vec3 = [door[0], H + 0.001, door[2]];
   const lid = (chip.package.wired ? makeWiredPackage : makePackage)(chip, anchor);
   if (!inner) return [lid, stage, ...cells, ...descend(chip.id, chip.id, top, node, entryFor(Math.max(w, d) * 1.42e-3, node))];

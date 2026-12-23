@@ -255,3 +255,18 @@ Simplified: the X-ray is drawn as a dot although its wave is 0.7 nm long, 30 tim
 | Wafers in a carrier | 25 | Standard 300 mm carrier |
 
 Simplified: the path between the mirrors, which is laid out so that every mirror faces the right way but is not a real design. The outside of the machine is generic.
+
+## The edge of a chip
+
+| Figure | Value | Source |
+|---|---|---|
+| A person's static | 100 pF behind 1,500 Ω. 2,000 V gives 1.3 A | The human body model, as given in [NYCU's ESD tutorial](https://alab.iee.nycu.edu.tw/~mdker/Referred%20Journal%20Papers/2026.03_ESD%20protection%20design%20fundamentals%20and%20advanced%20strategies.pdf) and patents, read as quoted in a search result |
+| Less than a millionth of a second | 100 pF × 1,500 Ω = 0.15 µs, so it has all but gone after 0.75 µs | worked out |
+| Two diodes and an emergency switch between the rails | | the same results |
+| Most chips survive 2,000 V | The level parts are usually tested to. Many newer ones aim lower | Representative |
+| Voltage that breaks a gate | About 1 V per nm of glass (10 MV per cm). 3 V stands for gates with hafnium oxide | textbook value |
+| Seal ring 10 µm wide, trench 2 µm beside it | | [US patent 8,125,052](https://patents.google.com/patent/US8125052), read as quoted in a search result |
+| Lane between chips | 10 to 100 µm; about 25 µm is left on each chip here | [US patent 12,625,109](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12625109), read as quoted in a search result |
+| Bumps 75 µm, 130 µm apart; bond wire 25 µm | | as in the package stages |
+
+Chips older than CMOS do not have this stage, because their protection was simpler. The layout of pads, diodes and drivers is typical rather than traced.

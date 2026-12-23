@@ -31,6 +31,7 @@ To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records re
 - `floors.ts` is the full stack of layers for a process, beside the logic gates. `wires.ts` shows only the lower floors.
 - `wafer.ts` follows a wafer from crystal to loose chips, off the big table. `wafer-plan.ts` works out which chips fit and which fail.
 - `scanner/` is the EUV machine beside the table. `optics.ts` holds the light path with no drawing code; its tests bounce a ray off every mirror and check that no beam crosses another mirror.
+- `rim.ts` is the edge of a die: pads, static protection, output transistors and seal ring. It opens from the input and output strip of every CMOS chip.
 - `print.ts` shows one floor of wiring being made, by filling grooves (copper) or cutting a sheet (aluminium). It and both transistor build-ups play through `playSteps` in `fab.ts`.
 - `program.ts` is the six-instruction program that `core.ts` acts out. It has no drawing code, so tests run it alone.
 - `adder.ts` simulates eight one-bit adders gate by gate. Signals live in a `uniformArray`, indexed by instance.
