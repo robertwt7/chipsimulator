@@ -22,6 +22,8 @@ export const ELEMENTS = {
   Cu: { name: 'Copper', z: 29, color: '#f0894a', r: 0.125 },
   Ge: { name: 'Germanium', z: 32, color: '#58d8b0', r: 0.115 },
   As: { name: 'Arsenic', z: 33, color: '#ff8a2a', r: 0.13 },
+  Mo: { name: 'Molybdenum', z: 42, color: '#b9c3d6', r: 0.125 },
+  Ru: { name: 'Ruthenium', z: 44, color: '#e3b25c', r: 0.125 },
   Hf: { name: 'Hafnium', z: 72, color: '#ffd05c', r: 0.145 },
   Ta: { name: 'Tantalum', z: 73, color: '#8aa0b4', r: 0.13 },
   W: { name: 'Tungsten', z: 74, color: '#c4ccd8', r: 0.13 },

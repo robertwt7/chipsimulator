@@ -11,6 +11,8 @@ import { chipRoute, descend } from './route';
 import { droplet, hit } from './scanner/droplet';
 import { machine } from './scanner/machine';
 import { mask } from './scanner/mask';
+import { dust, maskLines } from './scanner/mask-close';
+import { mirror, mirrorAtoms } from './scanner/mask-stack';
 import { room } from './scanner/room';
 import { source } from './scanner/source';
 import { wafer } from './wafer';
@@ -18,7 +20,7 @@ import { WAFER_DOOR, waferCores } from './wafer-cores';
 import { waferDie } from './wafer-die';
 
 const all: StageDef[] = [
-  room, machine, source, droplet, hit, mask,
+  room, machine, source, droplet, hit, mask, dust, maskLines, mirror, mirrorAtoms,
   archive,
   bench,
   wafer,

@@ -40,6 +40,11 @@ export const MATTER = {
   cosi2: { gap: 0.234, mix: [['Co', 1], ['Si', 2]], tint: '#d9b98a' },
   tisi2: { gap: 0.248, mix: [['Ti', 1], ['Si', 2]], tint: '#d9b98a' },
   w: { cell: [0.3165, 0.3165, 0.3165], sites: [[0, 0, 0, 'W'], [0.5, 0.5, 0.5, 'W']] },
+  /** Mirrors for extreme ultraviolet light. Each layer lies with its closest-packed rows flat. */
+  mo: { cell: [0.4451, 0.4451, 0.3147], sites: [[0, 0, 0, 'Mo'], [0.5, 0.5, 0, 'Mo'], [0.5, 0, 0.5, 'Mo'], [0, 0.5, 0.5, 'Mo']] },
+  ru: { cell: [0.2706, 0.4282, 0.4687], sites: [[0, 0, 0, 'Ru'], [0.5, 0, 0.5, 'Ru'], [0.5, 0.5, 0.1667, 'Ru'], [0, 0.5, 0.6667, 'Ru']] },
+  mosi2: { gap: 0.238, mix: [['Mo', 1], ['Si', 2]] },
+  glassySi: { gap: 0.272, mix: [['Si', 1]] },
   cu: { cell: [0.3615, 0.3615, 0.3615], sites: [[0, 0, 0, 'Cu'], [0.5, 0.5, 0, 'Cu'], [0.5, 0, 0.5, 'Cu'], [0, 0.5, 0.5, 'Cu']] },
 } satisfies Record<string, Recipe>;
 export type Matter = keyof typeof MATTER;

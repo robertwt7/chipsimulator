@@ -31,6 +31,8 @@ export const NUCLEI: Nucleus[] = [
   n('Cu', 63, 0.692, 'The wires of newer chips.'),
   n('Ge', 74, 0.365, 'Mixed into silicon to squeeze it, so that current flows more easily.'),
   n('As', 75, 1, 'Gives silicon spare electrons, and stays put better than phosphorus.'),
+  n('Mo', 98, 0.244, 'With silicon, it makes the mirrors that print the finest chips.'),
+  n('Ru', 102, 0.316, 'The thin lid over those mirrors.'),
   n('Hf', 180, 0.351, 'With oxygen, it insulates the gates of newer transistors.'),
   n('Ta', 181, 0.9999, 'Keeps copper from leaking into the glass around it.'),
   n('W', 184, 0.306, 'Fills the contacts down to the transistors.'),

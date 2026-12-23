@@ -270,3 +270,21 @@ Simplified: the path between the mirrors, which is laid out so that every mirror
 | Bumps 75 µm, 130 µm apart; bond wire 25 µm | | as in the package stages |
 
 Chips older than CMOS do not have this stage, because their protection was simpler. The layout of pads, diodes and drivers is typical rather than traced.
+
+## The mask, down to its atoms
+
+| Figure | Value | Source |
+|---|---|---|
+| Layers of the mirror | 40 pairs, 7.03 nm each, as silicon, mixed, molybdenum and mixed, under about 5.6 nm of ruthenium and what it mixes with. The dark film is 62 nm. Thickness and optical constants are in `mirror.ts` | [The refined EUV mask model](https://arxiv.org/pdf/1912.09075), table 1, fitted to measurements |
+| About 62% sent back at 13.5 nm, less than 1% by one pair, about 1% by the dark film, 1% more for 60 pairs | Worked out in `mirror.ts` from that table by adding up the waves at every surface. [US patent 7,700,245](https://patents.google.com/patent/US7700245B2/en) measured 65.7% on a real one, at 6° | worked out |
+| Check of the method | Pure materials from the [Berkeley tables](https://henke.lbl.gov/optical_constants/) give 73%, the usual ideal value | worked out |
+| Light leans 5.4° | | the mask model paper |
+| Pellicle | About 50 nm thick, 10% lost at each crossing: 1 − 0.9² = 19%, "about a fifth" | [Advanced Optical Technologies, 2017](https://www.frontiersin.org/articles/10.1515/aot-2017-0023/pdf), read as quoted in a search result |
+| Pellicle 2.5 mm above the mask | 2 to 3 mm | [US patent 11,086,213](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11086213) and others, read as quoted in a search result |
+| Light 0.4 mm wide at the film | Numerical aperture 0.33 ÷ 4 = 0.0825; 2 × 2.5 mm × tan 4.7° = 0.41 mm | worked out |
+| A 50 µm speck hides 1.5% | (0.05 ÷ 0.41)² | worked out |
+| The same speck on the mask | 50 ÷ 4 = 12.5 µm on the wafer. Wires 32 nm apart: about 390 | worked out |
+| Silicon is glassy, molybdenum is crystalline, the mixed layer is like MoSi₂ | | [Optica, 1992](https://opg.optica.org/abstract.cfm?URI=PXRAYMS-1992-MB3), read as quoted in a search result |
+| Molybdenum about eight atoms deep | 1.81 nm ÷ 0.2225 nm between its closest-packed planes | worked out from a cell of 0.3147 nm |
+
+Simplified: light bends round the edges of the dark lines, which is left out. The ruthenium is drawn as one clean crystal. Which way the molybdenum crystals lie is assumed.

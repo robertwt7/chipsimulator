@@ -11,11 +11,14 @@ const SLIT = 1.6;
 const [MX, WX] = [-46, 74];
 /** The gap between the picture and the thing it is made on. */
 const UP = 0.4;
+/** The spot the closer stages look at. */
+export const MASK_AT: Vec3 = [MX + 18, UP, 24];
 
 /** The mask and the patch it prints, side by side at true size. */
 export const mask: StageDef = {
   id: 'mask',
   parent: 'scanner',
+  mainChild: 'dust',
   title: 'The pattern, four times too big',
   short: 'The mask',
   unit: 1e-3,
@@ -29,7 +32,7 @@ export const mask: StageDef = {
     'Each layer of a chip has a mask of its own, and a new chip needs dozens. Light falls on it through a curved slit. The mask runs under the slit one way while the wafer runs the other way at a quarter of the speed, so the picture is drawn like a photocopy. In the machine the mask hangs face down. Here it is turned over and put next to the patch it prints, at the same scale. The pattern is made up.',
   facts: [['Mask', '152 × 152 mm'], ['Patch on the wafer', 'up to 26 × 33 mm'], ['Smaller by', '4 times'], ['Push on the mask', 'up to 15 times gravity']],
   parts: [
-    { id: 'mask', name: 'Mask', boxes: [[MX, -THICK / 2, 0, SIDE, THICK, SIDE]], note: 'Glass that hardly grows when it warms up, covered with a mirror of about 40 pairs of layers. The dark parts are a film that swallows the light. One speck of dust on it would be printed on every chip.' },
+    { id: 'mask', name: 'Mask', enter: 'dust', boxes: [[MX, -THICK / 2, 0, SIDE, THICK, SIDE]], note: 'Glass that hardly grows when it warms up, covered with a mirror of about 40 pairs of layers. The dark parts are a film that swallows the light. One speck of dust on it would be printed on every chip.' },
     { id: 'slit', name: 'Slit of light', boxes: [[MX, 2, 0, MW, 3, 12]], note: 'Curved mirrors give their sharpest picture only in a thin curved strip, so that strip is all that is used.' },
     { id: 'patch', name: 'Patch on the wafer', boxes: [[WX, 0, 0, W, 2, D]], note: 'The same picture, 26 mm wide. Light changes the coating wherever it lands, and the changed parts are washed away afterwards.' },
     { id: 'finger', name: 'Coin, 24 mm', companion: true, boxes: [[WX, 0, 52, 24, 2, 24]], note: 'About the size of a two-euro coin or a US quarter.' },
