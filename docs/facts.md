@@ -84,7 +84,9 @@ Representative: dies about half a millimetre thick, bond wires 25 µm, pins 2.54
 
 TSMC does not publish these for N2, so the interface says "about": gate pitch 48 nm, gate length 14 nm, sheet thickness 5 nm, three sheets, oxide 0.8 + 1.7 nm, tightest metal 24 nm, cell height 150 nm, supply 0.7 V, switching time of picoseconds. IBM reported 12 nm gates in its [2 nm test chip](https://researchweb.draco.res.ibm.com/blog/2-nm-chip).
 
-For FinFET processes: gate lengths 16 to 20 nm, fins 6 to 7 nm wide and 50 nm tall, two per transistor. N5 metal pitch 28 nm and row height 0.21 µm. Everything for Samsung 8 nm (gate pitch 64, fin pitch 42, metal 44 nm, 61 million/mm²) is from memory, not checked. 4 nm chips use the 5 nm figures, which TSMC's 4 nm is derived from. Panther Lake reuses the TSMC 2 nm model, although Intel's 18A differs and is less dense (about 238 million/mm² by the same third-party estimate).
+For FinFET processes: gate lengths 16 to 20 nm, fins 6 to 7 nm wide and 50 nm tall, two per transistor. N5 metal pitch 28 nm and row height 0.21 µm. Everything for Samsung 8 nm (gate pitch 64, fin pitch 42, metal 44 nm, 61 million/mm²) is from memory, not checked. 4 nm chips use the 5 nm figures, which TSMC's 4 nm is derived from. Intel 18A's density, about 238 million/mm², is a third-party estimate.
+
+The memory bit follows the usual small six-transistor layout: gates in one direction, two inverters turned half round from each other, bit lines above the fins and the word line across them. A cell is two gate pitches long and as wide as its published area then makes it, except where that would be more than 2.6 times its length. Transistor widths, the contacts and the wire heights are illustrations. FinFET cells are the densest kind, with one fin per transistor. On chips from before both transistor types were used, the pull-ups are always-on loads.
 
 Package sizes on the bench and the proportions of dies known only by area are approximate. Graphics unit counts match the full dies of the H100, RTX 5090 and RTX 3080 (144, 192, 84); Rubin's is a guess.
 
@@ -103,6 +105,7 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 | Transistors under a blood cell | π × 3.75² µm² × the process density |
 | Transistors on a hair's end | π × 40² µm² × the process density |
 | Light in one 4 GHz tick: 7.5 cm | c × 0.25 ns |
+| Logic transistors in the area of one bit | SRAM cell area × the process density |
 | Atomic layers in a length | length / (0.5431 / 4 nm) |
 | Atoms under a gate | gate length × sheet width (30 nm) or fin height (50 nm) × thickness × 50 per nm³ |
 | Atoms along a gate | length / 0.192 nm, the row spacing along the channel (0.5431 / 2√2) |

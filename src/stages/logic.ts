@@ -1,12 +1,24 @@
 import { hash21, perBox, tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { StageDef } from '../engine/types';
+import { bitShape, bitSpot } from './bit';
 import { familiar } from './familiar';
 import type { Node, Slot } from './nodes';
 
 /** Older, taller rows need a wider view. 1 is a modern process, 30 µm across. */
 const scaleOf = (node: Node) => (node.flat ? (node.row * 40) / 30 : 1);
 export const logicSize = (node: Node) => 30 * scaleOf(node);
+/** The block of memory among the gates, µm. */
+const sramAt = (node: Node) => {
+  const K = scaleOf(node);
+  return { x0: 3 * K, x1: 11 * K, z0: -10 * K, z1: -K };
+};
+/** Where to go in to see one bit of it. */
+export const bitDoor = (node: Node) => {
+  const { x0, z0 } = sramAt(node);
+  // Midway between two of the rails that cross the array.
+  return bitSpot(node, [x0, z0], [6 * scaleOf(node), -5.5 * scaleOf(node)]);
+};
 const KINDS: { c: string; w: [number, number]; p: number }[] = [
   { c: '#1f5fb0', w: [3, 6], p: 0.46 }, // simple gates
   { c: '#c9781a', w: [14, 22], p: 0.09 }, // flip-flops
@@ -19,10 +31,9 @@ export const makeLogic = (slot: Slot): StageDef => {
   const ROW = node.row;
   const K = scaleOf(node);
   const HALF = 22 * K;
-  const SRAM = { x0: 3 * K, x1: 11 * K, z0: -10 * K, z1: -K };
-  // Six-transistor cells are about 1.8 times as deep as they are wide.
-  const bitW = Math.sqrt(node.sram / 1.8);
-  const bitD = bitW * 1.8;
+  const SRAM = sramAt(node);
+  const bitW = bitShape(node).D / 1000;
+  const bitD = bitShape(node).W / 1000;
   const thing = familiar(30e-6 * K, 1e-6, [-5.5 * K, 0.1 * K, 5.5 * K], K === 1 ? 'It covers thousands of transistors.' : '');
   if (K === 1) thing.part.facts = [['Transistors beneath it', `about ${(Math.round((44.2 * node.density) / 100) * 100).toLocaleString('en-US')}`]];
   const dense = node.density >= 1;
@@ -45,7 +56,7 @@ export const makeLogic = (slot: Slot): StageDef => {
   facts: [['Row height', `about ${+ROW.toPrecision(3)} µm`], [dense ? 'Transistors per µm²' : 'Transistors per mm²', `about ${dense ? node.density : Math.round(node.density * 1e6).toLocaleString('en-US')}`], ...(K === 1 ? [['Green light, one wave', '0.55 µm, wider than most gates'] as [string, string]] : [])],
   parts: [
     { id: 'spot', name: 'Wiring', enter: `${slot.chip}/wires`, boxes: [[0, 0.5 * K, 0, 1.7 * K, 0.85 * K, 1.7 * K]], note: 'Go here to put the metal back and see how these gates are joined together.' },
-    { id: 'sram', name: 'SRAM array', boxes: [[7 * K, 0.06 * K, -5.5 * K, 8 * K, 0.12 * K, 9 * K]], note: 'Memory built from ordinary transistors, six per bit. It shrinks far more slowly than logic does, so newer chips spend more of their area on it.', facts: [['One bit', `about ${node.sram} µm²`]] },
+    { id: 'sram', name: 'SRAM array', enter: `${slot.chip}/bit`, boxes: [[7 * K, 0.06 * K, -5.5 * K, 8 * K, 0.12 * K, 9 * K]], note: 'Memory built from ordinary transistors, six per bit. It shrinks far more slowly than logic does, so newer chips spend more of their area on it. Go in to see how six transistors can remember.', facts: [['One bit', `about ${node.sram} µm²`]] },
     thing.part,
   ],
   build(kit) {
