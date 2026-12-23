@@ -324,7 +324,12 @@ for r in out:
         r['mm2'] = r['tr'] / statistics.median(x['tr'] / x['mm2'] for x in q)
         r['guess'] = r.get('guess', '') + 't'
     else:
-        r['mm2'] = statistics.median(x['mm2'] for x in near(r, sized, (1, 2, 4, 8, 20)))
+        q = near(r, sized, (1, 2, 4, 8, 20))
+        r['mm2'] = statistics.median(x['mm2'] for x in q)
+        # A processor grows with its cores, so compare silicon per core where both are known.
+        each = next((e for y in (2, 4, 8) if len(e := [x['mm2'] / x['big'] for x in sized if x['kind'] == 'cpu' and x.get('big') and abs(x['year'] - r['year']) <= y]) > 3), [])
+        if r['kind'] == 'cpu' and r.get('big') and r['year'] > 2004 and len(each) > 3: r['mm2'] = max(80, statistics.median(each) * r['big'])
+        if re.search(r'^LEON|^RP2\d|Loongson 1|Godson FCR', r['name']): r['mm2'] = 15
         # Published areas are nearly all of flagship phone chips. Cheaper ones are smaller.
         if r['kind'] == 'soc':
             if re.search(r'QCC|CSR|\bW\d|Watch|Wear|MT2\d\d\d', r['name']): r['mm2'] = 15

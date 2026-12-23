@@ -62,21 +62,6 @@ for t in (2, 3, 4):
         c = [x[0] for x in r]
         if len(c) > 5 and not r[0][1]: put('ATI ' + clean(c[0]), 'ATI', year(c[1]), 'gpu', W, nm=nm(c[iff].split(',')[0]))
 
-# ---- Loongson ----
-W = 'Loongson'
-for g in page(W):
-    h = [x[0].lower() for x in g[0]]
-    if not h or h[0] != 'series' or 'model' not in h: continue
-    k = {n: next(i for i, x in enumerate(h) if x.startswith(n)) for n in ('model', 'year', 'cores', 'process', 'transistors', 'die size')}
-    for r in g[1:]:
-        c = [x[0] for x in r]
-        if len(c) < len(h) or r[0][1]: continue
-        n = re.match(r'\d+', c[k['cores']])
-        tr = c[k['transistors']]
-        name = clean(re.sub(r'\([^)]*\)', '', c[k['model']]))
-        put(('Godson ' if 'odson' in c[0] else 'Loongson ') + name, 'Loongson', year(c[k['year']]), 'cpu', W, nm=nm(c[k['process']]), big=int(n[0]) if n else None,
-            tr=num_only(count(tr, 1e6)) if re.match(r'[>~]?\d', tr) else None, mm2=area(c[k['die size']]) if re.match(r'\d', c[k['die size']]) else None)
-
 # ---- Xeon by code name ----
 W = 'Xeon'
 for g in page(W):
@@ -88,19 +73,110 @@ for g in page(W):
                 n = re.findall(r'\d+', c[a + 1])
                 put('Xeon “' + clean(re.split(r'[/(]', c[a])[0]) + '”', 'Intel', year(c[a + 2]), 'cpu', W, nm=nm(c[0]), big=int(n[-1]) if n else None)
 
-# ---- SPARC ----
-W = 'SPARC'
-for g in page(W):
-    h = [x[0].lower() for x in g[0]]
-    if len(g) < 10 or not h[0].startswith('name') or not any('process' in x for x in h): continue
-    ip = next(i for i, x in enumerate(h) if 'process' in x); iy = next((i for i, x in enumerate(h) if 'year' in x), None)
-    it = next((i for i, x in enumerate(h) if 'transistors' in x), None); ia = next((i for i, x in enumerate(h) if 'die size' in x), None)
-    ic = next((i for i, x in enumerate(h) if 'cores' in x), None)
-    for r in g[1:]:
-        c = [x[0] for x in r]
-        if len(c) < len(h) or r[0][1]: continue
-        n = re.findall(r'\d+', re.sub(r'×.*', '', c[ic])) if ic else None
-        maker = re.match(r'(Fujitsu|Sun|Oracle|TI|Cypress|Ross|LSI|Weitek|Afara|HAL)', c[2] if len(c) > 2 else '')
-        t_ = c[it] if it else ''
-        put(re.sub(r'\([^)]*\)', '', c[0]), maker[1] if maker else 'Fujitsu' if 'SPARC64' in c[0] else 'Sun', year(c[iy]) if iy else None, 'cpu', W, nm=nm(c[ip]), big=int(n[0]) if n else None,
-            tr=num_only(count(t_.split('–')[0].split('-')[0], 1e6)) if re.match(r'[~]?\d', t_) else None, mm2=area(c[ia]) if ia and re.match(r'\d', c[ia]) else None)
+# ---- tables with one chip per row ----
+UNITS = {'um': 1000, 'nm': 1}
+brand_of = lambda m: re.split(r'[ ,/-]', m.lower().replace('hewlett', 'hp'))[0]
+
+def add(name, maker, yr, kind, src, **f):
+    """Like put, but first looks for the same silicon under another name, and fills its gaps."""
+    if not yr or BAD.match(clean(name)): return
+    f = {k: v for k, v in f.items() if v is not None}
+    words = {w for w in re.split(r'[^a-z0-9+]+', clean(name).lower().replace(maker.lower(), '')) if re.search(r'\d', w)}
+    near = [r for r in recs if brand_of(r['maker']) == brand_of(maker) and r['kind'] == kind and abs(r['year'] - yr) <= 2]
+    def same(r):
+        for a in ('tr', 'mm2'):
+            if a in f and a in r and not 0.9 < f[a] / r[a] < 1.11: return False
+        if 'nm' in f and 'nm' in r and not 0.8 < f['nm'] / r['nm'] < 1.25: return False
+        have = {w for w in re.split(r'[^a-z0-9+]+', r['name'].lower()) if re.search(r'\d', w)}
+        return bool(words & have) or key(name, maker) == key(r['name'], r['maker'])
+    old = next((r for r in near if same(r)), None)
+    if old:
+        for k, v in f.items(): old.setdefault(k, v)
+        return
+    put(name, maker, yr, kind, src, **f)
+
+def rows(src, test, columns, make, kind='cpu', process='nm', million=True):
+    """columns maps year/nm/tr/mm2/big/gpu to a word in the header. make(cells) gives (name, maker)."""
+    for g in page(src):
+        if len(g) < 3: continue
+        two = g[1][0][0] == g[0][0][0]
+        h = [(x[0] + ' ' + (g[1][i][0] if two and i < len(g[1]) else '')).lower() for i, x in enumerate(g[0])]
+        if not test(h): continue
+        at = {k: next((i for i, x in enumerate(h) if re.search(w, x)), None) for k, w in columns.items()}
+        for r in g[1:]:
+            c = [x[0] for x in r]
+            if len(c) < len(h) - 1 or c[0] == g[0][0][0] or c[0] == c[1] == c[2]: continue
+            get = lambda k: c[at[k]] if at.get(k) is not None and at[k] < len(c) else ''
+            digits = lambda k: re.match(r'[~>＞≈ ]*\d', get(k))
+            who = make(c)
+            if not who or re.search(r'slated|cancel', ' '.join(c), re.I): continue  # announced but never sold
+            size = None
+            if digits('nm'):
+                size = nm(get('nm')) if re.search(r'nm|[μµ]m', get('nm')) else num(re.search(r'[\d.]+', get('nm'))[0]) * UNITS[process]
+            t_ = get('tr').replace('＞', '')
+            if at.get('tr') is not None and digits('tr'):
+                t_ = num_only(count(t_ if re.search(r'[MB]\b', t_) else re.split(r'[–-]', t_)[0], 1e6 if million else 1))
+            else: t_ = None
+            cores_ = [int(x) for x in re.findall(r'\d+', re.split(r'[(]', get('big'))[0])] if at.get('big') is not None else []
+            # SPARC writes threads per core x cores = total.
+            if re.search(r'\d[×x]\(?\d+.*=', get('big')): cores_ = [int(re.search(r'[×x]\(?(\d+)', get('big'))[1])]
+            mp = re.search(r'M[PC](\d+)', get('gpu')) if at.get('gpu') is not None else None
+            cores_ = [x for x in cores_ if 0 < x < 400]
+            pair_ = '+' in get('big') and len(cores_) == 2
+            add(*who, year(get('year')), kind, src, nm=size, tr=t_, mm2=area(get('mm2')) if digits('mm2') else None,
+                big=(cores_[0] if pair_ else cores_[-1]) if cores_ else None, small=cores_[1] if pair_ else None, gpu=int(mp[1]) if mp else None)
+
+bare_name = lambda s: clean(re.sub(r'\([^)]*\)', '', s))
+rows('Loongson', lambda h: h[0].startswith('series'), dict(year='year', nm='process', tr='transistors', mm2='die size', big='cores'),
+     lambda c: (('Godson ' if 'odson' in c[0] else 'Loongson ') + bare_name(c[1]), 'Loongson'))
+def sparc(c):
+    m = re.search(r'Fujitsu|Sun|Oracle|TI\b|Ross|Solbourne|MCST|NUDT|Atmel|Cobham Gaisler', c[1])
+    if c[1] == 'Various': return None
+    return clean(c[0]), {'TI': 'Texas Instruments'}.get(m[0], m[0]) if m else 'Fujitsu'
+rows('SPARC', lambda h: h[0].startswith('name (code'), dict(year='year', nm='process', tr='transistors', mm2='die size', big='total threads'), sparc)
+rows('DEC Alpha', lambda h: h[0].startswith('model') and 'model number' in h[1], dict(year='^year', nm='process', tr='transistors', mm2='die size'),
+     lambda c: (f'Alpha {c[1]} ({c[0]})', 'DEC') if re.match(r'\d', c[1]) else None, process='um')
+rows('PA-RISC', lambda h: len(h) > 8 and 'marketing' in h[2], dict(year='^year', nm='process', tr='transistors', mm2='die size'),
+     lambda c: (f'{c[2].replace("(+)", "")} ({c[1]})' if c[2].startswith('PA') else f'PA-RISC {c[1]}', 'Hewlett-Packard'), process='um')
+rows('IBM Power microprocessors', lambda h: h[0].startswith('name') and any('fab' in x for x in h), dict(year='introduced', nm='fab', tr='transistors', mm2='die size', big='cores'),
+     # Early ones are sets of eight or more chips, so their totals describe no single die.
+     lambda c: None if re.search(r'\d chips|dies', c[12]) else (clean(c[0]), 'IBM'))
+soc_list = lambda h: h[0].startswith('model number') and any('fab' in x for x in h)
+SOC = dict(year='avail', nm='fab', big='cores', gpu='gpu.*μarch')
+rows('Rockchip', soc_list, SOC, lambda c: (re.split(r' ', clean(c[0]))[0], 'Rockchip'), kind='soc')
+rows('Amlogic', soc_list, SOC, lambda c: (re.split(r'[ ,]', clean(c[0]))[0], 'Amlogic'), kind='soc')
+rows('OMAP', lambda h: h[0].startswith(('model', 'soc')) and any('avail' in x for x in h), dict(year='avail', nm='fab', big='# cores'), lambda c: (clean(c[0]), 'Texas Instruments'), kind='soc')
+rows('Atom (system on a chip)', lambda h: 'fabrication' in h[1], dict(year='avail', nm='fabrication', big=r'^$'),
+     lambda c: (bare_name(c[0]), 'Intel') if c[0].startswith('Atom') else None, kind='soc')
+rows('Zhaoxin', lambda h: h[0].startswith('family') and 'year' in h[3], dict(year='year', nm='process', big='cores'), lambda c: (re.split(r' KH-| / ', bare_name(f'{c[0]} {c[2]}'))[0].strip() if 'server' not in c[2] or 'consumer' in c[2] else bare_name(f'{c[0]} {c[2]}'), 'Zhaoxin'))
+
+# ---- tables with one chip per column ----
+def columns(src, test, kind, maker, name, **find):
+    for g in page(src):
+        if not test(g): continue
+        line = {k: next((r for r in g if re.search(w, ' '.join(x[0] for x in r[:2]), re.I)), None) for k, w in find.items()}
+        for i in range(1, len(g[0])):
+            get = lambda k: line[k][i][0] if line.get(k) and i < len(line[k]) else ''
+            who = name(get, g[0][i][0])
+            if not who: continue
+            p = [int(x) for x in re.findall(r'(\d+)\s*[×x]', get('big'))]
+            m = re.fullmatch(r'\d+', get('mm2'))
+            add(who, maker, year(get('year')), kind, src, nm=nm(get('nm')) if 'nm' in get('nm') else None, mm2=int(m[0]) if m else None, big=sum(p) if p else None)
+columns('Google_Tensor', lambda g: any('G1' in x[0] for x in g[0]) and len(g) > 5, 'soc', 'Google', lambda get, top: f'Tensor {top.split(" ")[0]}' if re.match(r'G\d', top) else None, year='launch date', nm='fabrication')
+columns('Tensor_Processing_Unit', lambda g: any(x[0] == 'v1' for x in g[0]), 'ai', 'Google', lambda get, top: f'TPU {top}' if '/' not in top else None, year='date introduced', nm='process node', mm2='die size')
+PI_YEAR = {'RP2040': 2021, 'RP2350A': 2024}  # the board and its chip came out together
+for g in page('Raspberry Pi'):
+    fab, chip = (next((r for r in g if r and re.match(w, r[0][0])), None) for w in ('Fabrication', 'SoC$'))
+    if not fab or not chip: continue
+    for a, b in zip(fab[1:], chip[1:]):
+        if b[0] in PI_YEAR: add(b[0].rstrip('A'), 'Raspberry Pi', PI_YEAR[b[0]], 'soc', 'Raspberry Pi', nm=nm(a[0]), big=2)
+
+TEGRA_YEAR = {'T25': 2011, 'T30/T33': 2011, 'T114': 2013, 'T124': 2014, 'T132': 2014, 'T210': 2015, 'T214': 2019, 'T186': 2016, 'T194': 2018, 'T234': 2022, 'T264': 2025}
+for g in page('Tegra'):
+    if g[0][0][0] != 'Generation' or len(g[0]) < 10: continue
+    by = {r[1][0]: r for r in g}
+    for i in range(2, len(g[0])):
+        code = by['Models'][i][0]
+        if code not in TEGRA_YEAR: continue
+        p = [int(x) for x in re.findall(r'(\d+)(?:\+1)?\s*×', by['Cores'][i][0])]
+        add(f"{bare_name(g[0][i][0])} ({code.split('/')[0]})", 'Nvidia', TEGRA_YEAR[code], 'soc', 'Tegra', nm=nm(by['Process'][i][0]), big=p[0] if p else None, small=p[1] if len(p) > 1 else None)

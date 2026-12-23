@@ -1,6 +1,6 @@
 # Chip Descent
 
-One continuous zoom from a table of 1,350 chips (1.8 m view), through a bench of the best known (0.72 m), to a silicon atom (0.56 nm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
+One continuous zoom from a table of 1,550 chips (1.8 m view), through a bench of the best known (0.72 m), to a silicon atom (0.56 nm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
 
 ## Mental model
 
@@ -24,7 +24,7 @@ Crossfades come from the size ratio between neighbouring stages. A stage is gone
 
 `src/catalogue/data.json` holds the records and `src/catalogue/index.ts` turns one into a `Chip`: its shape, package, floorplan and process. Routes are made on demand, so `registry.get(id)` works for any chip but `registry.values()` lists only hand-made stages. `showcase()` in `src/stages/index.ts` picks chips that between them use every process, floorplan and package; the tests build all of their scenes.
 
-To change records, edit `scripts/catalogue/fixes.json` or the extractors and rebuild (`fetch.py`, then `build.py`). Never edit `data.json`. A filled-in value must set `guess`, and the page must say it was not published.
+To change records, edit `scripts/catalogue/fixes.json` or the extractors and rebuild (`fetch.py <folder>`, then `build.py <folder> src/catalogue/data.json`). Never edit `data.json`. A filled-in value must set `guess`, and the page must say it was not published.
 
 - `floorplan.ts` lays out the die, one `Plan` per kind and era. `inside.ts` draws what is inside a block.
 - `package.ts` draws flip-chip packages, `package-wired.ts` the older ones with bond wires.

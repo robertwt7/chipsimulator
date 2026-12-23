@@ -1,3 +1,4 @@
+import { TOTAL } from '../catalogue';
 import * as THREE from 'three/webgpu';
 import { dieShade, hash21, iridescence, lines, resolvable, tsl as t } from '../engine/kit';
 import type { StageDef, Vec3 } from '../engine/types';
@@ -25,7 +26,7 @@ export const bench: StageDef = {
   backdrop: ['#8a5a14', '#2a1704'],
   mainChild: 'a20-pro/package',
   story:
-    'Every chip here is at true relative size on a 1 cm grid, from the largest ever made to phone chips smaller than a stamp. Point at one and scroll to fall into it. Every route ends at a single atom. Zoom out, or search below, for 1,300 more.',
+    `Every chip here is at true relative size on a 1 cm grid, from the largest ever made to phone chips smaller than a stamp. Point at one and scroll to fall into it. Every route ends at a single atom. Zoom out, or search below, for ${(Math.floor(TOTAL / 50) * 50).toLocaleString('en-US')} more.`,
   facts: [],
   finder: true,
   menu: [

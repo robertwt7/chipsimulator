@@ -77,5 +77,21 @@
  },
  "apple-m3-ultra": {
   "year": 2025
+ },
+ "google-tpu-v2": {
+  "mm2": 600,
+  "guess": "a"
+ },
+ "google-tpu-v3": {
+  "mm2": 650,
+  "guess": "a"
+ },
+ "google-tpu-v4": {
+  "mm2": 390,
+  "guess": "a"
+ },
+ "google-tpu-v5e": {
+  "mm2": 325,
+  "guess": "a"
  }
 }
