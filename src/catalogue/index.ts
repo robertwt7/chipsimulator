@@ -1,4 +1,5 @@
 import type { Fact, StageDef, Vec3 } from '../engine/types';
+import { CIRCUITS, type CircuitId } from '../stages/bipolar/circuits';
 import type { Chip, Die, Package } from '../stages/chips';
 import type { MemoryCell, Plan } from '../stages/floorplan';
 import { nodeFor, NODES } from '../stages/nodes';
@@ -11,7 +12,7 @@ export interface Entry {
   name: string;
   maker: string;
   year: number;
-  kind: 'cpu' | 'gpu' | 'soc' | 'mcu' | 'memory' | 'fpga' | 'ai';
+  kind: 'cpu' | 'gpu' | 'soc' | 'mcu' | 'basic' | 'memory' | 'fpga' | 'ai';
   nm: number;
   mm2: number;
   /** What was not published: n = process, t = area worked out from transistors, a = a typical area. */
@@ -26,6 +27,8 @@ export interface Entry {
   units?: number;
   /** False for a microcontroller that keeps its program in a separate chip. */
   flash?: boolean;
+  /** Set for the few chips made of bipolar transistors. */
+  circuit?: CircuitId;
   cap?: string;
   mem?: string;
   /** Products sold with this silicon inside. */
@@ -56,7 +59,7 @@ const length = (nm: number) => (nm >= 1000 ? `${+(nm / 1000).toPrecision(3)} µm
 export const processOf = (e: Entry) => (e.nm === 1.8 ? '18A' : length(e.nm));
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90' };
+const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', basic: '#a8a27c', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90' };
 export const tintOf = (e: Entry) => (e.year < 1985 && e.kind !== 'memory' ? '#a8a27c' : TINT[e.kind]);
 
 const cellOf = (e: Entry): MemoryCell => {
@@ -78,7 +81,7 @@ const layersOf = (e: Entry) => Number(/(\d{2,})L/.exec(`${e.mem ?? ''} ${e.name}
 
 /** Largest piece a printing machine can expose at once is 858 mm², so anything bigger is several dies. */
 const RETICLE = 858;
-const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, gpu: 1.1, fpga: 1.15, ai: 1.05 };
+const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, basic: 1.05, gpu: 1.1, fpga: 1.15, ai: 1.05 };
 
 export interface Shape {
   /** Size of one die, mm. */
@@ -96,6 +99,7 @@ export function shapeOf(e: Entry): Shape {
 function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   const share = (n: number) => Math.max(1, Math.round(n / pieces));
   if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), f: Math.max(17, e.nm), layers: layersOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
+  if (e.circuit) return { kind: 'bipolar', circuit: e.circuit };
   if (e.kind === 'fpga') return { kind: 'fpga' };
   if (e.kind === 'mcu') return { kind: 'mcu', cores: clamp(e.big ?? 1, 1, 2), flash: e.flash ?? true, analog: !/8048|8051|PIC16|AT90S8515/.test(e.name) };
   if (e.kind === 'ai') return { kind: 'tiles', cols: Math.max(2, Math.round(w / 2.6)), rows: Math.max(2, Math.round(d / 2.6)) };
@@ -133,6 +137,7 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
     const side = Math.max(34, Math.ceil((S + 18) / 2.54) * 2.54);
     return { pkg: [side, side], board: '#6b5f6c', package: { cover: 'bare', mount: 'balls', wired: 'pins', ceramic: true } };
   }
+  if (e.circuit) return { pkg: [CIRCUITS[e.circuit].pads.length * 1.29 + 0.6, 6.4], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'dip' } };
   if (e.kind === 'mcu' && era < 2000) {
     const pins = /^PIC16/.test(e.name) ? 18 : 40;
     return { pkg: [pins * 1.29 + 0.6, Math.max(pins > 24 ? 14.5 : 7.4, d + 3)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'dip' } };
@@ -153,19 +158,21 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
   return { pkg: [side, side], board: '#1d4a3a', package: { cover: e.kind === 'cpu' && era >= 2003 ? 'lid' : 'bare', mount: e.kind === 'cpu' ? 'pads' : 'balls' } };
 }
 
-const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', mcu: 'microcontroller', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor' };
+const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', mcu: 'microcontroller', basic: 'basic chip', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor' };
 const article = (s: string) => (/^[aeio]/i.test(s) ? 'an' : 'a');
 const WHAT: Record<Entry['kind'], string> = {
   cpu: 'The part of a computer that follows a program, one instruction after another.',
   gpu: 'It draws pictures by doing the same work on many pixels at once.',
   soc: 'Processor, graphics, radio or sound, and much of the rest of a device, all on one piece of silicon.',
   mcu: 'A whole small computer on one chip, with its program and memory inside. They run washing machines, keyboards, cars and toys, and far more of them are made than of any other processor.',
+  basic: 'A few dozen parts that do one job.',
   memory: 'Row upon row of identical cells, each holding a single bit.',
   fpga: 'Its circuits can be rewired by loading a file, long after it leaves the factory.',
   ai: 'Built to multiply and add in bulk, which is most of what a neural network needs.',
 };
 
-export const summary = (e: Entry) => `${e.maker} ${KIND[e.kind]}, ${e.year}.`;
+const nounOf = (e: Entry) => (e.circuit ? CIRCUITS[e.circuit].noun : KIND[e.kind]);
+export const summary = (e: Entry) => `${e.maker} ${nounOf(e)}, ${e.year}.`;
 
 function facts(e: Entry, s: Shape): Fact[] {
   const g = e.guess ?? '';
@@ -207,8 +214,8 @@ export function toChip(e: Entry): Chip {
   return {
     id: e.id, name: e.name.startsWith(e.maker) || e.name.startsWith('STM32') || e.kind === 'memory' ? e.name : `${e.maker} ${e.name}`.replace(/^(\S+) \1 /, '$1 '), group: '', at: [0, 0], pkg: [+pkg[0].toFixed(1), +pkg[1].toFixed(1)], board, dies,
     node: nodeFor(e.nm, e.maker, e.kind === 'memory'), plan: planOf(e, s), package: pack, parent: 'archive', transistors: e.guess?.includes('t') || !e.tr ? undefined : e.tr,
-    note: `${article(KIND[e.kind])[0].toUpperCase()}${article(KIND[e.kind]).slice(1)} ${KIND[e.kind]} from ${e.year}.${also}`,
-    story: `${WHAT[e.kind]} ${honesty(e, s)}`,
+    note: `${article(nounOf(e))[0].toUpperCase()}${article(nounOf(e)).slice(1)} ${nounOf(e)} from ${e.year}.${also}`,
+    story: e.circuit ? `${CIRCUITS[e.circuit].what} Every part of it is here, though the places and the wiring are our own simplified version. We found no published size for this version, so it is drawn at a typical one.` : `${WHAT[e.kind]} ${honesty(e, s)}`,
     facts: facts(e, s),
   };
 }

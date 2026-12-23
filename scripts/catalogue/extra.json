@@ -61,5 +61,8 @@
  {"name": "FSD Chip", "maker": "Tesla", "year": 2019, "kind": "soc", "nm": 14, "big": 12, "src": "Tesla_Autopilot_hardware", "tr": 6000000000, "mm2": 260},
  {"name": "Colossus GC200", "maker": "Graphcore", "year": 2020, "kind": "ai", "nm": 7, "tr": 59000000000, "mm2": 823, "src": "Graphcore"},
  {"name": "VIC-II", "maker": "MOS Technology", "year": 1982, "kind": "gpu", "src": "MOS_Technology_VIC-II", "mm2": 25, "guess": "a"},
- {"name": "Super FX", "maker": "Argonaut Games", "year": 1993, "kind": "gpu", "src": "Super_FX", "mm2": 40, "guess": "a"}
+ {"name": "Super FX", "maker": "Argonaut Games", "year": 1993, "kind": "gpu", "src": "Super_FX", "mm2": 40, "guess": "a"},
+ {"name": "7400", "maker": "Texas Instruments", "year": 1964, "kind": "basic", "circuit": "7400", "tr": 16, "mm2": 2, "guess": "a", "src": "7400-series_integrated_circuits"},
+ {"name": "741", "maker": "Fairchild", "year": 1968, "kind": "basic", "circuit": "741", "tr": 20, "mm2": 2, "guess": "a", "src": "Operational_amplifier"},
+ {"name": "555", "maker": "Signetics", "year": 1972, "kind": "basic", "circuit": "555", "tr": 25, "mm2": 2, "guess": "a", "src": "555_timer_IC"}
 ]

@@ -1,4 +1,5 @@
 import type { Box } from '../engine/types';
+import type { CircuitId } from './bipolar/circuits';
 import type { Chip } from './chips';
 import type { Sheet } from './inside';
 import { logicSize } from './logic';
@@ -23,6 +24,8 @@ export type Plan =
   | { kind: 'pipeline'; pipes: number }
   | ({ kind: 'memory'; mats: number } & Memory)
   | { kind: 'fpga' }
+  /** A few dozen bipolar transistors. Drawn by `bipolar/`, not here. */
+  | { kind: 'bipolar'; circuit: CircuitId }
   /** A small computer with its program and memory on the same die. */
   | { kind: 'mcu'; cores: number; flash: boolean; analog: boolean }
   | { kind: 'tiles'; cols: number; rows: number };
@@ -301,6 +304,7 @@ export function layout(chip: Chip): Layout {
     };
   }
 
+  if (p.kind === 'bipolar') throw new Error('Bipolar chips are drawn part by part, in bipolar/');
   const tiles = trim(at(0.06, 0.06, 0.94, 0.94, p.cols, p.rows));
   return {
     door: 'tiles',

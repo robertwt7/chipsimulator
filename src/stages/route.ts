@@ -1,6 +1,7 @@
 import type { StageDef, Vec3 } from '../engine/types';
 import { makeAdder } from './adder';
 import { makeAtom } from './atom';
+import { bipolarRoute } from './bipolar';
 import { makeBit } from './bit';
 import { makeCell, pairAt } from './cell';
 import { frontCell, makeChannel } from './channel';
@@ -77,6 +78,7 @@ export function descend(chip: string, parent: string, anchor: Vec3, node: Node, 
 /** Package to atom for one chip. `anchor` is the centre of its package on whatever it lies on, level with the top of the die. */
 export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   const node = NODES[chip.node];
+  if (chip.plan.kind === 'bipolar') return [makeWiredPackage(chip, anchor), ...bipolarRoute(chip, chip.plan.circuit, [chip.dies[0].x, 0, chip.dies[0].z])];
   const { w, d } = chip.dies[0];
   const at = (key: string) => `${chip.id}/${key}`;
   // A block's stage is about 1.45 times as wide as the block.

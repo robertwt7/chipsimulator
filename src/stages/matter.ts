@@ -27,6 +27,9 @@ export const MATTER = {
   siB: { ...diamond, tint: '#e0b184', swap: ['B', 0.01] },
   /** Gate silicon. Each grain is the same crystal, turned its own way. */
   poly: { ...diamond, tint: '#e08a78', swap: ['P', 0.01] },
+  /** The two sides of a bipolar transistor's junction. The base holds too little boron to show up here. */
+  emitter: { ...diamond, tint: '#7fd8c4', swap: ['P', 0.002] },
+  base: { ...diamond, tint: '#e6b48a' },
   sio2: { gap: 0.247, mix: [['Si', 1], ['O', 2]] },
   hfo2: { gap: 0.229, mix: [['Hf', 1], ['O', 2]] },
   /** Low-k spacer, SiOCN. */

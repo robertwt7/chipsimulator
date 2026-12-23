@@ -34,6 +34,7 @@ To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records re
 - `program.ts` is the six-instruction program that `core.ts` acts out. It has no drawing code, so tests run it alone.
 - `adder.ts` simulates eight one-bit adders gate by gate. Signals live in a `uniformArray`, indexed by instance.
 - `bit.ts` is one SRAM bit, found in the memory block of every logic stage. `memory/` holds the cells of memory chips: `Plan.cell` picks the kind, and `array.ts` fills the gap in scale above them. `memory/stack.ts` opens the memory beside a processor, for packages with dies tinted `MEM`.
+- `bipolar/` is the whole route for chips made of bipolar transistors (`Entry.circuit`). `circuits.ts` places the parts, routes the wires and simulates the circuit, with no drawing code.
 - `flat/` holds the stages for processes before FinFETs. `flat.stretch` exaggerates heights, and the page says so.
 
 ## Adding a chip to the bench

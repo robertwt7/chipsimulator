@@ -295,7 +295,7 @@ out = sorted(byid.values(), key=lambda r: (r['year'], r['maker'], r['name']))
 for r in out:
     if 'nm' in r: r['nm'] = int(r['nm']) if float(r['nm']).is_integer() else r['nm']
     if 'also' in r: r['also'] = r['also'][:6]
-    if r.get('tr', 1e9) < 100: r.pop('tr')
+    if r.get('tr', 1e9) < 100 and r['kind'] != 'basic': r.pop('tr')
     # A density no process has ever reached means the source mixed up a package and a die.
     r['maker'] = {'Mediatek': 'MediaTek', 'Huawei': 'HiSilicon', 'Hewlett Packard': 'Hewlett-Packard', 'HP': 'Hewlett-Packard', 'DEC WRL': 'DEC', 'MTI': 'MIPS', 'National': 'National Semiconductor', 'Western Design Center': 'WDC', 'Hisilicon': 'HiSilicon'}.get(r['maker'], r['maker'])
     if r.get('tr') and r.get('mm2') and r['tr'] / r['mm2'] > 3.5e8: r.pop('mm2')
@@ -350,7 +350,7 @@ for r in out:
         r['guess'] = r.get('guess', '') + 'a'
     # Chips stayed small until wafers and printing machines grew.
     hi = 50 if r['year'] < 1985 else 110 if r['year'] < 1990 else 200 if r['kind'] == 'memory' else 780 if r.get('tr') or r['kind'] != 'soc' else 170
-    r['mm2'] = float('%.2g' % min(hi, max(4, r['mm2'])))
+    r['mm2'] = float('%.2g' % min(hi, max(2 if r['kind'] == 'basic' else 4, r['mm2'])))
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, 'w') as fh:
     fh.write('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in out) + '\n]\n')

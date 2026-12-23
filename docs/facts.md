@@ -177,7 +177,7 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 
 ## Chips added by hand
 
-`scripts/catalogue/extra.json` holds 62 records read from Wikipedia articles that have no usable table. `src` names the article. Figures from elsewhere:
+`scripts/catalogue/extra.json` holds 65 records read from Wikipedia articles that have no usable table. `src` names the article. Figures from elsewhere:
 
 | Chip | Figure | Source |
 |---|---|---|
@@ -188,4 +188,28 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 | Inmos T414 | 150,000 transistors, 1.5 µm. Wikipedia's 900,000 would need a die several times larger than any made then. Area worked back from the T800, which is 20% larger | [University of Edinburgh](https://homepages.inf.ed.ac.uk/rni/comp-arch/MessPass/t414.html), [Inmos note 6](https://transputer.net/tn/06/tn06.html) |
 | Microcontroller dies | 10 mm², or 20 before 1990 | Not published. Our own typical values, marked as estimates |
 
-The 555, 741 and 7400 are missing on purpose. They use bipolar transistors, and the site can only draw field-effect ones.
+## Bipolar chips
+
+The 555, 741 and 7400 have their own stages, in `src/stages/bipolar/`. The number of parts is real. Where they sit, and the order they are wired in, are ours: the drawing is not a working schematic, and the page says it is simplified.
+
+| Figure | Value | Source |
+|---|---|---|
+| 555 parts | 25 transistors, 2 diodes, 15 resistors; pin names; 1972 | [Wikipedia](https://en.wikipedia.org/wiki/555_timer_IC) |
+| 555 divider and comparators | three 5 kΩ resistors, switching at one and two thirds of the supply | [Ken Shirriff](http://www.righto.com/2016/02/555-timer-teardown-inside-worlds-most.html) |
+| 555 on and off times | ln 2 × (R1 + R2) × C and ln 2 × R2 × C, with R1 = 1 kΩ. The sliders are limited so it never flashes more than three times a second | Wikipedia, as above |
+| 741 transistors | 20. Some makers used 24, and Texas Instruments 22 | [Ken Shirriff](http://www.righto.com/2015/10/inside-ubiquitous-741-op-amp-circuits.html) |
+| 741 capacitor | 25 pF, the largest thing on the chip. Drawn near the middle | as above |
+| 741 gain | 200,000 (200 V/mV typical). The output stops at about 13 V, from ±15 V supplies | [TI datasheet](https://www.ti.com/lit/gpn/UA741) |
+| 741 resistors | 11 | TI µA741Y component count, read as quoted in a search result |
+| 7400 | October 1964, four gates | [Wikipedia](https://en.wikipedia.org/wiki/7400-series_integrated_circuits) |
+| 7400 gate | 4 transistors, one with two emitters, 1 diode, 4 resistors | Standard textbook circuit. The diodes that later protected the inputs are left out |
+| Die size | 2 mm², 1.45 × 1.38 mm | Ours. A later 741 by ST is [1.07 × 0.99 mm](https://zeptobars.com/en/read/ST-UA741-opamp-operational-amplifier) |
+| Emitter 2 µm deep, base 3 µm | The usual ranges are 0.5 to 2.5 µm and 1 to 3 µm | [Georgia Tech ECE 6450](https://alan.ece.gatech.edu/ECE6450/Lectures/ECE6450L15%20Process%20integration.pdf) |
+| Base left under the emitter | 3 − 2 = 1 µm | |
+| Lightly doped layer 10 µm, buried layer 4 µm | Representative. The lecture's 36 V example grows 17 µm, 8 of which the buried layer spreads into | as above |
+| Phosphorus, about 1 atom in 500 | The lecture's 2 to 10 Ω per square over 2 µm is about 0.001 Ω·cm, or roughly 10²⁰ atoms per cm³. Silicon has 5 × 10²² | worked out |
+| Boron, about 1 atom in 100,000 | 100 to 300 Ω per square over 3 µm is about 0.06 Ω·cm, or roughly 5 × 10¹⁷ per cm³ | worked out |
+| Boron atoms in the slice | 36 × 12 × 0.77 nm × 50 per nm³ ÷ 100,000 = 0.17, so usually none | worked out |
+| Share that crosses the base | 1 ÷ cosh(thickness ÷ 10 µm): 99.5% at 1 µm, a gain of about 200. The 10 µm is a representative distance to wander before meeting a hole. Other losses are ignored, so very thin bases look better than they are | textbook formula; Wikipedia gives [98 to 99.8%](https://en.wikipedia.org/wiki/Bipolar_junction_transistor) |
+| Electrons crossing at 1 mA | 0.001 ÷ 1.6 × 10⁻¹⁹ = 6 × 10¹⁵ a second | worked out |
+| Invented 1948 | The junction kind. The point-contact transistor came in December 1947 | Wikipedia, as above |
