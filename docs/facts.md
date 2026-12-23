@@ -307,3 +307,15 @@ Chips with only one type of transistor are left without a flip-flop stage, becau
 Years are when the chip was introduced where its article says so (SN76489, TMS9918, AY-3-8910, YM3526, YM3812, 8259, Clipper, NS32000, WTL 3167 and 4167, VR4200, VR4300, Ascend). Otherwise they are the year of the first product it was in: TIA with the Atari 2600 (1977), POKEY, ANTIC and CTIA with the Atari 400 and 800 (1979), GTIA (1981), VIC with the VIC-20 (1980), SID with the Commodore 64 (1982), TED with the Plus/4 (1984), YM2612 with the Mega Drive (1988), S-SMP and 5A22 with the Super Famicom (1990). The 8253 is dated by its first data sheet (1975), and the 16550A by its corrected version (1987).
 
 Almost none of their die sizes are published there. Those are marked as typical on the page. Pin counts are the standard packages.
+
+## How a chip makes a note
+
+| Figure | Value | Source |
+|---|---|---|
+| Three voices, four waves each, 0 to 4 kHz, attack, decay, sustain and release | | [SID 6581 data sheet, transcribed](https://www.waitingforfriday.com/?p=661) |
+| Pitch = number × clock ÷ 16,777,216, clock nominally 1 MHz, number of 16 bits | 7,382 gives 440 Hz; the largest gives 3,906 Hz, "just under 4,000" | the data sheet; worked out |
+| Counter of 24 bits | 2²⁴ = 16,777,216 | follows from the formula |
+| Random wave from a shift register of 23 bits, stepped 16 times a turn | | Standard description of the chip, not looked up |
+| The tune | "Ode to Joy", Beethoven, 1824. Out of copyright | |
+
+Simplified: the loudness curve is a smooth one with times we chose, the filter is left out, and the arrangement on the silicon is ours.

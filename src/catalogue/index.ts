@@ -103,7 +103,7 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), f: Math.max(17, e.nm), layers: layersOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
   if (e.circuit) return { kind: 'bipolar', circuit: e.circuit };
   if (e.kind === 'fpga') return { kind: 'fpga' };
-  if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind };
+  if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind, voice: /^SID/.test(e.name) };
   if (e.kind === 'mcu') return { kind: 'mcu', cores: clamp(e.big ?? 1, 1, 2), flash: e.flash ?? true, analog: !/8048|8051|PIC16|AT90S8515/.test(e.name) };
   if (e.kind === 'ai') return { kind: 'tiles', cols: Math.max(2, Math.round(w / 2.6)), rows: Math.max(2, Math.round(d / 2.6)) };
   if (e.kind === 'gpu') {

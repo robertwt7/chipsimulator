@@ -31,6 +31,7 @@ import { makePackage } from './package';
 import { makeRim, RIM_IN } from './rim';
 import { makeWiredPackage } from './package-wired';
 import type { Lie } from './shared';
+import { makeNote } from './sound/note';
 import { makeSlice, sliceOrigin } from './slice';
 import { makePrint } from './print';
 import { makeWires, printDoor, wiresDoor } from './wires';
@@ -96,7 +97,7 @@ export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   const slot = { chip: chip.id, node, parent: chip.id, anchor: top };
   const from = below(Math.max(door[3], door[5]));
   if (inner !== 'cpu' && inner !== 'gpu') {
-    const block = makeInside(slot, inner, cw, cd, at(from));
+    const block = inner === 'voice' ? makeNote(slot, cw, cd, at(from)) : makeInside(slot, inner, cw, cd, at(from));
     return [lid, stage, ...cells, block.stage, ...descend(chip.id, at('core'), block.door, node, from)];
   }
   const core = inner === 'cpu' ? makeCore(slot, cw, cd) : makeGpuCore(slot, cw, cd);
