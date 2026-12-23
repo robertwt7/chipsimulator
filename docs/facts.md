@@ -363,3 +363,21 @@ Simplified: a real core shades blocks of many triangles at once, keeps thousands
 | Figures of 8 × 8 dots, one byte a row | TMS9918 | [Texas Instruments TMS9918](https://en.wikipedia.org/wiki/Texas_Instruments_TMS9918) |
 
 One stage stands for the TIA, TMS9918, VIC-II and YM7101, which differ a great deal in detail. The screen is 64 × 40 dots, with one figure and one colour a row. The page says it is simplified. The figure and the background are ours.
+
+## A matrix unit reading digits
+
+The grid is simulated multiplier by multiplier. Its 640 weights (64 dots × 10 digits, whole numbers from -127 to 127) come from `scripts/digits/train.mjs`, which trains on noisy copies of our own ten shapes. It reads all ten, also with any one dot flipped, and 99% of them with a tenth of the dots flipped (`tests/systolic.test.ts`). One digit takes 64 + 10 - 1 = 73 beats from its first dot to its last score.
+
+| Figure | Value | Source |
+|---|---|---|
+| Multipliers in the first TPU | 256 × 256 = 65,536, for 8-bit numbers | [In-Datacenter Performance Analysis of a Tensor Processing Unit](https://arxiv.org/pdf/1704.04760) |
+| Weights wait in the grid, and the work crosses it as a slanting wave | "diagonal wavefront" | same paper, section 2 |
+| Shares of the first TPU's die | matrix unit 24%, unified buffer 29%, control 2% | same paper, figure 2 |
+| Unified buffer, accumulators | 24 MiB, 4 MiB | same paper |
+| Its floorplan | block edges read off figure 2, which is 818 × 643 dots. The die is drawn in the same proportions | same paper, measured |
+
+In the paper the dots enter from the left and the sums leave at the bottom. Here the grid is turned so that the dots enter at the back. A newer TPU opens onto the same page, because [Google describes its matrix units the same way](https://docs.cloud.google.com/tpu/docs/system-architecture): 128 × 128 before v6e, 256 × 256 since.
+
+## A switch chip
+
+The NVLink4 NVSwitch has 64 ports and arithmetic units of its own, from [Nvidia](https://developer.nvidia.com/blog/upgrading-multi-gpu-interconnectivity-with-the-third-generation-nvidia-nvswitch/). Where they lie on the die is our drawing.

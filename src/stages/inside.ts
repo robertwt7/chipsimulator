@@ -5,7 +5,7 @@ import { Picture } from './picture/picture';
 import { picturePart } from './picture/screen';
 import { item, slab } from './shared';
 
-export type Sheet = 'simple' | 'unit' | 'shader' | 'pipe' | 'fabric' | 'memory' | 'tile';
+export type Sheet = 'simple' | 'unit' | 'shader' | 'pipe' | 'fabric' | 'memory' | 'tile' | 'crossbar';
 
 type Rect = [u0: number, v0: number, u1: number, v1: number];
 interface Room {
@@ -113,6 +113,17 @@ const PAGES: Record<Sheet, Page> = {
       { id: 'data', name: 'Data path', note: 'Lines the bits up and sends them out.', at: [[0.82, 0.05, 0.98, 0.95]], grid: [1, 4], color: C.blue },
     ],
     flow: [['addr', 'ctl', 'pump', 'data']],
+  },
+  crossbar: {
+    title: 'Inside a piece of the crossbar', short: 'Crossbar', backdrop: ['#28506a', '#081720'], door: 'cross',
+    story: 'Packets of numbers arrive on the left and leave on the right. Wires run across and wires run down, with a switch wherever two of them meet. Closing one switch joins an input to an output, and many pairs can be joined at the same moment.' + DRAWN,
+    rooms: [
+      { id: 'cross', name: 'Crossing switches', note: 'One for each pair of input and output. Only a few are closed at any moment.', at: [[0.3, 0.05, 0.7, 0.74]], grid: [12, 12], color: C.teal, tall: true },
+      { id: 'in', name: 'Waiting packets', note: 'If two packets want the same way out, one has to wait here.', at: [[0.02, 0.05, 0.27, 0.95]], grid: [3, 8], color: C.blue },
+      { id: 'out', name: 'Packets on their way out', note: 'Checked for errors before they go.', at: [[0.73, 0.05, 0.98, 0.95]], grid: [3, 8], color: C.blue },
+      { id: 'arb', name: 'Scheduler', note: 'Decides on every tick which switches to close, and takes care that nobody waits for ever.', at: [[0.3, 0.78, 0.7, 0.95]], grid: [4, 1], color: C.gold },
+    ],
+    flow: [['in', 'cross', 'out'], ['arb', 'cross']],
   },
   tile: {
     title: 'Inside one compute tile', short: 'Compute tile', backdrop: ['#6a1f42', '#19060f'], door: 'mac',

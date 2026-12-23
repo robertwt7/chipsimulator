@@ -86,6 +86,9 @@ const layersOf = (e: Entry) => Number(/(\d{2,})L/.exec(`${e.mem ?? ''} ${e.name}
 
 /** Largest piece a printing machine can expose at once is 858 mm², so anything bigger is several dies. */
 const RETICLE = 858;
+/** The one chip here whose maker published a floorplan with sizes. */
+const TPU = 'google-tpu-v1';
+const isSwitch = (e: Entry) => /NVSwitch/.test(e.name);
 const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, basic: 1.05, sound: 1.1, support: 1.1, gpu: 1.1, fpga: 1.15, ai: 1.05 };
 
 export interface Shape {
@@ -97,7 +100,7 @@ export interface Shape {
 export function shapeOf(e: Entry): Shape {
   const pieces = e.mm2 > RETICLE ? Math.ceil(e.mm2 / 800) : 1;
   const one = e.mm2 / pieces;
-  const w = Math.sqrt(one * EDGE[e.kind]);
+  const w = Math.sqrt(one * (e.id === TPU ? 818 / 643 : EDGE[e.kind]));
   return { w: +w.toFixed(2), d: +(one / w).toFixed(2), pieces };
 }
 
@@ -108,7 +111,9 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   if (e.kind === 'fpga') return { kind: 'fpga' };
   if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind, work: /^SID/.test(e.name) ? 'voice' : undefined };
   if (e.kind === 'mcu') return { kind: 'mcu', cores: clamp(e.big ?? 1, 1, 2), flash: e.flash ?? true, analog: !/8048|8051|PIC16|AT90S8515/.test(e.name) };
-  if (e.kind === 'ai') return { kind: 'tiles', cols: Math.max(2, Math.round(w / 2.6)), rows: Math.max(2, Math.round(d / 2.6)) };
+  if (e.id === TPU) return { kind: 'tpu' };
+  if (isSwitch(e)) return { kind: 'switch', ports: 64 };
+  if (e.kind === 'ai') return { kind: 'tiles', cols: Math.max(2, Math.round(w / 2.6)), rows: Math.max(2, Math.round(d / 2.6)), work: /^TPU/.test(e.name) ? 'matrix' : undefined };
   if (e.kind === 'gpu') {
     if (e.year < 1995 && (e.tr ?? 0) < 1e6) return { kind: 'early', role: 'video', work: /TIA|TMS9918|VIC-II|YM7101/.test(e.name) ? 'sprites' : undefined };
     if (e.year < 2006) return { kind: 'pipeline', pipes: e.units && e.units <= 24 ? e.units : clamp(Math.round((w * d) / 40), 1, 8) };
@@ -183,8 +188,9 @@ const WHAT: Record<Entry['kind'], string> = {
 };
 
 const whatOf = (e: Entry) =>
+  isSwitch(e) ? 'It carries numbers between graphics chips, so that many of them can work on one problem. It does very little arithmetic of its own.' :
   e.kind === 'gpu' && e.year < 1995 && (e.tr ?? 0) < 1e6 ? 'It turned a few numbers left in its registers into a picture, just in time for each line on the screen.' : WHAT[e.kind];
-const nounOf = (e: Entry) => (e.circuit ? CIRCUITS[e.circuit].noun : KIND[e.kind]);
+const nounOf = (e: Entry) => (e.circuit ? CIRCUITS[e.circuit].noun : isSwitch(e) ? 'switch chip' : KIND[e.kind]);
 export const summary = (e: Entry) => `${e.maker} ${nounOf(e)}, ${e.year}.`;
 
 function facts(e: Entry, s: Shape): Fact[] {
@@ -211,7 +217,7 @@ function honesty(e: Entry, s: Shape): string {
   if (g.includes('a')) out.push('Its size is not published, so it is drawn at a size typical for its kind and year.');
   if (s.pieces > 1) out.push(`The published area is more than a machine can print in one piece, so it is drawn as ${s.pieces} equal dies.`);
   if (!g.includes('n') && node.nm !== e.nm) out.push(`The transistors are drawn from our nearest model, ${node.label}.`);
-  out.push('The floorplan shows the usual parts for a chip of this kind and age. It is not traced from the real one.');
+  out.push(e.id === TPU ? 'The floorplan is the real one, from the paper Google wrote about it. The detail inside each block is ours.' : 'The floorplan shows the usual parts for a chip of this kind and age. It is not traced from the real one.');
   return out.join(' ');
 }
 

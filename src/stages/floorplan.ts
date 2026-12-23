@@ -28,7 +28,11 @@ export type Plan =
   | { kind: 'bipolar'; circuit: CircuitId }
   /** A small computer with its program and memory on the same die. */
   | { kind: 'mcu'; cores: number; flash: boolean; analog: boolean }
-  | { kind: 'tiles'; cols: number; rows: number };
+  | { kind: 'tiles'; cols: number; rows: number; work?: 'matrix' }
+  /** Google's first TPU, from the floorplan in the paper about it. */
+  | { kind: 'tpu' }
+  /** A network switch: ports around a crossbar. */
+  | { kind: 'switch'; ports: number };
 /** `dram3` has three transistors a bit, `dram-flat` a capacitor beside the transistor, and `dram` one standing above it. */
 export type MemoryCell = 'dram3' | 'dram-flat' | 'dram' | 'sram' | 'eprom' | 'nor' | 'nand' | 'vnand' | 'rom' | 'rram';
 
@@ -45,7 +49,7 @@ export interface Layout {
   /** First box of this block is the way in. */
   door: string;
   /** What the way in opens onto. Null goes straight to the logic. */
-  inner: 'cpu' | 'gpu' | 'voice' | 'sprites' | Sheet | null;
+  inner: 'cpu' | 'gpu' | 'voice' | 'sprites' | 'matrix' | Sheet | null;
   /** A second way in, through the first box of this block. */
   side?: string;
 }
@@ -306,11 +310,44 @@ export function layout(chip: Chip): Layout {
     };
   }
 
+  if (p.kind === 'tpu') {
+    // Read off figure 2 of the paper, which is 818 by 643 dots.
+    const on = (x0: number, y0: number, x1: number, y1: number, cols = 1, rows = 1) => at((x0 - 5) / 818, (y0 - 12) / 643, (x1 - 5) / 818, (y1 - 12) / 643, cols, rows);
+    return {
+      door: 'mmu',
+      inner: 'matrix',
+      blocks: [
+        { id: 'mmu', kind: 'ai', name: 'Matrix multiply unit', note: '256 rows of 256 multipliers, 24% of the chip. Everything else is here to keep it busy. It is drawn in 16 pieces of 64 by 64.', boxes: on(457, 15, 822, 372, 4, 4) },
+        { id: 'ub', kind: 'cache', name: 'Unified buffer', note: '24 MiB of memory for the numbers being worked on, 29% of the chip.', boxes: on(5, 15, 447, 372, 8, 6) },
+        { id: 'acc', kind: 'cache', name: 'Accumulators', note: '4 MiB of memory that collects the sums coming out of the multipliers.', boxes: on(331, 393, 736, 482, 8, 1) },
+        { id: 'act', kind: 'gpu', name: 'Activation pipeline', note: 'Bends each sum by a simple rule before the next step. Without it, a stack of layers could do no more than a single one.', boxes: on(336, 503, 678, 570, 6, 1) },
+        { id: 'host', kind: 'media', name: 'Host interface', note: 'Takes instructions from the server’s processor. This chip does not fetch its own.', boxes: on(147, 386, 295, 482) },
+        { id: 'ctl', kind: 'small', name: 'Control', note: 'Only 2% of the chip. In a CPU this takes far more room.', boxes: on(98, 489, 329, 562) },
+        { id: 'io', kind: 'io', name: 'Input and output', note: 'On both sides, the way to the memory chips that hold the weights. At the front, the plug-in slot of the server.', boxes: [...on(12, 389, 90, 625, 1, 5), ...on(740, 389, 818, 625, 1, 5), ...on(138, 572, 367, 648, 6, 1), ...on(478, 601, 692, 648, 4, 1)] },
+      ],
+    };
+  }
+
+  if (p.kind === 'switch') {
+    const side = Math.ceil(p.ports / 4);
+    return {
+      door: 'xbar',
+      inner: 'crossbar',
+      blocks: [
+        { id: 'xbar', kind: 'big', name: 'Crossbar', note: 'Joins any port to any other, many pairs at the same time.', boxes: at(0.3, 0.06, 0.7, 0.62, 4, 6) },
+        { id: 'sum', kind: 'ai', name: 'Arithmetic', note: 'Adds up results from many processors while they pass through, so that each number has to travel only once.', boxes: at(0.3, 0.65, 0.7, 0.8, 4, 1) },
+        { id: 'ctl', kind: 'small', name: 'Control', note: 'Looks after the tables that say which way each packet goes.', boxes: at(0.3, 0.83, 0.7, 0.94, 2, 1) },
+        { id: 'buf', kind: 'cache', name: 'Port logic', note: 'Checks each packet for errors and holds it until its way is clear.', boxes: [...at(0.17, 0.06, 0.28, 0.94, 1, side), ...at(0.72, 0.06, 0.83, 0.94, 1, side)] },
+        { id: 'io', kind: 'io', name: 'Ports', note: `${p.ports} of them. Each sends and receives at the same time.`, boxes: [...at(0.02, 0.04, 0.16, 0.96, 2, side), ...at(0.84, 0.04, 0.98, 0.96, 2, side)] },
+      ],
+    };
+  }
+
   if (p.kind === 'bipolar') throw new Error('Bipolar chips are drawn part by part, in bipolar/');
   const tiles = trim(at(0.06, 0.06, 0.94, 0.94, p.cols, p.rows));
   return {
     door: 'tiles',
-    inner: 'tile',
+    inner: p.work ?? 'tile',
     blocks: [
       { id: 'tiles', kind: 'ai', name: 'Compute tile', note: `The repeating unit. ${p.cols * p.rows} are drawn here; the number and arrangement are an illustration.`, boxes: tiles.kept },
       ...(tiles.rest.length ? [{ id: 'mem', kind: 'cache' as const, name: 'Memory', note: 'Memory beside the arithmetic, so numbers do not have to travel far.', boxes: tiles.rest }] : []),

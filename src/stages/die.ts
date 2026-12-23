@@ -20,6 +20,7 @@ const LOOK: Record<Kind, { color: string; freqs: number[]; glow: number }> = {
 const BACKDROP: Record<Chip['plan']['kind'], [string, string]> = {
   soc: ['#1f5a58', '#07191d'], cpu: ['#5a2c22', '#170806'], gpu: ['#2c4a34', '#08130c'], early: ['#75571d', '#231604'], classic: ['#5f3a1c', '#1a0d04'],
   mesh: ['#5a2c22', '#170806'], pipeline: ['#2c4a34', '#08130c'], memory: ['#3a3f7a', '#0b0c1f'], fpga: ['#1f5a58', '#07191d'], mcu: ['#3d5a26', '#101a08'], bipolar: ['#5c4a1e', '#1a1405'], tiles: ['#6a1f42', '#19060f'],
+  tpu: ['#6a1f42', '#19060f'], switch: ['#28506a', '#081720'],
 };
 
 export interface DieStage {
