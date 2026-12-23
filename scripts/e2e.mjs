@@ -228,6 +228,43 @@ async function tours() {
 
   return page;
 }
+/** Plays the tour from the table, and says which stage it goes into. */
+async function played(page) {
+  await page.getByRole('button', { name: 'Play the descent' }).click();
+  await page.waitForFunction(() => window.chip.touring && !window.chip.current.def.id.includes('/'), null, { timeout: 30_000 });
+  const id = await page.waitForFunction(() => window.chip.touring && !window.chip.flying && window.chip.current.def.id.includes('/') && window.chip.current.def.id, null, { timeout: 40_000 });
+  await page.getByRole('button', { name: 'Stop' }).click();
+  return id.jsonValue();
+}
+async function picks() {
+  const page = await open({ width: 1100, height: 700 });
+  await page.waitForFunction(() => window.chip.labelSpots().length > 3);
+  const [x, y] = await where(page, 'rtx-5090');
+  await page.mouse.click(x, y + 6);
+  await page.waitForSelector('.part h2:text("GeForce RTX 5090")');
+  assert.equal(await played(page), 'rtx-5090/package');
+  step('the tour goes into the chip picked on the bench');
+  return page;
+}
+async function finds() {
+  const page = await open({ width: 1100, height: 700 });
+  await page.waitForFunction(() => window.chip.labelSpots().length > 3);
+  await page.getByRole('searchbox').fill('motorola 68000');
+  await page.locator('.finder li button').first().click();
+  await arrive(page, 'motorola-68000/package');
+  assert.equal(await played(page), 'motorola-68000/package');
+  step('the tour goes into a chip found by searching');
+
+  // Pressed at once, while the view is still on its way to the next chip.
+  await page.keyboard.press('ArrowUp');
+  await arrive(page, 'archive');
+  await page.getByRole('searchbox').fill('intel 4004');
+  await page.locator('.finder li button').first().click();
+  await page.getByRole('button', { name: 'Play the descent' }).click();
+  await page.waitForFunction(() => window.chip.touring && !window.chip.flying && window.chip.current.def.id === 'i4004', null, { timeout: 40_000 });
+  step('the tour can start on the way to a chip');
+  return page;
+}
 async function searches() {
   const page = await open({ width: 1100, height: 700 });
   await page.waitForFunction(() => window.chip.labelSpots().length > 3);
@@ -316,7 +353,7 @@ async function followsLink() {
   step('a link opens a catalogue chip at its atoms');
   return deep;
 }
-const visits = { travels, works, clocks, turns, tours, searches, points, slides, touches, readsOnPhone, followsLink };
+const visits = { travels, works, clocks, turns, tours, picks, finds, searches, points, slides, touches, readsOnPhone, followsLink };
 const chosen = process.argv.slice(2);
 const queue = Object.keys(visits).filter((k) => !chosen.length || chosen.includes(k));
 const failed = [];

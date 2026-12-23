@@ -370,8 +370,11 @@ export class Engine {
   setMoving(on: boolean) {
     this.moving = on;
   }
+  /** Goes down the route that is aimed at, from the table its chip lies on. Chips off the bench are not on the way to it. */
   startTour() {
-    this.flyTo(this.homeId);
+    const from = ancestry(this.reg, this.homeId).reverse().find((s) => this.path.some((p) => p.def.id === s.id))!;
+    // On the way to a chip already: carry on from there.
+    if (!this.pending) this.flyTo(from.id);
     this.touring = true;
     this.tourHold = 2.5;
     this.onChange();
