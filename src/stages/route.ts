@@ -12,6 +12,7 @@ import { atomSite, makeLattice } from './lattice';
 import { makeLogic } from './logic';
 import { makeNanosheet } from './nanosheet';
 import { NODES, type Node } from './nodes';
+import { makePackage } from './package';
 import type { Lie } from './shared';
 import { makeSlice, sliceOrigin } from './slice';
 import { makeWires } from './wires';
@@ -35,13 +36,13 @@ export function descend(chip: string, parent: string, anchor: Vec3, node: Node):
   ];
 }
 
-/** Bench to atom for one chip. `anchor` is the top of its main die on the bench. */
+/** Bench to atom for one chip. `anchor` is the centre of its package on the bench, level with the top of the die. */
 export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   const node = NODES[chip.node];
-  const { stage, door, inner } = makeDie(chip, anchor);
+  const { stage, door, inner } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z]);
   const [w, d] = [door[3] * 1000, door[5] * 1000];
   const slot = { chip: chip.id, node, parent: chip.id, anchor: [door[0], H + 0.001, door[2]] as Vec3 };
   const core = inner === 'cpu' ? makeCore(slot, w, d) : makeGpuCore(slot, w, d);
   const next = inner === 'cpu' ? coreDoor(w, d) : gpuCoreDoor(w, d);
-  return [stage, core, ...descend(chip.id, core.id, next, node)];
+  return [makePackage(chip, anchor), stage, core, ...descend(chip.id, core.id, next, node)];
 }

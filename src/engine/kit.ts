@@ -110,9 +110,21 @@ export class Kit {
 
   /** Everything added inside `fn` belongs to the "compare" layer. */
   companion(fn: () => void) {
+    const outer = this.target;
     this.target = this.companions;
     fn();
-    this.target = this.root;
+    this.target = outer;
+  }
+
+  /** Everything added inside `fn` moves together. Returns the group. */
+  group(fn: () => void): THREE.Group {
+    const outer = this.target;
+    const g = new THREE.Group();
+    outer.add(g);
+    this.target = g;
+    fn();
+    this.target = outer;
+    return g;
   }
 
   add<T extends THREE.Object3D>(o: T): T {
@@ -277,8 +289,8 @@ export class Kit {
     return this.add(new THREE.Mesh(g, mat));
   }
 
-  /** Glowing packets running from `a` to `b`, `n` per route, at `speed` units/s. */
-  packets(routes: { a: Vec3; b: Vec3; n?: number }[], o: { size: number; speed: number; color: THREE.ColorRepresentation; gain?: number }) {
+  /** Glowing packets running from `a` to `b`, `n` per route, at `speed` units/s. `place` can bend the path. */
+  packets(routes: { a: Vec3; b: Vec3; n?: number }[], o: { size: number; speed: number; color: THREE.ColorRepresentation; gain?: number; place?: (p: N) => N }) {
     const from: number[] = [];
     const to: number[] = [];
     const ph: number[] = [];
@@ -293,7 +305,8 @@ export class Kit {
     }
     const p = t.attribute('aPhase', 'vec2');
     const k = t.fract(p.x.add(this.time.mul(p.y)));
-    const pos = t.positionGeometry.mul(o.size).add(t.mix(t.attribute('aFrom', 'vec3'), t.attribute('aTo', 'vec3'), k));
+    const at = t.mix(t.attribute('aFrom', 'vec3'), t.attribute('aTo', 'vec3'), k);
+    const pos = t.positionGeometry.mul(o.size).add(o.place ? o.place(at) : at);
     return this.glowInstances(
       new THREE.IcosahedronGeometry(0.5, 1),
       ph.length / 2,

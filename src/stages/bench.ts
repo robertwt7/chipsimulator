@@ -23,7 +23,7 @@ export const bench: StageDef = {
   yaw: 0.07,
   pitch: 1.0,
   backdrop: ['#8a5a14', '#2a1704'],
-  mainChild: 'a20-pro',
+  mainChild: 'a20-pro/package',
   story:
     'Every chip here is at true relative size on a 1 cm grid, from the largest ever made to phone chips smaller than a stamp. Point at one and scroll to fall into it. Every modern route ends at a single atom.',
   facts: [],
@@ -39,7 +39,7 @@ export const bench: StageDef = {
       facts: [['Area', '46,225 mm²'], ['Transistors', '4 trillion'], ['Cores', '900,000'], ['Process', 'TSMC 5 nm']],
     },
     ...CHIPS.map((c) => ({
-      id: c.id, name: c.name, tag: c.tag, enter: c.id, note: c.note,
+      id: c.id, name: c.name, tag: c.tag, enter: `${c.id}/package`, note: c.note,
       facts: [...c.facts, ['Transistor type', NODES[c.node].blurb] as [string, string]],
       boxes: [[c.at[0], DIE_TOP / 2, c.at[1], c.pkg[0], DIE_TOP, c.pkg[1]]] as [[number, number, number, number, number, number]],
     })),

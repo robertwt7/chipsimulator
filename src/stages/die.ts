@@ -123,7 +123,7 @@ export function makeDie(chip: Chip, anchor: Vec3): DieStage {
     .map((b) => ({ id: b.id, name: b.name!, note: b.note!, boxes: b.boxes, enter: b.id === plan.door ? `${chip.id}/core` : undefined }));
   const stage: StageDef = {
     id: chip.id,
-    parent: 'bench',
+    parent: `${chip.id}/package`,
     title: chip.name,
     short: chip.name,
     unit: 1e-3,

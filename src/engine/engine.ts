@@ -301,6 +301,11 @@ export class Engine {
 
   // ---- parts ------------------------------------------------------------
 
+  /** A part's boxes where they are now. */
+  private boxesOf(p: Part): Part['boxes'] {
+    const d = this.built.get(modelOf(this.current.def))?.runtime.moves?.(p);
+    return d ? p.boxes.map(([x, y, z, ...s]) => [x + d[0], y + d[1], z + d[2], ...s]) : p.boxes;
+  }
   visibleParts(): Part[] {
     const hides = this.built.get(modelOf(this.current.def))?.runtime.hides;
     return this.current.def.parts.filter((p) => (this.compare || !p.companion) && !hides?.(p));
@@ -326,7 +331,8 @@ export class Engine {
     ray.setFromCamera(ndc, this.camera);
     const o = ray.ray.origin.clone().sub(root.position).divideScalar(root.scale.x);
     const d = ray.ray.direction;
-    return pickPart(this.visibleParts(), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, this.current.def.size * 0.022);
+    const hit = pickPart(this.visibleParts().map((p) => ({ ...p, boxes: this.boxesOf(p) })), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, this.current.def.size * 0.022);
+    return hit && (this.current.def.parts.find((p) => p.id === hit.id) ?? null);
   }
 
   labelSpots(): LabelSpot[] {
@@ -339,7 +345,7 @@ export class Engine {
     return this.visibleParts()
       .filter((p) => p.label !== false)
       .map((part) => {
-        const [x, y, z, , sy] = part.boxes[0];
+        const [x, y, z, , sy] = this.boxesOf(part)[0];
         v.set(x, y + sy / 2, z).multiplyScalar(root.scale.x).add(root.position).project(this.camera);
         return { part, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
       });
@@ -534,7 +540,7 @@ export class Engine {
 
   private drawOutline() {
     const parts = [this.selected, this.hovered].filter((p): p is Part => !!p);
-    const key = this.currentId + parts.map((p) => p.id).join();
+    const key = this.currentId + parts.map((p) => p.id + this.boxesOf(p)[0].slice(0, 3).map((v) => v.toPrecision(4))).join();
     if (key !== this.outlinedKey) {
       this.outlinedKey = key;
       this.outline.removeFromParent();
@@ -543,7 +549,7 @@ export class Engine {
       const points: number[] = [];
       const g = this.current.def.size * 0.002;
       for (const p of parts)
-        for (const [x, y, z, sx, sy, sz] of p.boxes) {
+        for (const [x, y, z, sx, sy, sz] of this.boxesOf(p)) {
           const e = new THREE.EdgesGeometry(new THREE.BoxGeometry(sx + g, sy + g, sz + g)).translate(x, y, z);
           points.push(...(e.getAttribute('position').array as Float32Array));
           e.dispose();

@@ -195,7 +195,7 @@ export const makeFab = (slot: Slot): StageDef => {
     size: 104,
     model: `fab:${node.id}`,
     anchor: slot.anchor,
-    focus: [0, top * 0.42, -14],
+    focus: [0, top * 0.5, -14],
     yaw: 0.5,
     pitch: 0.42,
     backdrop: ['#6a5212', '#1c1303'],

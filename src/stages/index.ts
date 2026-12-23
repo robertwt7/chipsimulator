@@ -11,7 +11,7 @@ import { waferDie } from './wafer-die';
 
 const all: StageDef[] = [
   bench,
-  ...CHIPS.flatMap((c) => chipRoute(c, [c.at[0] + c.dies[0].x, DIE_TOP, c.at[1] + c.dies[0].z] as Vec3)),
+  ...CHIPS.flatMap((c) => chipRoute(c, [c.at[0], DIE_TOP, c.at[1]] as Vec3)),
   waferDie, waferCores, ...descend('wse-3', waferCores.id, WAFER_DOOR, NODES.n5),
   i4004, planar,
 ];

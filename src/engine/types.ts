@@ -50,6 +50,8 @@ export interface StageRuntime {
   update?: (dt: number, time: number) => void;
   /** Replaces the stage's story while it applies, such as the current step of a process. */
   caption?: () => { heading: string; text: string } | null;
+  /** Where a part has moved to, as an offset from its boxes, for things that come apart. */
+  moves?: (part: Part) => Vec3 | null;
   /** Parts that are not on show in the current state, such as the other of two cuts. */
   hides?: (part: Part) => boolean;
 }
