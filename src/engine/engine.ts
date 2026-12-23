@@ -590,7 +590,8 @@ export class Engine {
   /** Drops resolution when frames stay slow. Only ever goes down, so it cannot oscillate. */
   private adaptResolution(dt: number) {
     if (document.hidden || dt > 0.5 || dt <= 0) return;
-    this.fps = this.fps ? this.fps * 0.95 + 0.05 / dt : 1 / dt;
+    // Averaging times, not rates: two frames with nearly the same timestamp would count as billions per second.
+    this.fps = 1 / (this.fps ? 0.95 / this.fps + 0.05 * dt : dt);
     // Background compiling causes hiccups that say nothing about drawing speed.
     if (this.warming) return;
     this.slow = this.slow * 0.96 + (dt > 0.03 ? 0.04 : 0);
