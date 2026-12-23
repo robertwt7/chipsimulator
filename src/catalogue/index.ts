@@ -76,6 +76,9 @@ export const count = (n: number) =>
 const length = (nm: number) => (nm >= 1000 ? `${+(nm / 1000).toPrecision(3)} µm` : `${nm} nm`);
 export const processOf = (e: Entry) => (e.nm === 1.8 ? '18A' : length(e.nm));
 
+/** The year and the process, for lists and names that pop up. */
+export const brief = (e: Entry) => `${e.year}, ${e.guess?.includes('n') ? 'process unknown' : processOf(e)}`;
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', basic: '#a8a27c', sound: '#a8a27c', support: '#8fa3a0', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90', sensor: '#5c7da6', dsp: '#7f9a7a' };
 export const tintOf = (e: Entry) => (e.year < 1985 && e.kind !== 'memory' ? '#a8a27c' : TINT[e.kind]);

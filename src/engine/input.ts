@@ -1,11 +1,18 @@
 import type { Engine } from './engine';
 import type { Part } from './types';
 
+/** How far above a finger to look, so the thing being named is not hidden under it. */
+const LIFT = 44;
+const FINGER = 22;
+
 /** Pointer and keyboard on the canvas, and the wheel everywhere: labels cover the very things people zoom into. */
 export function attachInput(engine: Engine, open: (p: Part) => void) {
   const el = engine.canvas;
   const down = new Map<number, { x: number; y: number }>();
   let moved = 0;
+  /** Where the mouse rests, or the spot above a finger that is reading names. */
+  let aim: { x: number; y: number; target: EventTarget | null; reach?: number } | null = null;
+  let hold = 0;
   let pinch = 0;
 
   /** The part at a point, counting a label as the part it names. */
@@ -32,23 +39,35 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     down.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (down.size === 1) moved = 0;
     pinch = 0;
+    clearTimeout(hold);
+    if (e.pointerType === 'mouse') return;
+    if (down.size > 1) return stopReading();
+    // Fingers cannot hover. Holding still, then sliding, does the same job.
+    hold = window.setTimeout(() => {
+      const p = down.get(e.pointerId);
+      if (!p || moved > 10 || engine.flying) return;
+      engine.reading = true;
+      engine.stopTour();
+      aim = { x: p.x, y: p.y - LIFT, target: null, reach: FINGER };
+      navigator.vibrate?.(10);
+    }, 320);
   });
+  const stopReading = () => {
+    clearTimeout(hold);
+    if (engine.reading) aim = null;
+    engine.reading = false;
+  };
   el.addEventListener('pointermove', (e) => {
     const p = down.get(e.pointerId);
-    if (!p) {
-      if (e.pointerType === 'mouse') {
-        engine.hovered = engine.flying ? null : engine.partAt(e.clientX, e.clientY);
-        el.style.cursor = engine.hovered ? 'pointer' : 'grab';
-      }
-      return;
-    }
+    if (!p) return;
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
     moved += Math.abs(dx) + Math.abs(dy);
     p.x = e.clientX;
     p.y = e.clientY;
-    if (down.size === 1) {
-      if (moved > 5) engine.rotate(dx, dy);
+    if (engine.reading) aim = { x: p.x, y: p.y - LIFT, target: null, reach: FINGER };
+    else if (down.size === 1) {
+      if (moved > (e.pointerType === 'mouse' ? 5 : 10)) engine.rotate(dx, dy);
     } else if (down.size === 2) {
       const [a, b] = [...down.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -60,16 +79,32 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
   const up = (e: PointerEvent) => {
     if (!down.delete(e.pointerId)) return;
     pinch = 0;
-    if (e.type === 'pointerup' && moved <= 5 && down.size === 0) {
+    if (engine.reading) {
+      const part = engine.hovered;
+      stopReading();
+      if (e.type === 'pointerup' && part) engine.select(part);
+      return;
+    }
+    clearTimeout(hold);
+    const touch = e.pointerType !== 'mouse';
+    if (e.type === 'pointerup' && moved <= (touch ? 10 : 5) && down.size === 0) {
       engine.stopTour();
-      const part = engine.partAt(e.clientX, e.clientY);
+      const part = engine.partAt(e.clientX, e.clientY, touch ? FINGER : undefined);
       if (part) open(part);
       else engine.select(null);
     }
   };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
-  el.addEventListener('pointerleave', () => (engine.hovered = null));
+  // A long press must not open the browser's own menu.
+  el.addEventListener('contextmenu', (e) => engine.reading && e.preventDefault());
+  // On the whole page, because names lie over the things they name.
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const on = e.target === el || (e.target as HTMLElement).closest?.('[data-part]');
+    aim = on && !down.size ? { x: e.clientX, y: e.clientY, target: e.target } : null;
+  });
+  document.documentElement.addEventListener('pointerleave', () => (aim = null));
 
   addEventListener('keydown', (e) => {
     const typing = (e.target as HTMLElement).closest?.('input, [role=slider]');
@@ -83,4 +118,10 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     else return;
     e.preventDefault();
   });
+
+  /** Every frame, because things also move under a pointer that rests. */
+  return () => {
+    engine.hovered = aim && !engine.flying ? ((aim.reach ? engine.partAt(aim.x, aim.y, aim.reach) : partUnder(aim.x, aim.y, aim.target)) ?? null) : null;
+    el.style.cursor = engine.hovered ? 'pointer' : '';
+  };
 }

@@ -6,6 +6,8 @@ import { Finder } from './finder';
 const factList = (facts: Fact[]) =>
   h('dl', { class: 'facts' }, ...facts.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
 
+const TOUCH = matchMedia('(hover: none)');
+
 /** Right-hand text: the stage, the selected part, and any live controls. */
 export class Panel {
   readonly el = h('aside', { class: 'panel', 'aria-live': 'polite' });
@@ -30,12 +32,13 @@ export class Panel {
     this.sliders = [];
 
     const body: (Node | null)[] = [h('h1', {}, def.title)];
+    if (def.finder && !selected && TOUCH.matches) body.push(h('p', { class: 'hint' }, 'Hold a finger down and slide to read the names. Let go to pick.'));
     if (selected) {
       body.push(
         h('section', { class: 'part' },
           h('h2', {}, selected.name),
           h('p', {}, selected.note),
-          selected.enter ? h('p', { class: 'hint' }, 'Zoom is aimed here. Scroll in, or click again.') : null,
+          selected.enter ? h('p', { class: 'hint' }, TOUCH.matches ? 'Zoom is aimed here. Pinch, or tap again.' : 'Zoom is aimed here. Scroll in, or click again.') : null,
           selected.facts ? factList(selected.facts) : null,
           h('div', { class: 'row' },
             selected.enter

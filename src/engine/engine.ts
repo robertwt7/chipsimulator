@@ -38,6 +38,8 @@ export interface LabelSpot {
   part: Part;
   x: number;
   y: number;
+  /** One of many: shown only where nothing else is in the way. */
+  extra: boolean;
 }
 
 export class Engine {
@@ -46,6 +48,8 @@ export class Engine {
   path: PlacedStage[];
   selected: Part | null = null;
   hovered: Part | null = null;
+  /** True while a finger held on the picture reads out names. */
+  reading = false;
   compare = true;
   fps = 0;
   touring = false;
@@ -323,7 +327,8 @@ export class Engine {
     this.onChange();
   }
 
-  partAt(clientX: number, clientY: number): Part | null {
+  /** The part at a point on the page. Anything within `reach` pixels counts, for things smaller than a pointer or a finger. */
+  partAt(clientX: number, clientY: number, reach = 10): Part | null {
     const root = this.built.get(modelOf(this.current.def))?.kit.root;
     if (!root?.visible) return null;
     const rect = this.canvas.getBoundingClientRect();
@@ -332,24 +337,39 @@ export class Engine {
     ray.setFromCamera(ndc, this.camera);
     const o = ray.ray.origin.clone().sub(root.position).divideScalar(root.scale.x);
     const d = ray.ray.direction;
-    const hit = pickPart(this.visibleParts().map((p) => ({ ...p, boxes: this.boxesOf(p) })), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, this.current.def.size * 0.022);
-    return hit && (this.current.def.parts.find((p) => p.id === hit.id) ?? null);
+    const { unit } = this.current.def;
+    const { moves } = this.built.get(modelOf(this.current.def))!.runtime;
+    return pickPart(this.visibleParts(), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, (reach * 2) / this.pixelsFor(unit), moves ? (p) => this.boxesOf(p) : undefined);
   }
 
   labelSpots(): LabelSpot[] {
     const cur = this.current;
     const r = this.width / cur.width;
     const root = this.built.get(modelOf(cur.def))?.kit.root;
-    if (!root?.visible || r > 1.9 || r < 0.42) return [];
-    const { clientWidth: w, clientHeight: h } = this.canvas;
+    // A table of chips stays in view long after the zoom has begun.
+    const crowd = r < 0.62 && cur.def.parts.some((p) => p.brief);
+    if (!root?.visible || r > 1.9 || r < (crowd ? 0.12 : 0.42)) return [];
+    const { w, h } = this.view;
     const v = new THREE.Vector3();
     return this.visibleParts()
-      .filter((p) => p.label !== false)
+      .filter((p) => p.label !== false || (crowd && p.brief))
       .map((part) => {
         const [x, y, z, , sy] = this.boxesOf(part)[0];
         v.set(x, y + sy / 2, z).multiplyScalar(root.scale.x).add(root.position).project(this.camera);
-        return { part, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+        return { part, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, extra: part.label === false };
       });
+  }
+  /** Where a part's name belongs, whether or not it has a label of its own. */
+  spotOf(part: Part): { x: number; y: number } | null {
+    const root = this.built.get(modelOf(this.current.def))?.kit.root;
+    if (!root?.visible) return null;
+    const [x, y, z, , sy] = this.boxesOf(part)[0];
+    const v = new THREE.Vector3(x, y + sy / 2, z).multiplyScalar(root.scale.x).add(root.position).project(this.camera);
+    return { x: ((v.x + 1) / 2) * this.view.w, y: ((1 - v.y) / 2) * this.view.h };
+  }
+  /** Space at the edges of the window that the interface covers. */
+  get margins() {
+    return this.inset;
   }
 
   captionSpots(): { text: string; x: number; y: number }[] {
@@ -357,7 +377,7 @@ export class Engine {
     const root = this.built.get(modelOf(cur.def))?.kit.root;
     const r = this.width / cur.width;
     if (!cur.def.captions || !root?.visible || r < 0.42) return [];
-    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const { w, h } = this.view;
     const v = new THREE.Vector3();
     return cur.def.captions.map(({ text, at }) => {
       v.set(...at).multiplyScalar(root.scale.x).add(root.position).project(this.camera);
@@ -367,7 +387,7 @@ export class Engine {
 
   /** Screen pixels covered by `metres` at the focus point. */
   pixelsFor(metres: number): number {
-    const h = this.canvas.clientHeight;
+    const { h } = this.view;
     const perWorld = h / 2 / Math.tan((FOV * Math.PI) / 360) / globals.camDist.value;
     return (metres / this.width) * VIEW * perWorld;
   }
@@ -463,9 +483,12 @@ export class Engine {
     if (modelOf(this.current.def) === modelOf(next.def)) this.onChange();
   }
 
+  /** Size of the picture. Kept, because asking the page makes it lay itself out again. */
+  view = { w: innerWidth, h: innerHeight };
   private resize() {
     const w = innerWidth;
     const h = innerHeight;
+    this.view = { w, h };
     const { left, right, bottom } = this.inset;
     const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (w * h)));
     this.renderer.setPixelRatio(this.offscreen ? 1 : dpr * this.quality);

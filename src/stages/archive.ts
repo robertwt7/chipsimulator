@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { ALL, CATALOGUE, summary, tintOf, toChip, TOTAL, type Entry } from '../catalogue';
+import { ALL, brief, CATALOGUE, summary, tintOf, toChip, TOTAL, type Entry } from '../catalogue';
 import { dieShade, lines, tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { Box, StageDef, Vec3 } from '../engine/types';
@@ -102,7 +102,7 @@ export const archive: StageDef = {
       boxes: [[c.at[0], 0.4, c.at[1], SIDE, 0.8, SIDE]] as Box[],
     })),
     ...spots.map(({ e, chip, at, w, d }) => ({
-      id: e.id, name: chip.name, tag: FAMOUS[e.id], label: e.id in FAMOUS, enter: `${e.id}/package`,
+      id: e.id, name: chip.name, tag: FAMOUS[e.id], label: e.id in FAMOUS, brief: `${e.maker}, ${brief(e)}`, enter: `${e.id}/package`,
       note: `${summary(e)} ${chip.note.split(/(?<=\.) /).slice(1).join(' ')}`.trim(), facts: chip.facts,
       boxes: [[at[0], TOP / 2, at[1], w, TOP, d]] as Box[],
     })),

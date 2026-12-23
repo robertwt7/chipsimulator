@@ -18,6 +18,8 @@ export interface Part {
   tag?: string;
   /** Set false to keep the part clickable without a floating label. */
   label?: boolean;
+  /** A few words under the name while someone points at it, such as the year. A part with these also gets a label once a visitor has zoomed in far enough for one to fit. */
+  brief?: string;
   /** Id of a toggle control that flips when the part is clicked. */
   toggles?: string;
   /** Familiar object shown for scale. Hidden with the "compare" switch. */

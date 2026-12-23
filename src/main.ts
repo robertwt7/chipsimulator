@@ -44,7 +44,7 @@ async function start() {
   if (registry.has(fromHash())) engine.jump(fromHash());
   await engine.init((k) => (bar.style.transform = `scaleX(${k})`));
   app.append(engine.canvas, labels.el, ruler.el, panel.el, footer.el);
-  attachInput(engine, open);
+  const point = attachInput(engine, open);
 
   const layout = () => {
     if (innerWidth > 860) engine.setInset(ruler.el.offsetWidth, panel.el.offsetWidth, footer.el.offsetHeight - 30);
@@ -66,6 +66,7 @@ async function start() {
     }
   };
   engine.onFrame = () => {
+    point();
     ruler.update();
     panel.update();
     labels.update();

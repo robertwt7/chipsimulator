@@ -1,4 +1,4 @@
-import { ALL, doorOf, processOf, type Entry } from '../catalogue';
+import { ALL, brief, doorOf, processOf, type Entry } from '../catalogue';
 import { h } from './dom';
 
 const KINDS: [Entry['kind'] | '', string][] = [['', 'All kinds'], ['cpu', 'Processors'], ['gpu', 'Graphics'], ['soc', 'Phones and devices'], ['mcu', 'Microcontrollers'], ['sound', 'Sound'], ['support', 'Support chips'], ['dsp', 'Signal processors'], ['basic', 'Timers, amplifiers, gates'], ['memory', 'Memory'], ['fpga', 'Programmable logic'], ['ai', 'AI'], ['sensor', 'Image sensors']];
@@ -37,7 +37,7 @@ export class Finder {
     if (typed) hits.sort((a, b) => Number(!` ${plain(a.e.name)} `.includes(` ${typed} `)) - Number(!` ${plain(b.e.name)} `.includes(` ${typed} `)));
     this.status.textContent = hits.length ? `${hits.length.toLocaleString('en-US')} ${hits.length === 1 ? 'chip' : 'chips'}` : 'Nothing matches. Try a maker, a year, or part of the name.';
     this.list.replaceChildren(
-      ...hits.slice(0, n).map(({ e }) => h('li', {}, h('button', { type: 'button', onclick: () => this.go(doorOf(e)) }, h('span', {}, e.name.startsWith(e.maker) || e.name.includes(e.maker) ? e.name : `${e.maker} ${e.name}`), h('small', {}, `${e.year}, ${e.guess?.includes('n') ? 'process unknown' : processOf(e)}`)))),
+      ...hits.slice(0, n).map(({ e }) => h('li', {}, h('button', { type: 'button', onclick: () => this.go(doorOf(e)) }, h('span', {}, e.name.startsWith(e.maker) || e.name.includes(e.maker) ? e.name : `${e.maker} ${e.name}`), h('small', {}, brief(e))))),
     );
     this.more.hidden = hits.length <= n;
   }

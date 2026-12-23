@@ -6,6 +6,7 @@ One continuous zoom from a cleanroom (15 m view), to a table of 1,900 chips (2 m
 
 - A **stage** is one scale of the world: data plus a `build(kit)` function, one file each in `src/stages/`. Stages form a tree through `parent`. `cleanroom` is the root, `archive` is the big table in it, and `bench` is where a visit starts; `mainChild` is where scrolling goes by default.
 - A **part** is something in a stage a visitor can click. Its `boxes` are the only hit-test geometry; meshes are never raycast. A part with `enter` is the **door** to a child stage.
+- A part's name shows on its label, or in a white box (`peek` in `labels.ts`) while the mouse is on it. On a touch screen, holding a finger down and sliding does the same. A part with `brief` is one of a crowd: it gets a label by itself once the view is close enough.
 - A **companion** is a familiar object at true scale (hair, blood cell, DNA), built inside `kit.companion()` and hidden by the "Familiar objects" switch.
 
 - A **route** is one chip's path from bench to nucleus. Routes are generated: `chips.ts` (the catalogue) and `nodes.ts` (process generations) go through the factories in `route.ts`. Stage ids are `<chip>/<stage>`, such as `ryzen-9950x/transistor`.

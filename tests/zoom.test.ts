@@ -85,6 +85,19 @@ it('picks the nearest part, and the smaller of two that touch', () => {
   expect(pickPart(parts, [9, 9, 10], [0, 0, -1], 0.01)).toBeNull();
 });
 
+it('finds the right one among crowded small parts', () => {
+  const part = (id: string, boxes: Part['boxes']): Part => ({ id, name: id, note: '', boxes });
+  const row = [0, 1, 2, 3, 4].map((i) => part(`chip${i}`, [[0, 0, i * 2, 1, 0.1, 1]]));
+  // Looking down at a slant, with targets five times the size of the chips.
+  const look = (x: number, z: number, parts = row) => pickPart(parts, [x, 10, z + 10], [0, -Math.SQRT1_2, -Math.SQRT1_2], 0.05, 5)?.id;
+  row.forEach((p, i) => expect(look(0, i * 2)).toBe(p.id));
+  // Just beside a chip still counts as that chip.
+  expect(look(0.9, 4.1)).toBe('chip2');
+  expect(look(9, 4)).toBeUndefined();
+  // A thin wire on a big plate can still be caught.
+  expect(look(0.8, 0, [part('plate', [[0, -0.5, 0, 40, 1, 40]]), part('wire', [[0, 0.05, 0, 0.1, 0.1, 30]])])).toBe('wire');
+});
+
 it('root is the only stage without a parent', () => {
   expect([...registry.values()].filter((s) => !s.parent).map((s) => s.id)).toEqual([ROOT]);
 });
