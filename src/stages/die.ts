@@ -70,8 +70,8 @@ export function makeDie(chip: Chip, anchor: Vec3, next: (inner: Layout['inner'])
         });
       }
       if (count <= 10_000) kit.boxes(flecks(kit.rand, plan.blocks.filter((b) => b.kind !== 'io').flatMap((b) => b.boxes), count, w), { color: '#f0e2ae', metal: 0.3, rough: 0.5, edge: 0.2 });
-      // Traffic: from every major block along the streets to the shared memory.
-      const hubBox = plan.blocks.find((b) => b.kind === 'cache')!.boxes[0];
+      // Traffic: from every major block along the streets to the shared memory, or to the main block where there is none.
+      const hubBox = (plan.blocks.find((b) => b.kind === 'cache') ?? plan.blocks.find((b) => b.id === plan.door)!).boxes[0];
       const y = H + 0.004 * w;
       const spine = hubBox[2] - hubBox[5] / 2;
       const ends = plan.blocks.flatMap((b) => b.boxes.filter((_, i) => i % Math.ceil(b.boxes.length / 6) === 0));

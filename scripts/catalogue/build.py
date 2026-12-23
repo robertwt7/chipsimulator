@@ -309,8 +309,10 @@ def near(r, pool, years):
 for r in out:
     if 'nm' not in r:
         # Early memories rarely name their process, so borrow from every kind of chip of the time.
-        pool = [dict(x, kind=r['kind']) for x in known] if r['kind'] == 'memory' and r['year'] < 1985 else known
-        q = [10000] if r['year'] < 1973 else sorted(x['nm'] for x in near(r, pool, (0, 1, 2, 4, 8, 20)))
+        # So does any kind of chip with fewer than three dated neighbours: a process belongs to its year.
+        q = [x for x in known if x['kind'] == r['kind'] and abs(x['year'] - r['year']) <= 1]
+        if len(q) < 3 or (r['kind'] == 'memory' and r['year'] < 1985): q = [x for x in known if abs(x['year'] - r['year']) <= 1]
+        q = [10000] if r['year'] < 1973 else sorted(x['nm'] for x in q or known)
         r['nm'] = q[len(q) // 2]
         r['guess'] = r.get('guess', '') + 'n'
 dense = [r for r in out if r.get('tr') and r.get('mm2') and 'n' not in r.get('guess', '')]
@@ -328,7 +330,8 @@ for r in out:
             if re.search(r'QCC|CSR|\bW\d|Watch|Wear|MT2\d\d\d', r['name']): r['mm2'] = 15
             elif not re.search(r'Snapdragon (8|X)|Dimensity 9|Helio X|Exynos (9|2)|Kirin 9|Apple', r['name']): r['mm2'] *= 0.6
         r['guess'] = r.get('guess', '') + 'a'
-    hi = 780 if r.get('tr') else {'memory': 160, 'soc': 170}.get(r['kind'], 780)
+    # Chips stayed small until wafers and printing machines grew.
+    hi = 50 if r['year'] < 1985 else 110 if r['year'] < 1990 else 200 if r['kind'] == 'memory' else 780 if r.get('tr') or r['kind'] != 'soc' else 170
     r['mm2'] = float('%.2g' % min(hi, max(4, r['mm2'])))
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, 'w') as fh:

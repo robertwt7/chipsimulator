@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL, CATALOGUE, doorOf, entry, shapeOf } from '../src/catalogue';
+import { Kit } from '../src/engine/kit';
 import type { StageDef } from '../src/engine/types';
 import { pathThrough, visibility } from '../src/engine/zoom';
 import { registry, showcase } from '../src/stages';
@@ -57,6 +58,24 @@ describe.each(showcase())('%s', (id) => {
     for (let w = path[0].width; w > path[path.length - 1].width; w *= 0.995) expect(Math.max(...path.map((_, i) => visibility(path, i, w)))).toBeGreaterThan(0.45);
   });
 });
+
+it('builds every kind of scene and runs it', () => {
+  const done = new Set<string>();
+  for (const id of showcase())
+    for (const s of stagesOf(id)) {
+      const key = s.model ?? s.id;
+      if (done.has(key)) continue;
+      done.add(key);
+      const kit = new Kit();
+      expect(() => {
+        const run = s.build(kit);
+        for (const time of [0, 0.1, 5]) run?.update?.(0.1, time);
+        for (const c of run?.controls ?? []) if (c.kind === 'range') [c.min, c.max].forEach((v) => c.set(v));
+        run?.update?.(0.1, 5.1);
+      }, s.id).not.toThrow();
+      kit.dispose();
+    }
+}, 120_000);
 
 it('opens every chip in the list, and records are sound', () => {
   expect(ALL.length).toBeGreaterThan(1300);

@@ -129,7 +129,8 @@ export function makeWiredPackage(chip: Chip, anchor: Vec3): StageDef {
         if (wired === 'dip')
           for (const x of along(w * 0.97)) for (const s of [-1, 1]) metal.push({ p: [x, -DIE + 0.1, s * (d / 2 + 0.25)], s: [1.3, 0.25, 0.7] }, { p: [x, -DIE - 0.75, s * (d / 2 + 0.55)], s: [1.3, 1.9, 0.25] }, { p: [x, floor - reach / 2 - 0.1, s * (d / 2 + 0.55)], s: [0.5, reach, 0.25] });
         else if (wired === 'leads')
-          for (const [len, wide, turn] of [[d, w, false], [w, d, true]] as const)
+          // Long memory packages have legs on two sides, square ones on all four.
+          for (const [len, wide, turn] of ([[w, d, true], [d, w, false]] as const).slice(0, w > d * 1.5 ? 1 : 2))
             for (const q of along(len * 0.9)) for (const s of [-1, 1]) {
               const put = (u: number, y: number, su: number, sy: number): BoxItem => (turn ? { p: [q, y, s * u], s: [0.35, sy, su] } : { p: [s * u, y, q], s: [su, sy, 0.35] });
               metal.push(put(wide / 2 + 0.25, -DIE + 0.05, 0.6, 0.14), put(wide / 2 + 0.5, (-DIE + board) / 2 + 0.05, 0.14, -DIE - board + 0.1), put(wide / 2 + 0.85, board + 0.09, 0.7, 0.14));

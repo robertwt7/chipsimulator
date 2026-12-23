@@ -92,7 +92,9 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
     if (e.year < 2006) return { kind: 'pipeline', pipes: e.units && e.units <= 24 ? e.units : clamp(Math.round((w * d) / 40), 1, 8) };
     const n = e.units && e.units >= 2 && e.units <= 200 ? e.units : clamp(Math.round((w * d) / 5), 2, 160);
     // Tiles come in two halves, so rows are even.
-    const rows = Math.max(2, 2 * Math.round(Math.sqrt((n * d) / w / 1.25) / 2));
+    const best = Math.sqrt((n * d) / w / 1.25);
+    const off = (rows: number) => Math.abs(rows * Math.max(1, Math.round(n / rows)) - n) / n + Math.abs(Math.log(rows / best)) * 0.25;
+    const rows = [2, 4, 6, 8, 10, 12, 14, 16].reduce((a, b) => (off(b) < off(a) ? b : a));
     return { kind: 'gpu', cols: Math.max(1, Math.round(n / rows)), rows, old: e.year < 2018 };
   }
   if (e.kind === 'soc') {
@@ -110,7 +112,7 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
 function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: string; package: Package } {
   const S = Math.max(w, d);
   const era = e.year;
-  if (e.kind === 'memory' ? era < 1988 : (e.kind === 'cpu' || e.kind === 'gpu') && era < 1984 && S < 11) {
+  if (e.kind === 'memory' ? era < 1988 : e.kind === 'gpu' ? era < 1987 : e.kind === 'cpu' && era < 1984 && S < 11) {
     const pins = e.kind === 'memory' ? (era < 1980 ? 16 : 24) : (e.bits ?? 8) > 8 ? 40 : (e.bits ?? 8) < 8 ? 24 : 40;
     return { pkg: [pins * 1.29 + 0.6, Math.max(pins > 24 ? 14.5 : 7.4, d + 4)], board: '#3a3340', package: { cover: 'bare', mount: 'balls', wired: 'dip', ceramic: true } };
   }
@@ -118,6 +120,10 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
   if (e.kind === 'cpu' && era < 1999) {
     const side = Math.max(34, Math.ceil((S + 18) / 2.54) * 2.54);
     return { pkg: [side, side], board: '#6b5f6c', package: { cover: 'bare', mount: 'balls', wired: 'pins', ceramic: true } };
+  }
+  if ((e.kind === 'gpu' && era < 1998) || (e.kind === 'soc' && era < 2001)) {
+    const side = Math.max(20, S + 10);
+    return { pkg: [side, side], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'leads' } };
   }
   if (e.kind === 'soc' && S < 14) {
     const side = Math.max(12, S + 4);

@@ -42,7 +42,7 @@ export const makeLogic = (slot: Slot): StageDef => {
   mainChild: `${slot.chip}/wires`,
   story:
     'Software chose the position of every one of these blocks. Each is a logic gate or a one-bit memory, all the same height so they can sit in rows and share power. The flashes are gates switching. We have lifted off the wiring above; on a real chip you would see only metal from here.',
-  facts: [['Row height', `about ${ROW.toFixed(2)} µm`], [dense ? 'Transistors per µm²' : 'Transistors per mm²', `about ${dense ? node.density : Math.round(node.density * 1e6).toLocaleString('en-US')}`], ...(K === 1 ? [['Green light, one wave', '0.55 µm, wider than most gates'] as [string, string]] : [])],
+  facts: [['Row height', `about ${+ROW.toPrecision(3)} µm`], [dense ? 'Transistors per µm²' : 'Transistors per mm²', `about ${dense ? node.density : Math.round(node.density * 1e6).toLocaleString('en-US')}`], ...(K === 1 ? [['Green light, one wave', '0.55 µm, wider than most gates'] as [string, string]] : [])],
   parts: [
     { id: 'spot', name: 'Wiring', enter: `${slot.chip}/wires`, boxes: [[0, 0.5 * K, 0, 1.7 * K, 0.85 * K, 1.7 * K]], note: 'Go here to put the metal back and see how these gates are joined together.' },
     { id: 'sram', name: 'SRAM array', boxes: [[7 * K, 0.06 * K, -5.5 * K, 8 * K, 0.12 * K, 9 * K]], note: 'Memory built from ordinary transistors, six per bit. It shrinks far more slowly than logic does, so newer chips spend more of their area on it.', facts: [['One bit', `about ${node.sram} µm²`]] },

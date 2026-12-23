@@ -401,7 +401,13 @@ export class Engine {
     let b = this.built.get(key);
     if (!b) {
       const kit = new Kit();
-      const runtime = def.build(kit) ?? {};
+      let runtime: StageRuntime = {};
+      try {
+        runtime = def.build(kit) ?? {};
+      } catch (e) {
+        // Keep what was drawn. Trying again every frame would stop the rest of the route from loading.
+        console.error(`Stage ${def.id} failed to build`, e);
+      }
       kit.root.visible = false;
       this.scene.add(kit.root);
       b = { kit, runtime, ready: this.offscreen, shown: this.offscreen ? 1 : 0 };

@@ -9,7 +9,7 @@ const RESIST = '#c9527a';
 const NITRIDE = '#7fd8a8';
 
 /** The order a factory of the time followed for one flat transistor. Cleaning, measuring and printing steps are left out. */
-function recipe(slot: Slot): Recipe & { x: number; back: number } {
+function recipe(slot: Slot): Recipe & { x: number; back: number; wafer: [floor: number, top: number] } {
   const { node } = slot;
   const d = dims(node);
   const { f, L, G, SP } = d;
@@ -71,9 +71,11 @@ function recipe(slot: Slot): Recipe & { x: number; back: number } {
   const m1 = step('Add the wires', f.metal === 'copper' ? `Grooves are cut into another layer of glass and filled with copper. This process stacks about ${f.stack.length} layers of wiring.` : `Aluminium covers the wafer and is cut into wires. This process has ${f.stack.length === 1 ? 'a single layer' : `${f.stack.length} layers`} of them.`, 'rain');
 
   // ---- the silicon ----
-  const lower = Math.max(d.iso, d.junction) * 1.02;
-  const floor = -Math.max(lower * 1.3, G * 0.24);
-  add(solid, INK.body, [-X, X, floor, -lower], -9);
+  // A deep trench runs out of the bottom of the picture.
+  const buried = !grown && d.iso > d.cut;
+  const lower = buried ? d.cut : Math.max(d.iso, d.junction) * 1.02;
+  const floor = buried ? -lower : -Math.max(lower * 1.3, G * 0.24);
+  if (!buried) add(solid, INK.body, [-X, X, floor, -lower], -9);
   add(solid, INK.body, [-d.edge, d.edge, -lower, 0], -9);
   if (grown) {
     const [lo, hi] = [-d.iso * 0.55, d.iso * 0.45];
@@ -128,7 +130,7 @@ function recipe(slot: Slot): Recipe & { x: number; back: number } {
   pair(solid, plug, [c0, c1, 0, d.m0, back * 0.7, back * 0.12], holes, { grow: UP });
   const wire = f.metal === 'copper' ? INK.copper : INK.aluminium;
   pair(solid, wire, [G / 2 - half * 1.5, X, d.m0, d.m1, back, back * 0.04], m1);
-  return { steps, solid, glass, top: d.m1, x: X, back };
+  return { steps, solid, glass, top: d.m1, x: X, back, wafer: buried ? [floor, -d.junction * 1.1] : [floor, -lower] };
 }
 
 /** A flat transistor going up layer by layer, in the order factories of its time did it. */
@@ -152,7 +154,7 @@ export const makeFlatFab = (slot: Slot): StageDef => {
     backdrop: ['#6a5212', '#1c1303'],
     story: `Every transistor on the chip is made at the same moment, layer by layer, across the whole wafer. Here is one ${logic === 'nmos' ? 'n-type' : 'p-type'} transistor, cut through the middle, in ${r.steps.length} steps typical of ${node.label} factories.${stretch > 1 ? ` Heights are stretched ${stretch} times.` : ''}`,
     facts: [['Gate length', `about ${len(node.gateLength)}`]],
-    parts: [{ id: 'block', name: 'Wafer', boxes: [[0, -Math.max(d.iso, d.junction) * 1.2, r.back / 2, r.x * 2, Math.max(d.iso, d.junction) * 0.4, -r.back]], note: 'The silicon everything is built on. The rest of it, about half a millimetre, is there for strength.' }],
+    parts: [{ id: 'block', name: 'Wafer', boxes: [[0, (r.wafer[0] + r.wafer[1]) / 2, r.back / 2, r.x * (d.iso > d.cut ? 1 : 2), r.wafer[1] - r.wafer[0], -r.back]], note: 'The silicon everything is built on. The rest of it, about half a millimetre, is there for strength.' }],
     build: (kit) => playSteps(kit, r),
   };
 };

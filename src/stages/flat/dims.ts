@@ -23,6 +23,8 @@ export function dims(node: Node) {
     /** The shallow part that reaches under the spacer. */
     tip: (f.spacer ? f.junction * 0.35 : f.junction) * v,
     iso: f.isolationDepth * v,
+    /** How far down small transistors are drawn. Their isolation goes deeper than the view has room for. */
+    cut: Math.max(G * 0.5, f.junction * v * 1.5),
     /** Bottom and top of the first metal. */
     m0: f.gateH * 2.1 * v,
     m1: (f.gateH * 2.1 + Math.min(f.stack[0][1], f.gateH * 2.2)) * v,
