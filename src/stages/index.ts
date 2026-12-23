@@ -8,12 +8,14 @@ import { CHIPS } from './chips';
 import { i4004 } from './i4004';
 import { NODES } from './nodes';
 import { chipRoute, descend } from './route';
+import { wafer } from './wafer';
 import { WAFER_DOOR, waferCores } from './wafer-cores';
 import { waferDie } from './wafer-die';
 
 const all: StageDef[] = [
   archive,
   bench,
+  wafer,
   ...CHIPS.flatMap((c) => chipRoute(c, [c.at[0], DIE_TOP, c.at[1]] as Vec3)),
   waferDie, waferCores, ...descend('wse-3', waferCores.id, WAFER_DOOR, NODES.n5),
   i4004, ...descend('i4004', 'i4004', [-0.98, 0.012, -0.5], NODES.p10000, 'wires'),

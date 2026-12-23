@@ -160,3 +160,17 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 | Wire width | Half the tightest spacing of the process |
 | Stretched heights on old processes | Chosen so that a wire is at least 0.35 of the spacing tall, rounded to a whole number |
 | Acid until 3 µm, gas after; tungsten plugs and polishing from 800 nm | Typical, not tied to a particular factory |
+
+## From sand to chips
+
+| Shown | Source or arithmetic |
+|---|---|
+| Silicon pure to about one atom in a billion | 99.9999999%, [Wikipedia](https://en.wikipedia.org/wiki/Wafer_(electronics)) |
+| Melted at more than 1,400 °C, blocks up to 2 m long, seed drawn up while turning | [Wikipedia](https://en.wikipedia.org/wiki/Czochralski_method) gives 1,425 °C in the crucible. The block is drawn 21 cm long |
+| Rises a few centimetres an hour | [MKS](https://www.mks.com/n/crystal-silicon-wafer-manufacturing) |
+| Wafers 0.775 mm thick; 25 mm in 1960, 300 mm since about 2000; wire saw; smooth to 0.1 or 0.2 nm | [Wikipedia](https://en.wikipedia.org/wiki/Wafer_(electronics)), whose table says 1999 and whose text says 2000 |
+| Printed patch 26 × 33 mm; up to 200 wafers an hour, or 18 s each | [Wikipedia](https://en.wikipedia.org/wiki/Extreme_ultraviolet_lithography); 3600 / 200 |
+| Three months, dozens of rounds, hundreds of steps | 11 to 13 weeks and over 300 steps, [Wikipedia](https://en.wikipedia.org/wiki/Semiconductor_device_fabrication); up to 50 printing rounds, [Wikipedia](https://en.wikipedia.org/wiki/Photolithography) |
+| Chips that fit | Counted by `wafer-plan.ts`: whole squares inside a 3 mm rim, 0.1 mm apart, on a grid centred on a patch. The rim and the lane are typical values. A 10 mm chip gives fewer than the 640 in Wikipedia's table, which counts by area with an allowance for the edge |
+| Chips that work | 71 flaws at fixed random places: 707 cm² × 0.1 per cm². The rate is an assumption, about right for a mature modern factory. Every flaw is taken to be fatal |
+| Pencil 19 cm × 7 mm | A standard new pencil |

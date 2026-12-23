@@ -29,6 +29,7 @@ To change records, edit `scripts/catalogue/fixes.json` or the extractors and reb
 - `floorplan.ts` lays out the die, one `Plan` per kind and era. `inside.ts` draws what is inside a block.
 - `package.ts` draws flip-chip packages, `package-wired.ts` the older ones with bond wires.
 - `floors.ts` is the full stack of layers for a process, beside the logic gates. `wires.ts` shows only the lower floors.
+- `wafer.ts` follows a wafer from crystal to loose chips, off the big table. `wafer-plan.ts` works out which chips fit and which fail.
 - `print.ts` shows one floor of wiring being made, by filling grooves (copper) or cutting a sheet (aluminium). It and both transistor build-ups play through `playSteps` in `fab.ts`.
 - `program.ts` is the six-instruction program that `core.ts` acts out. It has no drawing code, so tests run it alone.
 - `adder.ts` simulates eight one-bit adders gate by gate. Signals live in a `uniformArray`, indexed by instance.
