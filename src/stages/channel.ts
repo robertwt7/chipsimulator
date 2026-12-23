@@ -39,7 +39,17 @@ export const makeChannel = (slot: Slot): StageDef => {
   ],
   build(kit) {
     type Ball = { p: Vec3; r: number; c: string };
-    kit.balls(siliconSites(X, T, Z, fin ? 'fin' : 'sheet').map(({ p, b }) => ({ p, r: 0.105, c: b ? '#6fa2ff' : '#8fb8ff' })), { detail: 2, metal: 0.25, jitter: 0.008 });
+    // Flat sprites lit like spheres: thousands of real ones would cost two million triangles.
+    const draw = (list: Ball[], jitter: number) => {
+      const at = new Float32Array(list.length * 4);
+      const tint = new Uint8Array(list.length * 4);
+      list.forEach(({ p, r, c }, i) => {
+        at.set([...p, r], i * 4);
+        tint.set([1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)).concat(kit.rand() * 255), i * 4);
+      });
+      kit.atoms(at, tint, { jitter });
+    };
+    draw(siliconSites(X, T, Z, fin ? 'fin' : 'sheet').map(({ p, b }) => ({ p, r: 0.105, c: b ? '#6fa2ff' : '#8fb8ff' })), 0.008);
 
     // Amorphous layers: random packing with a minimum gap (dart throwing).
     const pack = (y0: number, h: number, count: number, gap: number, pick: () => { r: number; c: string }): Ball[] => {
@@ -74,8 +84,8 @@ export const makeChannel = (slot: Slot): StageDef => {
         for (let j = 0; j < 5; j++)
           for (let k = 0; k * a < Z; k++) metal.push({ p: [i * a - X / 2 + a / 2, at(IL + HK + 0.12, 4 * a) + j * a, k * a - Z / 2 + a / 2], r: (i + j + k) % 2 ? 0.1 : 0.07, c: (i + j + k) % 2 ? '#c9a5e8' : '#7566c0' });
     }
-    kit.balls(amorphous, { detail: 2, jitter: 0.008 });
-    kit.balls(metal, { detail: 2, metal: 0.7, jitter: 0.006 });
+    draw(amorphous, 0.008);
+    draw(metal, 0.006);
     kit.dimension([-X / 2 - 0.7, -node.nm / 2, Z / 2], [-X / 2 - 0.7, node.nm / 2, Z / 2], 0.035);
     kit.companion(() => dna(kit, [5.1, 0, 0], 10, 'y'));
   },
