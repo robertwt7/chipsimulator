@@ -17,7 +17,7 @@ export type Plan =
   | { kind: 'cpu'; big: number; small: number; simple?: boolean }
   | { kind: 'gpu'; cols: number; rows: number; old?: boolean }
   /** Processors and controllers before about 1989: no caches, one block of everything. */
-  | { kind: 'early'; role: 'cpu' | 'video' | 'radio' | 'sound' | 'support'; voice?: boolean }
+  | { kind: 'early'; role: 'cpu' | 'video' | 'radio' | 'sound' | 'support'; work?: 'voice' | 'sprites' }
   /** One processor with caches, drawn block by block. */
   | { kind: 'classic'; l2: boolean }
   | { kind: 'mesh'; cores: number }
@@ -45,7 +45,7 @@ export interface Layout {
   /** First box of this block is the way in. */
   door: string;
   /** What the way in opens onto. Null goes straight to the logic. */
-  inner: 'cpu' | 'gpu' | 'voice' | Sheet | null;
+  inner: 'cpu' | 'gpu' | 'voice' | 'sprites' | Sheet | null;
   /** A second way in, through the first box of this block. */
   side?: string;
 }
@@ -228,9 +228,9 @@ export function layout(chip: Chip): Layout {
     }[p.role];
     return {
       door: 'alu',
-      inner: p.voice ? 'voice' : null,
+      inner: p.work ?? null,
       blocks: [
-        { id: 'alu', kind: 'big', name: T[2], note: T[3], boxes: at(0.07, 0.52, 0.48, 0.93) },
+        { id: 'alu', kind: 'big', name: T[2], note: p.work === 'sprites' ? 'Lays moving figures over a background, one dot at a time, just as the television needs them.' : T[3], boxes: at(0.07, 0.52, 0.48, 0.93) },
         { id: 'reg', kind: 'cache', name: T[0], note: T[1], boxes: at(0.07, 0.07, 0.4, 0.5) },
         { id: 'ctl', kind: 'small', name: T[4], note: T[5], boxes: at(0.5, 0.42, 0.93, 0.8) },
         { id: 'addr', kind: 'media', name: T[6], note: T[7], boxes: at(0.42, 0.07, 0.68, 0.4) },

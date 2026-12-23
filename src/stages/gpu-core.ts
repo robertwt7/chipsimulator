@@ -2,7 +2,8 @@ import { dieShade, tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { Box, StageDef, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
-import { Picture, picturePart } from './picture/picture';
+import { Picture } from './picture/picture';
+import { picturePart } from './picture/screen';
 import { item, slab } from './shared';
 
 function blocks(w: number, d: number) {

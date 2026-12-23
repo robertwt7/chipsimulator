@@ -106,11 +106,11 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), f: Math.max(17, e.nm), layers: layersOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
   if (e.circuit) return { kind: 'bipolar', circuit: e.circuit };
   if (e.kind === 'fpga') return { kind: 'fpga' };
-  if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind, voice: /^SID/.test(e.name) };
+  if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind, work: /^SID/.test(e.name) ? 'voice' : undefined };
   if (e.kind === 'mcu') return { kind: 'mcu', cores: clamp(e.big ?? 1, 1, 2), flash: e.flash ?? true, analog: !/8048|8051|PIC16|AT90S8515/.test(e.name) };
   if (e.kind === 'ai') return { kind: 'tiles', cols: Math.max(2, Math.round(w / 2.6)), rows: Math.max(2, Math.round(d / 2.6)) };
   if (e.kind === 'gpu') {
-    if (e.year < 1995 && (e.tr ?? 0) < 1e6) return { kind: 'early', role: 'video' };
+    if (e.year < 1995 && (e.tr ?? 0) < 1e6) return { kind: 'early', role: 'video', work: /TIA|TMS9918|VIC-II|YM7101/.test(e.name) ? 'sprites' : undefined };
     if (e.year < 2006) return { kind: 'pipeline', pipes: e.units && e.units <= 24 ? e.units : clamp(Math.round((w * d) / 40), 1, 8) };
     const n = e.units && e.units >= 2 && e.units <= 200 ? e.units : clamp(Math.round((w * d) / 5), 2, 160);
     // Tiles come in two halves, so rows are even.

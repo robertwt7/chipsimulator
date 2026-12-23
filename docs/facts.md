@@ -353,3 +353,13 @@ Groq LPU: 14 nm, 25 × 29 mm = 725 mm² ([Wikipedia](https://en.wikipedia.org/wi
 The cube is really worked out in the page the way a graphics chip does it: corners first, then blocks of pixels, then a colour for each pixel. The numbers of triangles, blocks and rounds are counted from that. The picture is 64 × 40 pixels, and a block is 8 × 4, one pixel for each of a group's 32 lanes.
 
 Simplified: a real core shades blocks of many triangles at once, keeps thousands of pixels waiting on memory, and takes far less than a millionth of a second over what is shown here in half a second. The pipeline of an older chip is drawn finishing 45 pixels a second.
+
+## Racing the beam
+
+| Figure | Value | Source |
+|---|---|---|
+| One line on an American TV | 1 ÷ 15,734 a second = 63.6 millionths of a second, "about 64" | [NTSC](https://en.wikipedia.org/wiki/NTSC); worked out |
+| Figures and background made for every line from registers | the TIA had two players, two missiles, a ball and a playfield | [Television Interface Adaptor](https://en.wikipedia.org/wiki/Television_Interface_Adaptor) |
+| Figures of 8 × 8 dots, one byte a row | TMS9918 | [Texas Instruments TMS9918](https://en.wikipedia.org/wiki/Texas_Instruments_TMS9918) |
+
+One stage stands for the TIA, TMS9918, VIC-II and YM7101, which differ a great deal in detail. The screen is 64 × 40 dots, with one figure and one colour a row. The page says it is simplified. The figure and the background are ours.

@@ -1,30 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { type Kit, tsl as t } from '../../engine/kit';
-import type { Box, ChoiceControl, Control, Part, ToggleControl, Vec3 } from '../../engine/types';
+import type { ChoiceControl, Control, ToggleControl, Vec3 } from '../../engine/types';
 import { BACK, busyTiles, colour, corner, HIGH, place, TILE_H, TILE_W, type Triangle, WIDE } from './raster';
+import { Screen } from './screen';
 
 const LANES = TILE_W * TILE_H;
 /** Seconds on screen for one round of work, which takes a real core well under a millionth of one. */
 const ROUND = 0.45;
 const GROUP: Vec3[] = [[95, 220, 160], [255, 200, 90], [120, 170, 255], [255, 125, 170]];
-const TILT = 0.62;
-/** Narrow blocks get a picture wider than themselves, or it would be too small to see. */
-const frame = (w: number, d: number) => {
-  const wide = Math.max(w * 0.62, d * 0.42);
-  return { w: wide, h: (wide * HIGH) / WIDE };
-};
-
-/** The picture stands behind the core, leaning back towards the eye. */
-export function pictureBox(w: number, d: number): Box {
-  const f = frame(w, d);
-  const [up, deep] = [f.h * Math.cos(TILT), f.h * Math.sin(TILT)];
-  return [0, up / 2, -d / 2 - f.w * 0.06 - deep / 2, f.w, up, deep];
-}
-export const picturePart = (w: number, d: number): Part => ({
-  id: 'picture', name: 'The picture', boxes: [pictureBox(w, d)],
-  note: 'Not part of the chip. It stands here so that you can see what all the arithmetic is for. The finished colours really go to memory, and from there to a screen.',
-});
-
 /** Pixels a pipeline finishes in a second on screen. */
 const STREAM = 45;
 
@@ -33,9 +16,8 @@ export class Picture {
   readonly controls: Control[];
   private lanes: THREE.Vector4[];
   private live: any;
-  private pixels = new Uint8Array(WIDE * HIGH * 4);
   private owner = new Int8Array(WIDE * HIGH).fill(-1);
-  private texture: THREE.DataTexture;
+  private screen: Screen;
   private angle = 0.7;
   private list: Triangle[] = [];
   private queue: number[] = [];
@@ -50,16 +32,7 @@ export class Picture {
   constructor(kit: Kit, w: number, d: number, private groups: number) {
     this.lanes = Array.from({ length: Math.max(1, groups) * LANES }, () => new THREE.Vector4());
     this.live = t.uniformArray(this.lanes, 'vec4');
-    this.texture = new THREE.DataTexture(this.pixels, WIDE, HIGH);
-    this.texture.colorSpace = THREE.SRGBColorSpace;
-    const [x, y, z] = pictureBox(w, d);
-    const f = frame(w, d);
-    const uv = t.vec2(t.positionGeometry.x.div(f.w).add(0.5), t.float(0.5).sub(t.positionGeometry.y.div(f.h)));
-    const front = t.step(0.5, t.normalGeometry.z);
-    const image = t.texture(this.texture, uv).rgb;
-    const board = kit.mesh(new THREE.BoxGeometry(f.w, f.h, f.w * 0.02), { color: '#101418', rough: 0.9, shade: (b) => t.mix(b, image.mul(0.25), front), glow: image.mul(front).mul(0.75) }, [x, y, z]);
-    board.rotation.x = -TILT;
-
+    this.screen = new Screen(kit, w, d);
     this.all = {
       id: 'lanes', kind: 'toggle', label: 'Use every lane', value: groups > 0,
       set: (v) => { this.all.value = v; this.begin(); },
@@ -94,20 +67,15 @@ export class Picture {
     this.clock = this.count = this.single = 0;
     this.work = [];
     this.owner.fill(-1);
-    for (let i = 0; i < WIDE * HIGH; i++) this.dot(i, BACK);
+    for (let i = 0; i < WIDE * HIGH; i++) this.screen.dot(i, BACK);
     // Edges only: where the corners have been put.
     for (const { at } of this.list)
       at.forEach((a, k) => {
         const b = at[(k + 1) % 3];
         const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.5);
-        for (let q = 0; q <= n; q++) this.dot(Math.floor(a[1] + ((b[1] - a[1]) * q) / n) * WIDE + Math.floor(a[0] + ((b[0] - a[0]) * q) / n), [190, 215, 255]);
+        for (let q = 0; q <= n; q++) this.screen.dot(Math.floor(a[1] + ((b[1] - a[1]) * q) / n) * WIDE + Math.floor(a[0] + ((b[0] - a[0]) * q) / n), [190, 215, 255]);
       });
     this.dim(0);
-  }
-  private dot(i: number, [r, g, b]: Vec3) {
-    if (i < 0 || i >= WIDE * HIGH) return;
-    this.pixels.set([r, g, b, 255], i * 4);
-    this.texture.needsUpdate = true;
   }
   private dim(level: number) {
     this.lanes.forEach((v) => (v.w = level));
@@ -117,7 +85,7 @@ export class Picture {
     const g = GROUP[Math.max(0, this.owner[i]) % GROUP.length];
     // The cube lies between 3.3 and 6.7 from the eye. Nearer is lighter.
     const far = near ? Math.max(0.08, Math.min(1, (near - 1 / 6.7) / (1 / 3.3 - 1 / 6.7))) : 0;
-    this.dot(i, this.show.value === 0 ? rgb : this.show.value === 1 ? [255 * far, 245 * far, 215 * far] : (g.map((c, k) => c * 0.6 + rgb[k] * 0.4) as Vec3));
+    this.screen.dot(i, this.show.value === 0 ? rgb : this.show.value === 1 ? [255 * far, 245 * far, 215 * far] : (g.map((c, k) => c * 0.6 + rgb[k] * 0.4) as Vec3));
   }
   private repaint() {
     for (let i = 0; i < WIDE * HIGH; i++) if (this.owner[i] >= 0) this.paint(i);
@@ -174,11 +142,11 @@ export class Picture {
     this.clock = 0;
     if (this.phase === 'corners') {
       this.phase = 'blocks';
-      for (let i = 0; i < WIDE * HIGH; i++) this.dot(i, BACK);
+      for (let i = 0; i < WIDE * HIGH; i++) this.screen.dot(i, BACK);
       for (const k of this.queue) {
         const [x0, y0] = corner(k);
         const odd = ((k % 8) + Math.floor(k / 8)) % 2;
-        for (let i = 0; i < LANES; i++) this.dot((y0 + Math.floor(i / TILE_W)) * WIDE + x0 + (i % TILE_W), odd ? [62, 78, 122] : [76, 94, 142]);
+        for (let i = 0; i < LANES; i++) this.screen.dot((y0 + Math.floor(i / TILE_W)) * WIDE + x0 + (i % TILE_W), odd ? [62, 78, 122] : [76, 94, 142]);
       }
     } else if (this.phase === 'blocks') {
       this.phase = 'colour';
