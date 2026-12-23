@@ -1,10 +1,10 @@
 # Chip Descent
 
-One continuous zoom from a bench of real chips (0.72 m view) to a silicon atom (0.56 nm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
+One continuous zoom from a table of 1,350 chips (1.8 m view), through a bench of the best known (0.72 m), to a silicon atom (0.56 nm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
 
 ## Mental model
 
-- A **stage** is one scale of the world: data plus a `build(kit)` function, one file each in `src/stages/`. Stages form a tree through `parent`. `bench` is the root; `mainChild` is where scrolling goes by default.
+- A **stage** is one scale of the world: data plus a `build(kit)` function, one file each in `src/stages/`. Stages form a tree through `parent`. `archive` is the root and `bench` is where a visit starts; `mainChild` is where scrolling goes by default.
 - A **part** is something in a stage a visitor can click. Its `boxes` are the only hit-test geometry; meshes are never raycast. A part with `enter` is the **door** to a child stage.
 - A **companion** is a familiar object at true scale (hair, blood cell, DNA), built inside `kit.companion()` and hidden by the "Familiar objects" switch.
 
@@ -20,13 +20,23 @@ Stages are authored in natural units (`unit` = metres per local unit, `size` = f
 
 Crossfades come from the size ratio between neighbouring stages. A stage is gone by the time its child is framed, unless it sets `linger` (flat stages that stay underfoot).
 
-## Adding a chip
+## The catalogue
 
-Add an entry to `CHIPS` in `src/stages/chips.ts` (die sizes in mm, a place on its row's mat, a `node`, a `plan`) and its figures to `docs/facts.md`. The bench, menu, route and tests follow. A new process generation is an entry in `NODES`; `kind` picks nanosheets or fins.
+`src/catalogue/data.json` holds the records and `src/catalogue/index.ts` turns one into a `Chip`: its shape, package, floorplan and process. Routes are made on demand, so `registry.get(id)` works for any chip but `registry.values()` lists only hand-made stages. `showcase()` in `src/stages/index.ts` picks chips that between them use every process, floorplan and package; the tests build all of their scenes.
+
+To change records, edit `scripts/catalogue/fixes.json` or the extractors and rebuild (`fetch.py`, then `build.py`). Never edit `data.json`. A filled-in value must set `guess`, and the page must say it was not published.
+
+- `floorplan.ts` lays out the die, one `Plan` per kind and era. `inside.ts` draws what is inside a block.
+- `package.ts` draws flip-chip packages, `package-wired.ts` the older ones with bond wires.
+- `flat/` holds the stages for processes before FinFETs. `flat.stretch` exaggerates heights, and the page says so.
+
+## Adding a chip to the bench
+
+Add an entry to `CHIPS` in `src/stages/chips.ts` (die sizes in mm, a place on its row's mat, a `node`, a `plan`) and its figures to `docs/facts.md`. The bench, menu, route and tests follow. A new process generation is an entry in `NODES`; `kind` picks nanosheets, fins or flat transistors. `nodeFor()` maps a published process to the nearest entry.
 
 ## Loading
 
-Only the opening stage compiles before the page appears. `Engine.warm()` then compiles the aimed route one stage at a time with `compileAsync`, and a stage stays hidden until it is ready. Keep `build` functions under about 50 ms, since they run on the main thread mid-session.
+Only the opening stage compiles before the page appears. The engine keeps about 40 built scenes and frees the oldest. `Engine.warm()` then compiles the aimed route one stage at a time with `compileAsync`, and a stage stays hidden until it is ready. Keep `build` functions under about 50 ms, since they run on the main thread mid-session.
 
 ## Adding a stage
 

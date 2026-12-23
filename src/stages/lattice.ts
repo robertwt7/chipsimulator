@@ -33,7 +33,7 @@ export const makeLattice = (slot: Slot): StageDef => {
   mainChild: `${slot.chip}/atom`,
   story:
     'Every silicon atom holds hands with four others, and this cube repeats millions of times across a chip without a mistake. Pure silicon barely conducts. Swap one atom for phosphorus, which has one more electron, and that spare electron is free to move. That swap, called doping, is what makes silicon useful.',
-  facts: [['Cube edge', '0.543 nm'], ['Bond length', '0.235 nm'], [`Cubes across ${slot.node.nm} nm`, `about ${(slot.node.nm / A).toFixed(1)}`]],
+  facts: [['Cube edge', '0.543 nm'], ['Bond length', '0.235 nm'], [`Cubes across ${slot.node.nm} nm`, `about ${(+(slot.node.nm / A).toPrecision(2)).toLocaleString('en-US')}`]],
   parts: [
     { id: 'atom', name: 'Silicon atom', enter: `${slot.chip}/atom`, boxes: [[...atomSite(lie), 0.13, 0.13, 0.13]], note: 'The last thing to zoom into. A transistor cannot be made from less than whole atoms.' },
     { id: 'dopant', name: 'Swap this atom', toggles: 'dope', boxes: [[...SITE, 0.14, 0.14, 0.14]], note: 'Click to replace it with phosphorus. In a heavily doped source or drain, a few atoms in every hundred are swapped.' },

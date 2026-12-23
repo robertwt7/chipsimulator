@@ -29,6 +29,57 @@ Checked December 2026. "Representative" means a rounded value typical of the cla
 
 Standard reference values, not looked up again: H100 (814 mm², 80 billion transistors, 4N), RTX 3080 (628 mm², 28.3 billion, Samsung 8 nm), Apple M1 (119 mm², 16 billion, 5 nm), reticle 26 × 33 mm, silicon lattice 0.5431 nm, bond 0.235 nm, 50 atoms/nm³, B-DNA 2 nm wide with a 3.4 nm turn, red blood cell 7.5 µm, hair about 80 µm, coronavirus about 100 nm, EUV 13.5 nm, bank card 85.6 × 54 mm.
 
+## Processes
+
+One entry in `src/stages/nodes.ts` per row. SRAM is one bit in µm², pitches in nm.
+
+| Process | Figures | Source |
+| --- | --- | --- |
+| Intel 18A | gate pitch 50, M0 pitch 32, cell height 160 and 180, SRAM 0.021, four ribbons, power from the back | [Tom's Hardware](https://www.tomshardware.com/tech-industry/semiconductors/intel-details-18a-process-technology-boosts-performance-by-25-percent-or-lowers-power-consumption-by-36-percent), [Intel](https://www.intel.com/content/www/us/en/foundry/process/18a.html) |
+| TSMC 7 and 10 nm | fin pitch 30 / 36, fin height 52 / 42, gate pitch 57 / 66, metal 40 / 42, SRAM 0.027 at 7 nm | [WikiChip Fuse](https://fuse.wikichip.org/?p=2408), [WikiChip N7](https://en.wikichip.org/wiki/N7) |
+| 16 nm | gate pitch 90, metal 64 | [WikiChip](https://en.wikichip.org/wiki/16_nm), [SemiWiki](https://semiwiki.com/semiconductor-manufacturers/tsmc/1789-16nm-finfet-versus-20nm-planar/) |
+| Intel 22 and 14 nm | fin pitch 60 / 42, gate pitch 90 / 70, metal 80 / 52, fin height 34 / 42, SRAM 0.0588 at 14 nm | [Intel, 2014](https://people.eecs.berkeley.edu/~pister/147fa21/Resources/Intel14nm2014idf.pdf), [WikiChip](https://en.wikichip.org/wiki/14_nm_lithography_process) |
+| 28 and 20 nm | gate pitch 114 / 90, metal 90 / 64 | [SemiWiki](https://semiwiki.com/semiconductor-manufacturers/tsmc/1789-16nm-finfet-versus-20nm-planar/) |
+| 32 nm | gate pitch 112.5, gate 30, metals 112.5 to 566.5, trench 200 deep, SRAM 0.171 | [Intel, IEDM 2008](https://www.eet.bme.hu/~mizsei/Nanoelektronika,%20nanotechnol%c3%b3gia/Nanoelektronika/Intel_32nm/IEDM_2008_32nm_paper.pdf) |
+| 45 nm | gate 35, gate pitch 160, metal 160, hafnium oxide worth 1.0 nm of glass | [UCSB lecture](https://www.ece.ucsb.edu/bears/class/ece124d/HiKMG_pres.pdf), [WikiChip](https://en.wikichip.org/wiki/45_nm) |
+| 65 nm | gate 35, oxide 1.2, gate pitch 220, SRAM 0.57 | [Intel, 2004](https://www.intel.com/pressroom/archive/releases/2004/20040830net.htm) |
+| 90 nm | gate 45 to 50, oxide 1.2, strained silicon, seven copper layers, SRAM 1.0 | [IEEE](https://ieeexplore.ieee.org/abstract/document/1175779) |
+| 130 nm | gate 60, oxide 1.5, gate pitch 319, six copper layers 293 to 1143, SRAM 2.0 | [Intel Technology Journal, 2002](https://www.intel.com/content/dam/www/public/us/en/documents/research/2002-vol06-iss-2-intel-technology-journal.pdf) |
+| 250 and 350 nm | oxide 4.1 / 6.0, metals from 640 / 880, SRAM 10.3 / about 20 | [Intel Technology Journal, 1998](https://www.intel.com/content/dam/www/public/us/en/documents/research/1998-vol02-iss-3-intel-technology-journal.pdf) |
+| 1.5, 2 and 3 µm | HMOS III, II and I: oxide 25 / 40 / 70 nm, metal pitch 6.4 / 8 / 11 µm, one metal layer | [Ken Shirriff](https://www.righto.com/2020/06/die-shrink-how-intel-scaled-down-8086.html) |
+
+Transistor density for 90 nm and below comes from [Wikipedia's table](https://en.wikipedia.org/wiki/Transistor_count). Copper replaced aluminium from 1998 and high-k gates arrived in 2007 with 45 nm; the first FinFET product was Intel's 22 nm chip in 2012.
+
+**Representative, not checked against a source:** everything for 180 and 500 nm, 800 nm, 1 µm, 6 µm and 10 µm; the row heights of all flat processes; the 4004's 100 nm oxide and 15 V supply; SRAM cells for Intel 22 nm (0.092), 10 nm (0.042) and Samsung 3 nm; the depth of the source and drain; the number of steps in each build animation. Heights in stages marked "stretched" are multiplied as stated there.
+
+## The catalogue
+
+`src/catalogue/data.json` is built by `scripts/catalogue` from Wikipedia list articles, read in December 2026 and used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The sources are [Transistor count](https://en.wikipedia.org/wiki/Transistor_count), [Microprocessor chronology](https://en.wikipedia.org/wiki/Microprocessor_chronology), [Exynos](https://en.wikipedia.org/wiki/Exynos), [Xeon](https://en.wikipedia.org/wiki/Xeon), [HiSilicon](https://en.wikipedia.org/wiki/HiSilicon), [Apple silicon](https://en.wikipedia.org/wiki/Apple_silicon) and the lists of [Qualcomm](https://en.wikipedia.org/wiki/List_of_Qualcomm_Snapdragon_systems_on_chips), [MediaTek](https://en.wikipedia.org/wiki/List_of_MediaTek_systems_on_chips), [Nvidia](https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units) and [AMD](https://en.wikipedia.org/wiki/List_of_AMD_graphics_processing_units) chips. Each record names its article in `src`. Corrections are in `fixes.json`.
+
+It is not every chip ever made. It holds the chips those articles list, and is thin on analogue parts, microcontrollers and memory.
+
+About a third of the records have a published area. The rest are filled in, and `guess` says how:
+
+| Letter | What was missing | What is used |
+| --- | --- | --- |
+| `n` | process | the median of chips from the same year, one year either side |
+| `t` | area | transistor count divided by the median density of similar chips |
+| `a` | area | the median of similar chips from nearby years, less 40% for cheaper phone chips |
+
+Estimated areas are held to 50 mm² before 1985, 110 mm² before 1990, 200 mm² for memory and 780 mm² otherwise. The page prints "not published" beside every filled value. A die's shape, package and floorplan are typical of its kind and year. When a graphics chip's unit count is unknown, the number drawn comes from its area. Published areas over 858 mm² are drawn as several equal dies, because that is the most one exposure can print.
+
+## Packages and materials
+
+| Figure | Source |
+| --- | --- |
+| Ryzen 7000 lid 3.42 mm above the die's level | [Igor's Lab](https://www.igorslab.de/en/amd-ryzen-7000-heatspreader-and-cooling-analysis-temperatures-hotspots-and-problems/1/) |
+| Solder bumps 70 to 80 µm, 130 to 150 µm apart | US patent 8957516 |
+| HBM4 stack 775 µm tall, about 12.8 × 11 mm, over 20,000 vertical wires | [ServeTheHome](https://www.servethehome.com/sk-hynix-hbm-packaging-at-hot-chips-2026/) |
+| Sacrificial layers about 30% germanium | [PMC9920338](https://pmc.ncbi.nlm.nih.gov/articles/PMC9920338) |
+| Inner spacer about 5 nm | [MDPI](https://mdpi.com/2079-4991/14/11/928) |
+
+Representative: dies about half a millimetre thick, bond wires 25 µm, pins 2.54 mm apart, build-up layers 0.03 to 0.04 mm, about one loose bond per 100,000 atoms where glass meets silicon, doping of one atom in 100 to 1,000 in the source and drain.
+
 ## Representative
 
 TSMC does not publish these for N2, so the interface says "about": gate pitch 48 nm, gate length 14 nm, sheet thickness 5 nm, three sheets, oxide 0.8 + 1.7 nm, tightest metal 24 nm, cell height 150 nm, supply 0.7 V, switching time of picoseconds. IBM reported 12 nm gates in its [2 nm test chip](https://researchweb.draco.res.ibm.com/blog/2-nm-chip).
@@ -54,6 +105,8 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 | Light in one 4 GHz tick: 7.5 cm | c × 0.25 ns |
 | Atomic layers in a length | length / (0.5431 / 4 nm) |
 | Atoms under a gate | gate length × sheet width (30 nm) or fin height (50 nm) × thickness × 50 per nm³ |
+| Atoms along a gate | length / 0.192 nm, the row spacing along the channel (0.5431 / 2√2) |
+| Transistors on a 10 µm square | 313 per µm² × (a tenth of the gate)² |
 | Bench to atom, a billion | 215 mm / 0.235 nm |
 | Nucleus 75,000 × smaller than the view | 560 pm / about 7.5 fm |
 | Transistor on/off current | Smooth textbook model in `src/engine/fet.ts` |

@@ -48,7 +48,9 @@ export class Footer {
     set(this.len, formatLength(len));
     const big = (BIG_CHIP / mpp) * CSS_PX;
     set(this.analogy, big < 0.5 ? 'The wafer-scale chip is close to life size here.' : `Magnified this much, the wafer-scale chip would be ${formatLength(big, 2)} wide.`);
-    set(this.down, e.next ? `Zoom into ${e.next.short}` : 'Zoom in');
+    // From the bench or the big table, name the chip. Its first stage is just called "Package".
+    const door = e.next && !e.current.def.id.includes('/') && e.next.id.endsWith('/package') ? e.current.def.parts.find((p) => p.enter === e.next!.id)?.name : undefined;
+    set(this.down, e.next ? `Zoom into ${door ?? e.next.short}` : 'Zoom in');
     set(this.gpu, this.gpuLine());
     set(this.tour, e.touring ? 'Stop' : 'Play the descent');
     this.compare.setAttribute('aria-pressed', String(e.compare));
