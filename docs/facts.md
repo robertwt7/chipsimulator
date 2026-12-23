@@ -320,6 +320,10 @@ Almost none of their die sizes are published there. Those are marked as typical 
 
 Simplified: the loudness curve is a smooth one with times we chose, the filter is left out, and the arrangement on the silicon is ours.
 
+## The wiring close up
+
+It shows the lowest floors of the stack listed under the layers of a chip, up to a height of about 1.1 µm, with the same spacings and thicknesses. Older flat processes show all of theirs.
+
 ## Picking out one element
 
 Counts and shares are not quoted from anywhere: the page counts the atoms it drew. They depend on where the slice is cut, and say nothing about a whole chip. What each element is for restates the sections on the transistor, the older processes and the mask.

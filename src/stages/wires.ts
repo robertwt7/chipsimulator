@@ -2,6 +2,7 @@ import { tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { Box, StageDef, Vec3 } from '../engine/types';
 import { familiar } from './familiar';
+import { CONTACT, gateHeight, wiringOf } from './floors';
 import type { Node, Slot } from './nodes';
 import { printShape } from './print';
 
@@ -18,39 +19,25 @@ export const printDoor = (node: Node): Vec3 => {
 const COPPER = ['#d8745c', '#dd7f56', '#e28a50', '#e6964c', '#e9a24c', '#ecae50', '#efba5a', '#f2c86a', '#f6d680'];
 const ALUMINIUM = ['#aab4c2', '#b4bdca', '#bec6d1', '#c8cfd9', '#d2d8e0', '#dde2e8'];
 const COUNT = ['No', 'One floor', 'Two floors', 'Three floors', 'Four floors', 'Five floors', 'Six floors', 'Seven floors', 'Eight floors', 'Nine floors', 'Ten floors'];
-/** Pitch and thickness in nm. Rounded, representative values for a 2 nm-class stack; other processes scale the pitch. */
-const LAYERS = [
-  { pitch: 24, th: 24, via: 22, c: '#d8745c' },
-  { pitch: 34, th: 30, via: 26, c: '#dd7f56' },
-  { pitch: 26, th: 26, via: 24, c: '#e28a50' },
-  { pitch: 32, th: 32, via: 30, c: '#e6964c' },
-  { pitch: 44, th: 42, via: 40, c: '#e9a24c' },
-  { pitch: 76, th: 70, via: 66, c: '#ecae50' },
-  { pitch: 80, th: 74, via: 70, c: '#efba5a' },
-  { pitch: 126, th: 112, via: 100, c: '#f2c86a' },
-  { pitch: 160, th: 130, via: 0, c: '#f6d680' },
-];
+/** Tall enough to show how the wires widen. The floors above belong to the stage with every layer. */
+const HIGHEST = 1150;
 
 function stackFor(node: Node) {
   const K = scaleOf(node);
   const S = 800 * K;
   const { flat } = node;
-  let y = flat ? flat.gateH * 2.1 : 62;
-  if (flat) {
-    const back = Math.min(300, 944 / Math.max(1, flat.stack.length - 1)) * K;
-    return flat.stack.map(([pitch, th], k) => {
-      const y0 = y;
-      y += th * 1.9;
-      return { pitch, th, via: th * 0.9, c: (flat.metal === 'copper' ? COPPER : ALUMINIUM)[k % 9] ?? '#dde2e8', y0, max: S - k * back, alongX: k % 2 === 0 };
-    });
+  let y = gateHeight(node) * (1 + CONTACT);
+  let list = wiringOf(node);
+  if (!flat) {
+    let top = y;
+    list = list.filter(([, th]) => (top += th * 1.9) < HIGHEST);
   }
-  return LAYERS.map((l, k) => {
-    // Coarser processes push the fine lower levels out; the upper ones were coarse already.
-    const pitch = Math.max(l.pitch, (l.pitch / 24) * node.metal * (k < 5 ? 1 : 0.75));
+  // Each level is cut back further, so every one shows at the near corner.
+  const back = Math.min(flat ? 300 : 135, 944 / Math.max(1, list.length - 1)) * K;
+  return list.map(([pitch, th], k) => {
     const y0 = y;
-    y += l.th + l.via;
-    // Each level is cut back further, so every one shows at the near corner.
-    return { ...l, pitch, y0, max: S - k * 118, alongX: k % 2 === 0 };
+    y += th * 1.9;
+    return { pitch, th, via: th * 0.9, c: (flat?.metal === 'aluminium' ? ALUMINIUM : COPPER)[k % 9] ?? '#dde2e8', y0, max: S - k * back, alongX: k % 2 === 0 };
   });
 }
 
@@ -74,13 +61,13 @@ export const makeWires = (slot: Slot): StageDef => {
   return {
   id: `${slot.chip}/wires`,
   parent: slot.parent,
-  title: `${COUNT[STACK.length]} of ${flat?.metal ?? 'copper'}`,
+  title: flat ? `${COUNT[STACK.length]} of ${flat.metal}` : `The lowest ${COUNT[STACK.length].toLowerCase()} of copper`,
   short: 'Wiring',
   unit: 1e-9,
   size: wiresSize(node),
   model: `wires:${node.id}`,
   anchor: slot.anchor,
-  focus: [0, flat ? (STACK[TOP].y0 + STACK[TOP].th) * 0.4 : 380, 0],
+  focus: [0, flat ? (STACK[TOP].y0 + STACK[TOP].th) * 0.4 : 420, 0],
   yaw: 0.78,
   pitch: 0.5,
   backdrop: ['#6a2a5c', '#170718'],
@@ -139,7 +126,7 @@ export const makeWires = (slot: Slot): StageDef => {
       for (let z = -S + cell / 2; z < S - cell / 3; z += cell) {
         // Leave room for the gate drawn in full by the next stage.
         if (Math.abs(x - D) < (flat ? node.gatePitch * 1.6 : 80) && Math.abs(z - D) < (flat ? cell * 0.55 : 90)) continue;
-        gates.push({ p: [x, (flat?.gateH ?? 54) / 2, z], s: [node.gateLength, flat?.gateH ?? 54, cell * 0.92], c: '#7a62d8' });
+        gates.push({ p: [x, gateHeight(node) / 2, z], s: [node.gateLength, gateHeight(node), cell * 0.92], c: '#7a62d8' });
       }
     kit.boxes(gates, { metal: 0.5, rough: 0.4, edge: 0.25 });
 

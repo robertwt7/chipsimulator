@@ -40,16 +40,26 @@ function job(k: number, n: number, back: boolean) {
   return 'Brings power in from the solder above, and carries the longest signals. Thick metal wastes less of it as heat.';
 }
 
+/** Height of the transistor layer, nm. */
+export const gateHeight = ({ flat, kind, finH, sheetY }: Node) => (flat ? flat.gateH : kind === 'finfet' ? (finH ?? 50) + 20 : sheetY[sheetY.length - 1] + 15);
+/** How tall the plugs down to the transistors are, as a share of that. */
+export const CONTACT = 1.1;
+/** Spacing and thickness of every floor of wires in front of the transistors, lowest first, nm. */
+export function wiringOf(node: Node): [pitch: number, th: number][] {
+  if (node.flat) return node.flat.stack;
+  return (node.backPower ? FRONT_18A : modern(node)).map((p, k) => {
+    // Coarser processes push the fine lower floors out. The upper ones were coarse already, and the giant ones stay as they are.
+    const v = p > 900 ? p : Math.round(p * Math.max(1, k < 5 ? node.metal / 30 : 1 + (node.metal / 30 - 1) * 0.5));
+    return [k === 0 ? node.metal : v, v * (v > 900 ? GIANT : 1)];
+  });
+}
+
 /** Every layer of the finished chip, bottom to top, and the height of the transistor layer in the list. */
 function floorsOf(node: Node): { floors: Floor[]; base: number } {
   const { flat } = node;
   const back = !!node.backPower;
   const alu = flat?.metal === 'aluminium';
-  const pitches: [number, number][] = flat ? flat.stack : (back ? FRONT_18A : modern(node)).map((p, k) => {
-    // Coarser processes push the fine lower floors out. The upper ones were coarse already, and the giant ones stay as they are.
-    const v = p > 900 ? p : Math.round(p * Math.max(1, k < 5 ? node.metal / 30 : 1 + (node.metal / 30 - 1) * 0.5));
-    return [k === 0 ? node.metal : v, v * (v > 900 ? GIANT : 1)];
-  });
+  const pitches = wiringOf(node);
   const ink = (k: number, n: number) => (alu ? ALU[Math.min(ALU.length - 1, k)] : COPPER[Math.round((k / Math.max(1, n - 1)) * (COPPER.length - 1))]);
   const metal = alu ? 'Aluminium' : 'Copper';
   const wiring = (list: [number, number][], behind: boolean): Floor[] => list.flatMap(([pitch, th], k): Floor[] => {
@@ -58,10 +68,10 @@ function floorsOf(node: Node): { floors: Floor[]; base: number } {
     const wire: Floor = { id: `${behind ? 'b' : 'm'}${k + 1}`, name, note: `${job(k, n, behind)} ${metal}, running ${k % 2 ? 'across' : 'along'} the chip.`, th, pitch, color: ink(k, n), kind: 'wire', label: behind ? k === n - 1 : k === 0 || k === n - 1 || k === Math.round(n * 0.5) };
     return k === n - 1 ? [wire] : [wire, { id: `${behind ? 'bv' : 'v'}${k + 1}`, name: `Plugs, ${behind ? 'back ' : ''}${k + 1} to ${k + 2}`, note: 'Short upright pieces of metal that join one floor to the next, set in glass.', th: th * 0.9, pitch: list[k + 1][0], color: '#fff0d0', kind: 'via', label: false }];
   });
-  const gate = flat ? flat.gateH : node.kind === 'finfet' ? (node.finH ?? 50) + 20 : node.sheetY[node.sheetY.length - 1] + 15;
+  const gate = gateHeight(node);
   const devices: Floor[] = [
     { id: 'devices', name: 'Transistors', note: 'The only layer that computes. Everything else on this page is here to feed it, connect it or protect it.', th: gate, pitch: node.gatePitch, color: '#8b7fc0', kind: 'devices' },
-    { id: 'contacts', name: 'Contacts', note: `Plugs that reach down to each gate, source and drain. ${alu && node.nm >= 1000 ? 'On this process the aluminium itself fills them.' : 'Tungsten is usual, because it fills narrow holes well.'}`, th: gate * 1.1, pitch: node.gatePitch, color: INK.tungsten, kind: 'via', label: false },
+    { id: 'contacts', name: 'Contacts', note: `Plugs that reach down to each gate, source and drain. ${alu && node.nm >= 1000 ? 'On this process the aluminium itself fills them.' : 'Tungsten is usual, because it fills narrow holes well.'}`, th: gate * CONTACT, pitch: node.gatePitch, color: INK.tungsten, kind: 'via', label: false },
   ];
   const front = wiring(pitches, false);
   const thick = Math.max(...pitches.map(([, th]) => th));
