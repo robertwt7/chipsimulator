@@ -137,6 +137,7 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 | 78,000 transistors on a 1971 gate | 10 × 25 µm × 313 per µm² (25 µm width is representative) |
 | Transistors under a blood cell | π × 3.75² µm² × the process density |
 | Transistors on a hair's end | π × 40² µm² × the process density |
+| Program in the core slowed about six billion times | 1.5 s a step / 0.25 ns a tick at 4 GHz. The program, the two-at-a-time width and the delays are an idealised example (`program.ts`) |
 | Light in one 4 GHz tick: 7.5 cm | c × 0.25 ns |
 | Adder: 40 gates, about 304 transistors | 8 bits × (2 XOR + 2 AND + 1 OR); 10, 6 and 6 transistors each in the usual complementary style, so 38 a bit |
 | Logic transistors in the area of one bit | SRAM cell area × the process density |

@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { dieShade, tsl as t } from '../engine/kit';
-import type { Box, StageDef, Vec3 } from '../engine/types';
+import type { Box, StageDef, ToggleControl, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
+import { advance, over, PROGRAM, remark, start, type Place } from './program';
 import { item, slab } from './shared';
 
 const H = 26;
@@ -53,7 +54,7 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
   mainChild: `${slot.chip}/logic`,
   linger: 1.6,
   story:
-    'Follow the lights: instructions are fetched on the left, translated, queued, executed in the middle, and their results written to memory on the right. Hundreds are in flight at once, out of order, with the core guessing ahead. Most of this area exists to keep the small arithmetic units busy.',
+    'Follow the lights: instructions are fetched on the left, translated, queued, executed in the middle, and their results written to memory on the right. Hundreds are in flight at once, out of order, with the core guessing ahead. The six large balls are one short program, slowed down about six billion times. Most of this area exists to keep the small arithmetic units busy.',
   facts: [['Size as drawn', `${(w / 1000).toFixed(1)} × ${(d / 1000).toFixed(1)} mm`], ['Instructions in flight', 'hundreds'], ['Light travels in one tick', '7.5 cm']],
   parts: [
     { id: 'int', name: 'Integer units', enter: `${slot.chip}/logic`, boxes: [b.int], note: 'Where adding, comparing and logic actually happen. A 64-bit addition finishes within one clock tick.' },
@@ -97,6 +98,49 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
         shade: (c) => c.mul(t.fract(t.positionLocal.x.div(26).add(t.sin(t.positionLocal.z.mul(0.12)).mul(0.4))).mul(0.5).add(0.6)),
       }, [0, 40, d / 2 + 150]);
     });
+
+    // One short program, acted out by the core.
+    const r = 34 * Math.min(cx, cz) + 6;
+    const balls = PROGRAM.map(({ color }) => kit.group(() => kit.balls([{ p: [0, 0, 0], r, c: color }], { detail: 5, rough: 0.3, glow: t.color(color).mul(0.55) })));
+    const spot = (i: number, at: Place): Vec3 => {
+      // Two columns of three, so that all six fit on one block.
+      const [q, z] = [(i % 2) - 0.5, Math.floor(i / 2) - 1];
+      const k = at === 'done' ? 'l1d' : at;
+      const p = top(k);
+      return [p[0] + q * r * 2.6, b[k][4] + r * 1.1, p[2] + z * r * 2.7 + (at === 'done' ? d * 0.18 : 0)];
+    };
+    let run = start();
+    const here = PROGRAM.map((_, i) => spot(i, 'predict'));
+    let clock = 0;
+    const follow: ToggleControl = {
+      id: 'program', kind: 'toggle', label: 'Follow one program', value: true,
+      set: (v) => {
+        follow.value = v;
+        run = start();
+        clock = 0;
+      },
+      readout: () => (follow.value ? remark(run) : 'Off.'),
+    };
+    return {
+      controls: [follow],
+      update(dt) {
+        clock += dt;
+        if (over(run) ? clock > 5 : clock > 1.5) {
+          clock = 0;
+          if (over(run)) run = start();
+          else advance(run);
+        }
+        const e = 1 - Math.exp(-4.5 * dt);
+        balls.forEach((g, i) => {
+          const to = spot(i, run.at[i]);
+          for (let k = 0; k < 3; k++) here[i][k] += (to[k] - here[i][k]) * e;
+          // Lift it over the wires while it travels.
+          const off = Math.hypot(to[0] - here[i][0], to[2] - here[i][2]);
+          g.position.set(here[i][0], here[i][1] + Math.min(off * 0.16, r * 3), here[i][2]);
+          g.visible = follow.value;
+        });
+      },
+    };
   },
 };
 };
