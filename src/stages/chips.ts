@@ -20,6 +20,8 @@ export interface Package {
   contacts?: string;
   /** A slab of silicon or fine wiring that joins several dies. */
   bridge?: 'interposer' | 'base';
+  /** High-bandwidth memory beside the processor: dies in each stack, and its height in mm. */
+  stack?: { dies: number; tall: number };
   /** Set for chips that lie face up and are joined by wires, as nearly all were before about 2000. */
   wired?: 'dip' | 'pins' | 'leads' | 'balls';
   /** Ceramic bodies came first and cost more. The rest are black plastic. */
@@ -156,7 +158,7 @@ export const CHIPS: Chip[] = [
     id: 'rubin', name: 'NVIDIA Rubin', group: '3 nm', at: [298, 273], pkg: [74, 66], board: GREEN,
     dies: [{ x: 0, z: -16.2, w: 25.5, d: 31.5, tint: STEEL }, { x: 0, z: 16.2, w: 25.5, d: 31.5, tint: STEEL }, ...stacks(20, [-24, -8, 8, 24])],
     node: 'n3', plan: { kind: 'gpu', cols: 8, rows: 14 },
-    package: { cover: 'frame', mount: 'balls', bridge: 'interposer' },
+    package: { cover: 'frame', mount: 'balls', bridge: 'interposer', stack: { dies: 12, tall: 0.775 } },
     note: 'NVIDIA’s AI processor of 2026. Two dies, each about as large as a chip can be printed, act as one, with eight stacks of memory alongside.',
     story: GPU + ILLUSTRATION,
     facts: [['Large dies', '2'], ['Process', 'TSMC 3 nm'], ['Memory stacks', '8']],
@@ -181,7 +183,7 @@ export const CHIPS: Chip[] = [
   {
     id: 'h100', name: 'NVIDIA H100', group: '4 and 5 nm', at: [140, 351], pkg: [58, 58], board: GREEN, dies: [{ x: 0, z: 0, w: 26, d: 31.3, tint: STEEL }, ...stacks(19, [-12, 0, 12])],
     node: 'n4', plan: { kind: 'gpu', cols: 12, rows: 12 },
-    package: { cover: 'frame', mount: 'balls', bridge: 'interposer' },
+    package: { cover: 'frame', mount: 'balls', bridge: 'interposer', stack: { dies: 8, tall: 0.72 } },
     note: 'A workhorse of the AI boom that began in 2023. It is close to the largest a lithography machine can print in one shot, 26 × 33 mm.',
     story: GPU + ILLUSTRATION,
     facts: [['Die', '814 mm²'], ['Transistors', '80 billion'], ['Process', 'TSMC 4N']],

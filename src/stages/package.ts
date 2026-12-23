@@ -3,6 +3,7 @@ import { dieShade, hash21, lines, resolvable, tsl as t } from '../engine/kit';
 import type { BoxItem, Kit } from '../engine/kit';
 import type { Box, Part, RangeControl, StageDef, Vec3 } from '../engine/types';
 import type { Chip } from './chips';
+import { memoryOf } from './memory/stack';
 import { roundedPlate } from './shared';
 
 /** Heights in mm, measured down from the top of the die. */
@@ -22,7 +23,8 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
   const main = chip.dies[0];
   const dieSize = Math.max(main.w, main.d) * 1.42;
   const small = S < 30;
-  const memory = chip.dies.filter((x) => x.tint === '#2b2f38');
+  const memory = memoryOf(chip);
+  const inside = `${chip.id}/memory`;
   const size = Math.max(S * 1.62, dieSize * 1.95);
 
   // Assembled heights, top of each layer.
@@ -69,8 +71,8 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
     ...(cb && cover === 'memory' ? [P('cover', { id: 'cover', name: 'Main memory', boxes: [cb], note: 'In most phones the memory chips sit right on top of the processor in a package of their own, which saves board space and keeps the wires short. Some recent designs put it alongside instead. This view is typical, not traced from this phone.' })] : []),
     ...(cb && cover === 'frame' ? [P('cover', { id: 'cover', name: 'Stiffener', boxes: [cb], note: 'A metal frame that keeps a package this large from bending as it heats up. The die is left bare so the cooler can touch it.' })] : []),
     ...(cover === 'lid' ? [P('tim', { id: 'tim', name: 'Thermal solder', boxes: [[main.x, 0.1, main.z, main.w, 0.2, main.d]], note: 'A thin layer of soft metal, usually indium, that fills the last gaps between silicon and lid. Air trapped there would act like a blanket.' })] : []),
-    ...(memory.length > 3 ? [P('die', { id: 'hbm', name: 'Memory stacks', boxes: memory.map((m) => [m.x, -DIE / 2, m.z, m.w, DIE, m.d] as Box), note: 'High-bandwidth memory: thin memory chips stacked on top of one another and joined by thousands of wires that run straight down through the silicon.' })]
-      : memory.length ? [P('die', { id: 'dram', name: 'Memory', boxes: memory.map((m) => [m.x, -DIE / 2, m.z, m.w, DIE, m.d] as Box), note: 'The computer’s main memory, in the same package as the processor so the wires stay short.' })] : []),
+    ...(memory.length > 3 ? [P('die', { id: 'hbm', name: 'Memory stacks', enter: inside, boxes: memory.map((m) => [m.x, -DIE / 2, m.z, m.w, DIE, m.d] as Box), note: 'High-bandwidth memory: thin memory chips stacked on top of one another and joined by thousands of wires that run straight down through the silicon. Go in to take one apart.' })]
+      : memory.length ? [P('die', { id: 'dram', name: 'Memory', enter: inside, boxes: memory.map((m) => [m.x, -DIE / 2, m.z, m.w, DIE, m.d] as Box), note: 'The computer’s main memory, in the same package as the processor so the wires stay short. Go in to see how a bit is kept.' })] : []),
     P('bumps', { id: 'bumps', name: 'Solder bumps', boxes: [[main.x, Y.bumps - BUMP / 2, main.z, main.w, BUMP, main.d]], note: 'The die is joined to the package by thousands of tiny solder bumps spread over its whole face. Most of them carry power: a big chip draws more than a hundred amperes.', facts: [['Height', 'about 75 µm, a human hair'], ['Spacing', 'about 0.13 mm']] }),
     ...(bridge ? [P('bridge', { id: 'bridge', name: bridge === 'interposer' ? 'Interposer' : 'Base tile', boxes: [plate(Y.bridge, BRIDGE, 0.86)], note: bridge === 'interposer' ? 'A sheet of wiring almost as fine as a chip’s own. It lets the processor talk to its memory over thousands of short wires at once, far more than a circuit board could hold.' : 'A slab of silicon under all the dies. It carries the signals between them as if they were one chip.' })] : []),
     P('upper', { id: 'upper', name: 'Build-up layers', boxes: [plate(Y.upper, FILM * 4)], note: 'Films of plastic with copper wiring on each. They fan the closely spaced bumps out to connections far enough apart for a circuit board.', facts: [['One layer', 'about 0.03 to 0.04 mm']] }),

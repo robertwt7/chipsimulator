@@ -61,6 +61,9 @@ Stages in `src/stages/memory/`, for the memory chips in the catalogue. `f` is th
 | Intel 1103: three transistors a bit, 2,400 µm² cell | [All About Circuits](https://www.allaboutcircuits.com/news/intel-1103-the-dram-chip-that-dethroned-magnetic-core-memory/), [Wikipedia](https://en.wikipedia.org/wiki/Intel_1103). Drawn as 7.5 × 5 `f` at 8 µm |
 | Modern DRAM cell about 0.0026 µm² at 20 nm, 0.00197 at 15.7 nm | [TechInsights, 2017](https://www.techinsights.com/ko/node/16542), [TechInsights on D1z](https://www.techinsights.com/blog/samsung-d1z-lpddr5-dram-euv-lithography-euvl-memory-techstream-blog). Drawn as 6.5 `f`²; features named below 17 nm are drawn at 17 |
 | DRAM capacitor 1.5 µm tall below 60 nm | [Patent 8093641](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8093641) gives 1.5 to 2 µm. Times as tall as wide: 1,500 / (1.98 `f`) |
+| HBM3 stack 0.72 mm tall, core dies about 30 µm at twelve high | [Tom's Hardware](https://www.tomshardware.com/news/sk-hynix-samples-24-gb-hbm3-modules), [Semiconductor Engineering](https://semiengineering.com/hbm-options-..) |
+| H100: 8 dies a stack; Rubin: 12 | Estimates: 80 GB over 5 stacks is 16 GB, or 8 × 16 Gb; 288 GB over 8 is 36 GB, or 12 × 24 Gb |
+| Thickness of one die in a stack | (height − 60 µm base − 12 µm a joint) / (dies + 1.5), with a thicker top die. Base and joint are representative |
 | Every row refreshed within about 64 ms | [Memory refresh](https://en.wikipedia.org/wiki/Memory_refresh) |
 | 3D flash: 48 nm a layer at 232 layers, 56 nm at 176 | [TechInsights](https://www.techinsights.com/blog/comparison-latest-3d-nand-products-ymtc-samsung-sk-hynix-and-micron). The 232-layer figure is YMTC's, used for Micron too. Height is layers × spacing |
 | Holes about 100 nm wide | [Semiconductor Engineering](https://semiengineering.com/cryogenic-etch-a-key-enabler-of-3d-nand/) |

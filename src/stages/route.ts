@@ -20,6 +20,7 @@ import { makeInside } from './inside';
 import { atomSite, makeLattice } from './lattice';
 import { bitDoor, logicSize, makeLogic } from './logic';
 import { memoryDoor, memoryRoute } from './memory';
+import { besideRoute } from './memory/stack';
 import { makeNanosheet } from './nanosheet';
 import { NODES, type Node } from './nodes';
 import { makePackage } from './package';
@@ -78,7 +79,7 @@ export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   const below = (mm: number) => entryFor(mm * 1.45e-3, node);
   const plan = chip.plan.kind === 'memory' ? chip.plan : null;
   const { stage, door, inner, side } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z], (kind) => at(kind ? 'core' : entryFor(Math.max(w, d) * 1.42e-3, node)), (plan && memoryDoor(chip.id, plan)) ?? undefined);
-  const cells = plan && side ? memoryRoute(chip.id, plan, node, chip.id, [side[0], H + 0.001, side[2]], stage.size) : [];
+  const cells = plan && side ? memoryRoute(chip.id, plan, node, chip.id, [side[0], H + 0.001, side[2]], stage.size) : chip.package.wired ? [] : besideRoute(chip);
   const top: Vec3 = [door[0], H + 0.001, door[2]];
   const lid = (chip.package.wired ? makeWiredPackage : makePackage)(chip, anchor);
   if (!inner) return [lid, stage, ...cells, ...descend(chip.id, chip.id, top, node, entryFor(Math.max(w, d) * 1.42e-3, node))];
@@ -90,5 +91,5 @@ export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
     return [lid, stage, ...cells, block.stage, ...descend(chip.id, at('core'), block.door, node, from)];
   }
   const core = inner === 'cpu' ? makeCore(slot, cw, cd) : makeGpuCore(slot, cw, cd);
-  return [lid, stage, core, ...descend(chip.id, core.id, inner === 'cpu' ? coreDoor(cw, cd) : gpuCoreDoor(cw, cd), node)];
+  return [lid, stage, ...cells, core, ...descend(chip.id, core.id, inner === 'cpu' ? coreDoor(cw, cd) : gpuCoreDoor(cw, cd), node)];
 }
