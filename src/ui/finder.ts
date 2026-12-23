@@ -1,7 +1,7 @@
 import { ALL, doorOf, processOf, type Entry } from '../catalogue';
 import { h } from './dom';
 
-const KINDS: [Entry['kind'] | '', string][] = [['', 'All kinds'], ['cpu', 'Processors'], ['gpu', 'Graphics'], ['soc', 'Phones and devices'], ['mcu', 'Microcontrollers'], ['sound', 'Sound'], ['support', 'Support chips'], ['basic', 'Timers, amplifiers, gates'], ['memory', 'Memory'], ['fpga', 'Programmable logic'], ['ai', 'AI']];
+const KINDS: [Entry['kind'] | '', string][] = [['', 'All kinds'], ['cpu', 'Processors'], ['gpu', 'Graphics'], ['soc', 'Phones and devices'], ['mcu', 'Microcontrollers'], ['sound', 'Sound'], ['support', 'Support chips'], ['basic', 'Timers, amplifiers, gates'], ['memory', 'Memory'], ['fpga', 'Programmable logic'], ['ai', 'AI'], ['sensor', 'Image sensors']];
 const DECADES = ['1950', '1960', '1970', '1980', '1990', '2000', '2010', '2020'].filter((d) => ALL.some((e) => Math.floor(e.year / 10) * 10 === Number(d)));
 const PAGE = 40;
 

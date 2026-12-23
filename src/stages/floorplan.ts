@@ -6,6 +6,7 @@ import { logicSize } from './logic';
 import type { Memory } from './memory';
 import { NODES } from './nodes';
 import { slab } from './shared';
+import type { Sensor } from './sensor';
 import { wiresSize } from './wires';
 
 /** Block height on a die, mm. Real blocks are flat; this is for legibility. */
@@ -24,6 +25,7 @@ export type Plan =
   | { kind: 'pipeline'; pipes: number }
   | ({ kind: 'memory'; mats: number } & Memory)
   | { kind: 'fpga' }
+  | ({ kind: 'sensor' } & Sensor)
   /** A few dozen bipolar transistors. Drawn by `bipolar/`, not here. */
   | { kind: 'bipolar'; circuit: CircuitId }
   /** A small computer with its program and memory on the same die. */
@@ -36,7 +38,7 @@ export type Plan =
 /** `dram3` has three transistors a bit, `dram-flat` a capacitor beside the transistor, and `dram` one standing above it. */
 export type MemoryCell = 'dram3' | 'dram-flat' | 'dram' | 'sram' | 'eprom' | 'nor' | 'nand' | 'vnand' | 'rom' | 'rram';
 
-export type Kind = 'big' | 'small' | 'cache' | 'gpu' | 'ai' | 'media' | 'misc' | 'io';
+export type Kind = 'big' | 'small' | 'cache' | 'gpu' | 'ai' | 'media' | 'misc' | 'io' | 'pixels';
 export interface Block {
   id: string;
   kind: Kind;
@@ -49,7 +51,7 @@ export interface Layout {
   /** First box of this block is the way in. */
   door: string;
   /** What the way in opens onto. Null goes straight to the logic. */
-  inner: 'cpu' | 'gpu' | 'voice' | 'sprites' | 'matrix' | Sheet | null;
+  inner: 'cpu' | 'gpu' | 'voice' | 'sprites' | 'matrix' | 'sensor' | Sheet | null;
   /** A second way in, through the first box of this block. */
   side?: string;
 }
@@ -65,6 +67,9 @@ const gridOn = (W: number, D: number) => (u0: number, v0: number, u1: number, v1
     return slab(x + gap, z + gap, x + cw - gap, z + ch - gap, 0, H);
   });
 };
+
+/** Width of the strip of circuits around the pixels, mm. Not published, so a guess. */
+export const sensorEdge = (s: Sensor) => Math.min(0.5, (s.px[0] * s.um) / 3500);
 
 const CORE = 'The fastest cores, used when you are waiting for something. Each tries to do eight or more things on every tick of its clock.';
 const PLAIN = 'A complete processor. It reads instructions from memory and carries them out one after another, or a few at a time.';
@@ -289,6 +294,22 @@ export function layout(chip: Chip): Layout {
         { id: 'row', kind: 'small', name: 'Row drivers', note: 'Pick one row out of thousands and switch on every transistor along it.', boxes: [...at(0.06, 0.425, 0.94, 0.455, cols), ...at(0.06, 0.545, 0.94, 0.575, cols)] },
         { id: 'sense', kind: 'ai', name: 'Sense amplifiers', note: 'Read the faint signal from each cell and turn it into a clear 0 or 1.', boxes: [...at(0.06, 0.465, 0.39, 0.535, 4), ...at(0.61, 0.465, 0.94, 0.535, 4)] },
         { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: pads },
+      ],
+    };
+  }
+
+  if (p.kind === 'sensor') {
+    const m = sensorEdge(p);
+    const [u, v] = [m / w, m / d];
+    const stacked = p.lit === 'stacked';
+    return {
+      door: 'pixels',
+      inner: 'sensor',
+      blocks: [
+        { id: 'pixels', kind: 'pixels', name: 'Pixels', note: `${p.px[0].toLocaleString('en-US')} across and ${p.px[1].toLocaleString('en-US')} down, each ${p.um} µm wide. This is what the lens of the camera throws its image on.`, boxes: at(u, v, 1 - u, 1 - v) },
+        { id: 'rows', kind: 'small', name: 'Row drivers', note: 'Pick one row at a time, to be read and emptied.', boxes: at(u * 0.4, v, u * 0.9, 1 - v, 1, 12) },
+        { id: 'cols', kind: 'ai', name: stacked ? 'Links to the second chip' : 'Column counters', note: stacked ? 'Copper contacts down to a second chip, which lies hidden underneath. It holds the counters and the circuits that tidy up the picture.' : 'One for each column. They turn the voltage from a pixel into a number.', boxes: [...at(u, v * 0.4, 1 - u, v * 0.9, 24, 1), ...at(u, 1 - v * 0.9, 1 - u, 1 - v * 0.4, 24, 1)] },
+        { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: [...at(u * 0.06, 0, u * 0.34, 1, 1, 14), ...at(1 - u * 0.34, 0, 1 - u * 0.06, 1, 1, 14)] },
       ],
     };
   }

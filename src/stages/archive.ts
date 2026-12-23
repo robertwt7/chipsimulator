@@ -58,7 +58,7 @@ function arrange(): { spots: Spot[]; rows: { z: number; from: number }[] } {
     const slack = row === rows[rows.length - 1] ? 0 : (RIGHT - LEFT - (row[row.length - 1].at[0] + row[row.length - 1].w / 2)) / Math.max(1, row.length - 1);
     row.forEach((s, i) => (s.at = [LEFT + s.at[0] + slack * i, z]));
     out.unshift({ z, from: row[0].e.year });
-    z -= deep / 2 + 12;
+    z -= deep / 2 + 8;
   }
   return { spots: rows.flat(), rows: out };
 }

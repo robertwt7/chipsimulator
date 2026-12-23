@@ -381,3 +381,20 @@ In the paper the dots enter from the left and the sums leave at the bottom. Here
 ## A switch chip
 
 The NVLink4 NVSwitch has 64 ports and arithmetic units of its own, from [Nvidia](https://developer.nvidia.com/blog/upgrading-multi-gpu-interconnectivity-with-the-third-generation-nvidia-nvswitch/). Where they lie on the die is our drawing.
+
+## Image sensors
+
+120 records: Sony's from the [list of Exmor sensors](https://en.everybodywiki.com/List_of_Sony_Exmor_image_sensors), which used to be a Wikipedia article (CC BY-SA), Samsung's from [ISOCELL](https://en.wikipedia.org/wiki/ISOCELL). Only colour sensors with a release date, a pixel count and a pixel size are in. The area that catches light is pixels × pixel size, such as 8,000 × 0.8 µm = 6.4 mm for the IMX586. The strip around it, the process and the layout are not published. The page says so.
+
+| Figure | Value | Source |
+|---|---|---|
+| How deep light gets before 63% is caught | red (650 nm) 3.56 µm, green (550 nm) 1.56 µm, blue (450 nm) 0.39 µm | 1 ÷ the absorption coefficients 2,810, 6,390 and 25,500 per cm, from [PV Education](https://www.pveducation.org/pvcdrom/materials/optical-properties-of-silicon) |
+| Caught in 3 µm | red 57%, green 85%, blue over 99% | 1 - e^(-3 ÷ depth) |
+| Thickness of the light-catching silicon | about 3 µm | Typical. Patents give trenches [1 to 3 µm deep](https://patents.google.com/patent/US7838956) |
+| Electrons a 0.8 µm pixel holds | about 6,000 | Samsung, IEDM 2019; OmniVision gives 5,000 for its own ([IISW 2019](https://imagesensors.org/Past%20Workshops/2019%20Workshop/2019%20Papers/R02.pdf)) |
+| Error added by reading | 1.2 electrons | OmniVision, same paper |
+| Grain | the square root of the number expected | Poisson statistics, tested in `tests/light.test.ts` |
+| Pixels under one colour | 2 × 2, 3 × 3 or 4 × 4 | "Quad Bayer", "Nonapixel" and "Tetra²pixel" in the lists |
+| One red, two green, one blue | the Bayer pattern | [Bayer filter](https://en.wikipedia.org/wiki/Bayer_filter) |
+
+Filters 0.5 µm thick, the shape of the lenses, the wires and the transistors in the pixel are typical, not measured. That a Samsung sensor of more than 10 megapixels is stacked is our assumption, and the page says that too. The scene is ours. Its propeller turns 0.42 of the way round while the rows are read. Real cameras read all rows in a few hundredths of a second.

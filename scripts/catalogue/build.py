@@ -244,6 +244,8 @@ for g in page(W):
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'more.py')).read()) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'more.py')) else None
 
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sensors.py')).read())
+
 # ---- chips read by hand from articles without a usable table ----
 for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extra.json'))):
     f = dict(r)
@@ -305,6 +307,8 @@ import statistics
 for r in out:
     # In 1956-1984 a chip larger than this could not be made; the source gives the area in square mils or of the package.
     if r.get('mm2') and r['year'] < 1985 and r['mm2'] > 120: r.pop('mm2')
+for r in out:
+    if r['kind'] == 'sensor': finish_sensor(r)
 known = [r for r in out if 'nm' in r]
 def near(r, pool, years):
     for y in years:

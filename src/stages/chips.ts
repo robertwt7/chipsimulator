@@ -26,6 +26,8 @@ export interface Package {
   wired?: 'dip' | 'pins' | 'leads' | 'balls';
   /** Ceramic bodies came first and cost more. The rest are black plastic. */
   ceramic?: boolean;
+  /** A window instead of a lid, for chips that look out. */
+  glass?: boolean;
 }
 
 export interface Chip {

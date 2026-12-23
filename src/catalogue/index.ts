@@ -2,6 +2,8 @@ import type { Fact, StageDef, Vec3 } from '../engine/types';
 import { CIRCUITS, type CircuitId } from '../stages/bipolar/circuits';
 import type { Chip, Die, Package } from '../stages/chips';
 import type { MemoryCell, Plan } from '../stages/floorplan';
+import { sensorEdge } from '../stages/floorplan';
+import type { Sensor } from '../stages/sensor';
 import { nodeFor, NODES } from '../stages/nodes';
 import { chipRoute } from '../stages/route';
 import data from './data.json';
@@ -12,7 +14,7 @@ export interface Entry {
   name: string;
   maker: string;
   year: number;
-  kind: 'cpu' | 'gpu' | 'soc' | 'mcu' | 'basic' | 'sound' | 'support' | 'memory' | 'fpga' | 'ai';
+  kind: 'cpu' | 'gpu' | 'soc' | 'mcu' | 'basic' | 'sound' | 'support' | 'memory' | 'fpga' | 'ai' | 'sensor';
   nm: number;
   mm2: number;
   /** What was not published: n = process, t = area worked out from transistors, a = a typical area. */
@@ -34,6 +36,11 @@ export interface Entry {
   flash?: boolean;
   /** Set for the few chips made of bipolar transistors. */
   circuit?: CircuitId;
+  /** Image sensors: pixels across and down, their width in µm, pixels in a row under one colour, and how the light gets in. */
+  px?: [number, number];
+  um?: number;
+  bin?: number;
+  lit?: Sensor['lit'];
   cap?: string;
   mem?: string;
   /** Products sold with this silicon inside. */
@@ -64,7 +71,7 @@ const length = (nm: number) => (nm >= 1000 ? `${+(nm / 1000).toPrecision(3)} µm
 export const processOf = (e: Entry) => (e.nm === 1.8 ? '18A' : length(e.nm));
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', basic: '#a8a27c', sound: '#a8a27c', support: '#8fa3a0', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90' };
+const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', basic: '#a8a27c', sound: '#a8a27c', support: '#8fa3a0', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90', sensor: '#5c7da6' };
 export const tintOf = (e: Entry) => (e.year < 1985 && e.kind !== 'memory' ? '#a8a27c' : TINT[e.kind]);
 
 const cellOf = (e: Entry): MemoryCell => {
@@ -89,7 +96,7 @@ const RETICLE = 858;
 /** The one chip here whose maker published a floorplan with sizes. */
 const TPU = 'google-tpu-v1';
 const isSwitch = (e: Entry) => /NVSwitch/.test(e.name);
-const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, basic: 1.05, sound: 1.1, support: 1.1, gpu: 1.1, fpga: 1.15, ai: 1.05 };
+const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, basic: 1.05, sound: 1.1, support: 1.1, gpu: 1.1, fpga: 1.15, ai: 1.05, sensor: 1.33 };
 
 export interface Shape {
   /** Size of one die, mm. */
@@ -97,7 +104,12 @@ export interface Shape {
   d: number;
   pieces: number;
 }
+const sensorOf = (e: Entry): Sensor => ({ px: e.px!, um: e.um!, bin: e.bin ?? 1, lit: e.lit! });
 export function shapeOf(e: Entry): Shape {
+  if (e.kind === 'sensor') {
+    const m = 2 * sensorEdge(sensorOf(e));
+    return { w: +((e.px![0] * e.um!) / 1000 + m).toFixed(3), d: +((e.px![1] * e.um!) / 1000 + m).toFixed(3), pieces: 1 };
+  }
   const pieces = e.mm2 > RETICLE ? Math.ceil(e.mm2 / 800) : 1;
   const one = e.mm2 / pieces;
   const w = Math.sqrt(one * (e.id === TPU ? 818 / 643 : EDGE[e.kind]));
@@ -108,6 +120,7 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   const share = (n: number) => Math.max(1, Math.round(n / pieces));
   if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), f: Math.max(17, e.nm), layers: layersOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
   if (e.circuit) return { kind: 'bipolar', circuit: e.circuit };
+  if (e.kind === 'sensor') return { kind: 'sensor', ...sensorOf(e) };
   if (e.kind === 'fpga') return { kind: 'fpga' };
   if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind, work: /^SID/.test(e.name) ? 'voice' : undefined };
   if (e.kind === 'mcu') return { kind: 'mcu', cores: clamp(e.big ?? 1, 1, 2), flash: e.flash ?? true, analog: !/8048|8051|PIC16|AT90S8515/.test(e.name) };
@@ -139,6 +152,7 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
 function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: string; package: Package } {
   const S = Math.max(w, d);
   const era = e.year;
+  if (e.kind === 'sensor') return { pkg: [w + Math.max(1.2, w * 0.18), d + Math.max(1.2, d * 0.18)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'balls', ceramic: S > 9, glass: true } };
   const own = e.kind === 'sound' || e.kind === 'support';
   // Later ones were soldered flat to the board.
   if (own && era > 1989) return { pkg: [Math.max(14, S + 8), Math.max(14, S + 8)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'leads' } };
@@ -172,7 +186,7 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
   return { pkg: [side, side], board: '#1d4a3a', package: { cover: e.kind === 'cpu' && era >= 2003 ? 'lid' : 'bare', mount: e.kind === 'cpu' ? 'pads' : 'balls' } };
 }
 
-const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', mcu: 'microcontroller', basic: 'basic chip', sound: 'sound chip', support: 'support chip', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor' };
+const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', mcu: 'microcontroller', basic: 'basic chip', sound: 'sound chip', support: 'support chip', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor', sensor: 'image sensor' };
 const article = (s: string) => (/^[aeio]/i.test(s) ? 'an' : 'a');
 const WHAT: Record<Entry['kind'], string> = {
   cpu: 'The part of a computer that follows a program, one instruction after another.',
@@ -184,6 +198,7 @@ const WHAT: Record<Entry['kind'], string> = {
   support: 'It took one chore off a processor that had no room for it, such as counting time or talking to a printer.',
   memory: 'Row upon row of identical cells, each holding a single bit.',
   fpga: 'Its circuits can be rewired by loading a file, long after it leaves the factory.',
+  sensor: 'It lies behind the lens of a camera, catches the image and turns it into numbers.',
   ai: 'Built to multiply and add in bulk, which is most of what a neural network needs.',
 };
 
@@ -198,6 +213,11 @@ function facts(e: Entry, s: Shape): Fact[] {
   const out: Fact[] = [['Maker', e.maker], ['Year', String(e.year)]];
   out.push(['Process', g.includes('n') ? `not found, drawn as ${length(e.nm)}` : processOf(e)]);
   out.push([s.pieces > 1 ? 'Total silicon' : 'Die', g.includes('t') || g.includes('a') ? `not published, drawn as ${+e.mm2.toPrecision(2)} mm²` : `${+e.mm2.toPrecision(4)} mm²`]);
+  if (e.kind === 'sensor') {
+    const [x, y] = e.px!;
+    out.pop();
+    out.push(['Pixels', `${((x * y) / 1e6).toPrecision(3).replace(/\.0+$/, '')} million (${x.toLocaleString('en-US')} × ${y.toLocaleString('en-US')})`], ['Pixel size', `${e.um} µm`], ['Area that catches light', `${+((x * e.um!) / 1000).toPrecision(3)} × ${+((y * e.um!) / 1000).toPrecision(3)} mm`]);
+  }
   if (e.tr) out.push(['Transistors', count(e.tr)]);
   if (e.cap) out.push(['Capacity', e.cap]);
   if (e.big) out.push(['CPU cores', e.small ? `${e.big} + ${e.small}` : String(e.big)]);
@@ -212,6 +232,10 @@ function honesty(e: Entry, s: Shape): string {
   const g = e.guess ?? '';
   const node = NODES[nodeFor(e.nm, e.maker, e.kind === 'memory')];
   const out: string[] = [];
+  if (e.kind === 'sensor') {
+    if (s.w * s.d > RETICLE) out.push('It is larger than a machine can print in one go, so it was printed in several pieces that join up.');
+    return [...out, `The area that catches light is worked out from its pixels. We found neither the process nor the size of the strip around it, so those are typical ones, with ${node.label} transistors.${e.maker === 'Samsung' && e.lit === 'stacked' ? ' We take it to be stacked on a second chip, as sensors like it usually are.' : ''}`].join(' ');
+  }
   if (g.includes('n')) out.push(`We could not find which process it was made on, so everything below the surface is a generic ${node.label} chip, which was usual for its year.`);
   if (g.includes('t')) out.push('Its size is not published. We worked it out from its transistor count and the density of similar chips.');
   if (g.includes('a')) out.push('Its size is not published, so it is drawn at a size typical for its kind and year.');

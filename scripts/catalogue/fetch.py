@@ -13,7 +13,8 @@ PAGES = [
     'List of Nvidia graphics processing units', 'List of AMD graphics processing units',
     'SPARC', 'Loongson', 'DEC Alpha', 'PA-RISC', 'IBM Power microprocessors', 'Zhaoxin',
     'Rockchip', 'Amlogic', 'OMAP', 'Tegra', 'Atom (system on a chip)', 'Google_Tensor', 'Tensor_Processing_Unit', 'Raspberry Pi',
-    'List_of_sound_chips',
+    'List_of_sound_chips', 'ISOCELL',
+    # List_of_Sony_Exmor_image_sensors.html comes from https://en.everybodywiki.com, where the article moved. Save it by hand.
 ]
 API = 'https://en.wikipedia.org/w/api.php?'
 

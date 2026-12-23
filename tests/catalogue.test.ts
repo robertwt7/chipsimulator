@@ -86,7 +86,7 @@ it('opens every chip in the list, and records are sound', () => {
   for (const e of ALL) {
     expect(registry.has(doorOf(e)), e.id).toBe(true);
     expect(e.year, e.id).toBeGreaterThan(1950);
-    expect(shapeOf(e).w * shapeOf(e).d, e.id).toBeLessThan(860);
+    expect(shapeOf(e).w * shapeOf(e).d, e.id).toBeLessThan(e.kind === 'sensor' ? 2300 : 860);
   }
   expect(entry('intel-8086')?.tr).toBe(29000);
 });

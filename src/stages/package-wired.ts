@@ -10,7 +10,7 @@ const DIE = 0.5;
 
 /** A package whose chip lies face up and is joined by wires as thin as a hair. */
 export function makeWiredPackage(chip: Chip, anchor: Vec3): StageDef {
-  const { wired = 'dip', ceramic = false } = chip.package;
+  const { wired = 'dip', ceramic = false, glass = false } = chip.package;
   const [w, d] = chip.pkg;
   const die = chip.dies[0];
   const S = Math.max(w, d);
@@ -38,7 +38,7 @@ export function makeWiredPackage(chip: Chip, anchor: Vec3): StageDef {
   }[wired];
   const parts = [
     P('die', { id: 'die', name: 'The die', enter: chip.id, boxes: [[die.x, -DIE / 2, die.z, bw, DIE, bd]], note: 'The piece of silicon that does the work, lying face up. Everything else here protects it and connects it.', facts: [['Size', `${+bw.toFixed(1)} × ${+bd.toFixed(1)} mm`], ['Thickness', 'about half a millimetre']] }),
-    P('lid', { id: 'lid', name: ceramic ? 'Lid' : 'Plastic cover', boxes: [ceramic ? [0, 0.5 + cap * 0.2, 0, cavity[0] * 1.14, 0.35, cavity[1] * 1.14] : [0, cap / 2, 0, w, cap, d]], note: ceramic ? 'A plate of metal or ceramic, sealed on so that no moisture can reach the chip.' : 'Black plastic, melted and squeezed around the chip and its wires. It is mostly glass powder, so that it swells about as little as the silicon when it warms up.' }),
+    P('lid', { id: 'lid', name: glass ? 'Glass' : ceramic ? 'Lid' : 'Plastic cover', boxes: [ceramic ? [0, 0.5 + cap * 0.2, 0, cavity[0] * 1.14, 0.35, cavity[1] * 1.14] : [0, cap / 2, 0, w, cap, d]], note: glass ? 'A window that keeps dust off. One speck would show in every picture. The lens of the camera sits right above it.' : ceramic ? 'A plate of metal or ceramic, sealed on so that no moisture can reach the chip.' : 'Black plastic, melted and squeezed around the chip and its wires. It is mostly glass powder, so that it swells about as little as the silicon when it warms up.' }),
     P('wires', { id: 'wires', name: 'Bond wires', boxes: [[die.x, 0.2, die.z, Math.min(cavity[0], bw + 2.6), 0.5, Math.min(cavity[1], bd + 2.6)]], note: 'Gold or aluminium, about 25 µm thick, a third of a hair. A machine welds them one at a time from the pads on the chip to the package.' }),
     P('base', { id: 'base', name: ceramic ? 'Ceramic base' : wired === 'balls' ? 'Wiring board' : 'Metal frame', boxes: [[0, -DIE - base / 2, 0, w, base, d]], note: ceramic ? 'Layers of alumina, a very hard ceramic, with metal tracks baked in between. The chip sits in a hollow in the middle.' : wired === 'balls' ? 'A thin circuit board that carries each signal from the end of its wire to a solder ball below.' : 'Stamped from one sheet of metal. The chip is glued to the paddle in the middle, and the fingers around it become the legs.' }),
     P('contacts', { id: 'contacts', name: CONTACT[0], boxes: [wired === 'dip' ? [0, floor - reach / 2 + 0.6, d / 2 + 0.3, w * 0.94, reach, 0.6] : [0, floor - reach / 2, 0, w * (wired === 'leads' ? 1.12 : 0.94), reach, d * (wired === 'leads' ? 1.12 : 0.94)]], note: CONTACT[1] }),
@@ -69,7 +69,8 @@ export function makeWiredPackage(chip: Chip, anchor: Vec3): StageDef {
       const tin = { color: '#c9ced8', metal: 0.9, rough: 0.35 };
 
       layer('lid', () => {
-        if (ceramic) kit.mesh(roundedPlate(cavity[0] * 1.14, cavity[1] * 1.14, 0.5, 0.35), gold, [0, 0.35 + cap * 0.2, 0]);
+        if (glass) kit.mesh(roundedPlate(ceramic ? cavity[0] * 1.14 : w, ceramic ? cavity[1] * 1.14 : d, 0.4, 0.35), { color: '#bfe3f2', metal: 0.1, rough: 0.05, opacity: 0.3, shadow: false }, [0, 0.35 + cap * 0.2, 0]);
+        else if (ceramic) kit.mesh(roundedPlate(cavity[0] * 1.14, cavity[1] * 1.14, 0.5, 0.35), gold, [0, 0.35 + cap * 0.2, 0]);
         else {
           kit.mesh(roundedPlate(w, d, 0.4, cap - 0.45), body, [0, 0.45, 0]);
           kit.mesh(new THREE.CylinderGeometry(S * 0.02, S * 0.02, 0.05, 32), { color: '#3a3f48', rough: 0.9 }, [-w * 0.42, cap, d * 0.34]);

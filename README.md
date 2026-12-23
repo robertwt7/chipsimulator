@@ -1,6 +1,6 @@
 # Chip Descent
 
-Pick a real chip and zoom from the bench down to the nucleus of a single silicon atom in one continuous move. About 1,700 chips are here, from 1964 to 2026.
+Pick a real chip and zoom from the bench down to the nucleus of a single silicon atom in one continuous move. About 1,850 chips are here, from 1964 to 2026.
 
 ```sh
 npm install

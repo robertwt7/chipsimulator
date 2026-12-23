@@ -32,6 +32,7 @@ import { makeRim, RIM_IN } from './rim';
 import { makeWiredPackage } from './package-wired';
 import type { Lie } from './shared';
 import { makeMatrix } from './matrix/grid';
+import { sensorRoute } from './sensor';
 import { makeNote } from './sound/note';
 import { makeSprites } from './picture/sprites';
 import { makeSlice, sliceOrigin } from './slice';
@@ -89,12 +90,14 @@ export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   // A block's stage is about 1.45 times as wide as the block.
   const below = (mm: number) => entryFor(mm * 1.45e-3, node);
   const plan = chip.plan.kind === 'memory' ? chip.plan : null;
-  const { stage, door, inner, side, rim } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z], (kind) => at(kind ? 'core' : entryFor(Math.max(w, d) * 1.42e-3, node)), (plan && memoryDoor(chip.id, plan)) ?? undefined);
+  const { stage, door, inner, side, rim } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z], (kind) => at(kind === 'sensor' ? 'pixels' : kind ? 'core' : entryFor(Math.max(w, d) * 1.42e-3, node)), (plan && memoryDoor(chip.id, plan)) ?? undefined);
   const cells = plan && side ? memoryRoute(chip.id, plan, node, chip.id, [side[0], H + 0.001, side[2]], stage.size) : chip.package.wired ? [] : besideRoute(chip);
   if (rim) cells.push(makeRim({ chip: chip.id, node, parent: chip.id, anchor: [rim[0] - rim[3] / 2 + Math.min(RIM_IN, rim[3] / 2), H + 0.001, rim[2]] }, !!chip.package.wired, stage.size));
   const top: Vec3 = [door[0], H + 0.001, door[2]];
   const lid = (chip.package.wired ? makeWiredPackage : makePackage)(chip, anchor);
   if (!inner) return [lid, stage, ...cells, ...descend(chip.id, chip.id, top, node, entryFor(Math.max(w, d) * 1.42e-3, node))];
+  if (chip.plan.kind === 'sensor') return [lid, stage, ...cells, ...sensorRoute(chip.id, chip.plan, node, top, stage.size)];
+  if (inner === 'sensor') throw new Error('Only a sensor has pixels');
   const [cw, cd] = [Math.round(door[3] * 1000), Math.round(door[5] * 1000)];
   const slot = { chip: chip.id, node, parent: chip.id, anchor: top };
   const from = below(Math.max(door[3], door[5]));
