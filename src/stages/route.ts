@@ -19,6 +19,7 @@ import { gpuCoreDoor, makeGpuCore } from './gpu-core';
 import { makeInside } from './inside';
 import { atomSite, makeLattice } from './lattice';
 import { bitDoor, logicSize, makeLogic } from './logic';
+import { memoryDoor, memoryRoute } from './memory';
 import { makeNanosheet } from './nanosheet';
 import { NODES, type Node } from './nodes';
 import { makePackage } from './package';
@@ -75,16 +76,18 @@ export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   const at = (key: string) => `${chip.id}/${key}`;
   // A block's stage is about 1.45 times as wide as the block.
   const below = (mm: number) => entryFor(mm * 1.45e-3, node);
-  const { stage, door, inner } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z], (kind) => at(kind ? 'core' : entryFor(Math.max(w, d) * 1.42e-3, node)));
+  const plan = chip.plan.kind === 'memory' ? chip.plan : null;
+  const { stage, door, inner, side } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z], (kind) => at(kind ? 'core' : entryFor(Math.max(w, d) * 1.42e-3, node)), (plan && memoryDoor(chip.id, plan)) ?? undefined);
+  const cells = plan && side ? memoryRoute(chip.id, plan, node, chip.id, [side[0], H + 0.001, side[2]], stage.size) : [];
   const top: Vec3 = [door[0], H + 0.001, door[2]];
   const lid = (chip.package.wired ? makeWiredPackage : makePackage)(chip, anchor);
-  if (!inner) return [lid, stage, ...descend(chip.id, chip.id, top, node, entryFor(Math.max(w, d) * 1.42e-3, node))];
+  if (!inner) return [lid, stage, ...cells, ...descend(chip.id, chip.id, top, node, entryFor(Math.max(w, d) * 1.42e-3, node))];
   const [cw, cd] = [Math.round(door[3] * 1000), Math.round(door[5] * 1000)];
   const slot = { chip: chip.id, node, parent: chip.id, anchor: top };
   const from = below(Math.max(door[3], door[5]));
   if (inner !== 'cpu' && inner !== 'gpu') {
     const block = makeInside(slot, inner, cw, cd, at(from));
-    return [lid, stage, block.stage, ...descend(chip.id, at('core'), block.door, node, from)];
+    return [lid, stage, ...cells, block.stage, ...descend(chip.id, at('core'), block.door, node, from)];
   }
   const core = inner === 'cpu' ? makeCore(slot, cw, cd) : makeGpuCore(slot, cw, cd);
   return [lid, stage, core, ...descend(chip.id, core.id, inner === 'cpu' ? coreDoor(cw, cd) : gpuCoreDoor(cw, cd), node)];

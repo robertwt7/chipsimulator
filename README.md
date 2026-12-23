@@ -18,7 +18,7 @@ Open the printed address in a browser with WebGPU (current Chrome, Edge, Safari 
 | Home | Back to the bench |
 | Search box | Find any chip |
 
-Zoom out from the bench for a table of every chip in the catalogue at true size, or search for one by name, maker, year or process. Each opens into its package, die, logic, wiring, transistor and atoms, drawn with the process of its time: early flat transistors, later flat ones, FinFETs or nanosheets. Where a size or process was never published, the page says so and shows a typical one.
+Zoom out from the bench for a table of every chip in the catalogue at true size, or search for one by name, maker, year or process. Each opens into its package, die, logic, wiring, transistor and atoms (memory chips also open into their cells, from three-transistor DRAM to 232-layer flash), drawn with the process of its time: early flat transistors, later flat ones, FinFETs or nanosheets. Where a size or process was never published, the page says so and shows a typical one.
 
 The catalogue comes from Wikipedia, under CC BY-SA 4.0. [docs/facts.md](docs/facts.md) explains what is known and what is filled in.
 

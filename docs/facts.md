@@ -52,6 +52,23 @@ Transistor density for 90 nm and below comes from [Wikipedia's table](https://en
 
 **Representative, not checked against a source:** everything for 180 and 500 nm, 800 nm, 1 µm, 6 µm and 10 µm; the row heights of all flat processes; the 4004's 100 nm oxide and 15 V supply; SRAM cells for Intel 22 nm (0.092), 10 nm (0.042) and Samsung 3 nm; the depth of the source and drain; the number of steps in each build animation. Heights in stages marked "stretched" are multiplied as stated there.
 
+## Memory cells
+
+Stages in `src/stages/memory/`, for the memory chips in the catalogue. `f` is the chip's smallest feature.
+
+| Claim | Source or arithmetic |
+| --- | --- |
+| Intel 1103: three transistors a bit, 2,400 µm² cell | [All About Circuits](https://www.allaboutcircuits.com/news/intel-1103-the-dram-chip-that-dethroned-magnetic-core-memory/), [Wikipedia](https://en.wikipedia.org/wiki/Intel_1103). Drawn as 7.5 × 5 `f` at 8 µm |
+| Modern DRAM cell about 0.0026 µm² at 20 nm, 0.00197 at 15.7 nm | [TechInsights, 2017](https://www.techinsights.com/ko/node/16542), [TechInsights on D1z](https://www.techinsights.com/blog/samsung-d1z-lpddr5-dram-euv-lithography-euvl-memory-techstream-blog). Drawn as 6.5 `f`²; features named below 17 nm are drawn at 17 |
+| DRAM capacitor 1.5 µm tall below 60 nm | [Patent 8093641](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8093641) gives 1.5 to 2 µm. Times as tall as wide: 1,500 / (1.98 `f`) |
+| Every row refreshed within about 64 ms | [Memory refresh](https://en.wikipedia.org/wiki/Memory_refresh) |
+| 3D flash: 48 nm a layer at 232 layers, 56 nm at 176 | [TechInsights](https://www.techinsights.com/blog/comparison-latest-3d-nand-products-ymtc-samsung-sk-hynix-and-micron). The 232-layer figure is YMTC's, used for Micron too. Height is layers × spacing |
+| Holes about 100 nm wide | [Semiconductor Engineering](https://semiengineering.com/cryogenic-etch-a-key-enabler-of-3d-nand/) |
+| Glass under a floating gate about 10 nm | 8 to 12 nm in [patent 4958321](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/4958321) and its neighbours |
+| Three or four bits a cell | eight or sixteen levels: 2³ and 2⁴ |
+
+**Representative, not checked against a source:** cell areas of flat DRAM (14 `f`²), DRAM from 60 nm to 1 µm (8 `f`²), EPROM, NOR and ROM (9.6 `f`²) and flat NAND (4 `f`²); capacitor heights of 0.6 and 1 µm on those DRAMs; the films inside a 3D flash hole and the 145 nm between holes; layer counts of 64 and 92 where the name does not say; how the array is divided into patches and blocks. SRAM chips use the memory bit described below.
+
 ## The catalogue
 
 `src/catalogue/data.json` is built by `scripts/catalogue` from Wikipedia list articles, read in December 2026 and used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The sources are [Transistor count](https://en.wikipedia.org/wiki/Transistor_count), [Microprocessor chronology](https://en.wikipedia.org/wiki/Microprocessor_chronology), [Exynos](https://en.wikipedia.org/wiki/Exynos), [Xeon](https://en.wikipedia.org/wiki/Xeon), [HiSilicon](https://en.wikipedia.org/wiki/HiSilicon), [Apple silicon](https://en.wikipedia.org/wiki/Apple_silicon) and the lists of [Qualcomm](https://en.wikipedia.org/wiki/List_of_Qualcomm_Snapdragon_systems_on_chips), [MediaTek](https://en.wikipedia.org/wiki/List_of_MediaTek_systems_on_chips), [Nvidia](https://en.wikipedia.org/wiki/List_of_Nvidia_graphics_processing_units) and [AMD](https://en.wikipedia.org/wiki/List_of_AMD_graphics_processing_units) chips. More come from [SPARC](https://en.wikipedia.org/wiki/SPARC), [Loongson](https://en.wikipedia.org/wiki/Loongson), [DEC Alpha](https://en.wikipedia.org/wiki/DEC_Alpha), [PA-RISC](https://en.wikipedia.org/wiki/PA-RISC), [IBM Power](https://en.wikipedia.org/wiki/IBM_Power_microprocessors), [Zhaoxin](https://en.wikipedia.org/wiki/Zhaoxin), [Rockchip](https://en.wikipedia.org/wiki/Rockchip), [Amlogic](https://en.wikipedia.org/wiki/Amlogic), [OMAP](https://en.wikipedia.org/wiki/OMAP), [Tegra](https://en.wikipedia.org/wiki/Tegra), [Atom](https://en.wikipedia.org/wiki/Atom_(system_on_a_chip)), [Google Tensor](https://en.wikipedia.org/wiki/Google_Tensor), [TPU](https://en.wikipedia.org/wiki/Tensor_Processing_Unit) and [Raspberry Pi](https://en.wikipedia.org/wiki/Raspberry_Pi). Each record names its article in `src`. Corrections are in `fixes.json`.

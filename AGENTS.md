@@ -28,6 +28,7 @@ To change records, edit `scripts/catalogue/fixes.json` or the extractors and reb
 
 - `floorplan.ts` lays out the die, one `Plan` per kind and era. `inside.ts` draws what is inside a block.
 - `package.ts` draws flip-chip packages, `package-wired.ts` the older ones with bond wires.
+- `bit.ts` is one SRAM bit, found in the memory block of every logic stage. `memory/` holds the cells of memory chips: `Plan.cell` picks the kind, and `array.ts` fills the gap in scale above them.
 - `flat/` holds the stages for processes before FinFETs. `flat.stretch` exaggerates heights, and the page says so.
 
 ## Adding a chip to the bench

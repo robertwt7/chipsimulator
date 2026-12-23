@@ -29,7 +29,7 @@ const N = '#3fb394';
 const P = '#e08a4c';
 
 /** Six transistors that hold one bit, among their neighbours. x runs along the current, z along the word line. */
-export const makeBit = (slot: Slot): StageDef => {
+export const makeBit = (slot: Slot, alone = false): StageDef => {
   const { node } = slot;
   const { D, W } = bitShape(node);
   const h = layers(node, D);
@@ -81,7 +81,7 @@ export const makeBit = (slot: Slot): StageDef => {
     yaw: 0.8,
     pitch: 0.78,
     backdrop: ['#3a2f86', '#0c0a24'],
-    story: `This is one bit of the memory built in among the logic, between the cells above and below it in its column. Two inverters are joined in a loop, each holding the other in place. That takes four transistors, and two more let the outside world in. Caches and other fast memory on a chip are large grids of these.${node.kind === 'finfet' ? ' This is the densest version, with a single fin for each transistor.' : ''}${h.stretch > 1.3 ? ` Heights are stretched about ${+h.stretch.toPrecision(2)} times.` : ''} The arrangement is the usual one for small cells, simplified, and not traced from this chip.`,
+    story: `${alone ? 'This is one bit of the chip' : 'This is one bit of the memory built in among the logic'}, between the cells above and below it in its column. Two inverters are joined in a loop, each holding the other in place. That takes four transistors, and two more let the outside world in. Caches and other fast memory on a chip are large grids of these.${node.kind === 'finfet' ? ' This is the densest version, with a single fin for each transistor.' : ''}${h.stretch > 1.3 ? ` Heights are stretched about ${+h.stretch.toPrecision(2)} times.` : ''} The arrangement is the usual one for small cells, simplified, and not traced from this chip.`,
     facts: [['Transistors', '6'], ['Area', `about ${node.sram.toLocaleString('en-US', { maximumSignificantDigits: 4 })} µm²`], ['Same area of logic', `about ${+(node.sram * node.density).toPrecision(2)} transistors`]],
     parts,
     build(kit) {

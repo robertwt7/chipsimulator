@@ -26,10 +26,12 @@ export interface DieStage {
   stage: StageDef;
   door: Box;
   inner: Layout['inner'];
+  /** The second way in, if there is one. */
+  side?: Box;
 }
 
 /** `next` names the stage below, given what the way in opens onto. */
-export function makeDie(chip: Chip, anchor: Vec3, next: (inner: Layout['inner']) => string): DieStage {
+export function makeDie(chip: Chip, anchor: Vec3, next: (inner: Layout['inner']) => string, side?: string): DieStage {
   const { w, d } = chip.dies[0];
   const plan = layout(chip);
   const door = plan.blocks.find((b) => b.id === plan.door)!.boxes[0];
@@ -41,7 +43,7 @@ export function makeDie(chip: Chip, anchor: Vec3, next: (inner: Layout['inner'])
   const count = chip.transistors ?? Infinity;
   const parts: Part[] = plan.blocks
     .filter((b) => b.name)
-    .map((b) => ({ id: b.id, name: b.name!, note: b.note!, boxes: b.boxes, enter: b.id === plan.door ? child : undefined }));
+    .map((b) => ({ id: b.id, name: b.name!, note: b.note!, boxes: b.boxes, enter: b.id === plan.door ? child : b.id === plan.side ? side : undefined }));
   const stage: StageDef = {
     id: chip.id,
     parent: `${chip.id}/package`,
@@ -69,7 +71,8 @@ export function makeDie(chip: Chip, anchor: Vec3, next: (inner: Layout['inner'])
           glow: glow ? t.color(color).mul(t.sin(kit.time.mul(1.7).add(t.attribute('aSeed', 'float').mul(20))).mul(0.5).add(0.5).pow(3)).mul(glow) : undefined,
         });
       }
-      if (count <= 10_000) kit.boxes(flecks(kit.rand, plan.blocks.filter((b) => b.kind !== 'io').flatMap((b) => b.boxes), count, w), { color: '#f0e2ae', metal: 0.3, rough: 0.5, edge: 0.2 });
+      // Memory has its own view of single cells further in.
+      if (count <= 10_000 && !plan.side) kit.boxes(flecks(kit.rand, plan.blocks.filter((b) => b.kind !== 'io').flatMap((b) => b.boxes), count, w), { color: '#f0e2ae', metal: 0.3, rough: 0.5, edge: 0.2 });
       // Traffic: from every major block along the streets to the shared memory, or to the main block where there is none.
       const hubBox = (plan.blocks.find((b) => b.kind === 'cache') ?? plan.blocks.find((b) => b.id === plan.door)!).boxes[0];
       const y = H + 0.004 * w;
@@ -86,7 +89,7 @@ export function makeDie(chip: Chip, anchor: Vec3, next: (inner: Layout['inner'])
       kit.packets(routes, { size: w * 0.0045, speed: w * 0.11, color: '#ffe08a', gain: 2 });
     },
   };
-  return { stage, door, inner: plan.inner };
+  return { stage, door, inner: plan.inner, side: plan.blocks.find((b) => b.id === plan.side)?.boxes[0] };
 }
 
 /** One fleck per transistor, spread over the blocks by area. */

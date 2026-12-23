@@ -59,11 +59,20 @@ export const tintOf = (e: Entry) => (e.year < 1985 && e.kind !== 'memory' ? '#a8
 
 const cellOf = (e: Entry): MemoryCell => {
   const m = `${e.mem ?? ''} ${e.name}`;
-  if (/NAND|NOR|flash|EPROM|V-?NAND|\dL|TLC|QLC/i.test(m) && !/^PROM/.test(m)) return 'flash';
+  if (/V-NAND|\d{2,}L/.test(m)) return 'vnand';
+  if (/NAND/.test(m)) return 'nand';
+  // Early memories that are wiped with electricity use the same kind of cell as NOR flash.
+  if (/NOR|EEPROM/.test(m)) return 'nor';
+  if (/EPROM/.test(m)) return 'eprom';
+  if (/RRAM/.test(m)) return 'rram';
   if (/SRAM/.test(m)) return 'sram';
   if (/ROM/.test(m)) return 'rom';
-  return /DRAM|SDRAM|DDR|HBM/i.test(m) ? 'dram' : 'sram';
+  if (e.nm >= 1000) return e.year <= 1972 && (e.tr ?? 0) % 3 === 0 ? 'dram3' : 'dram-flat';
+  return 'dram';
 };
+
+/** Metal layers in 3D flash: from the name, or usual for the year. */
+const layersOf = (e: Entry) => Number(/(\d{2,})L/.exec(`${e.mem ?? ''} ${e.name}`)?.[1] ?? (e.year < 2018 ? 64 : 92));
 
 /** Largest piece a printing machine can expose at once is 858 mm², so anything bigger is several dies. */
 const RETICLE = 858;
@@ -84,7 +93,7 @@ export function shapeOf(e: Entry): Shape {
 
 function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   const share = (n: number) => Math.max(1, Math.round(n / pieces));
-  if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
+  if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), f: Math.max(17, e.nm), layers: layersOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
   if (e.kind === 'fpga') return { kind: 'fpga' };
   if (e.kind === 'ai') return { kind: 'tiles', cols: Math.max(2, Math.round(w / 2.6)), rows: Math.max(2, Math.round(d / 2.6)) };
   if (e.kind === 'gpu') {

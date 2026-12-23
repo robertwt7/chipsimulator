@@ -2,6 +2,7 @@ import type { Box } from '../engine/types';
 import type { Chip } from './chips';
 import type { Sheet } from './inside';
 import { logicSize } from './logic';
+import type { Memory } from './memory';
 import { NODES } from './nodes';
 import { slab } from './shared';
 import { wiresSize } from './wires';
@@ -20,10 +21,11 @@ export type Plan =
   | { kind: 'classic'; l2: boolean }
   | { kind: 'mesh'; cores: number }
   | { kind: 'pipeline'; pipes: number }
-  | { kind: 'memory'; cell: MemoryCell; mats: number }
+  | ({ kind: 'memory'; mats: number } & Memory)
   | { kind: 'fpga' }
   | { kind: 'tiles'; cols: number; rows: number };
-export type MemoryCell = 'dram' | 'sram' | 'flash' | 'rom';
+/** `dram3` has three transistors a bit, `dram-flat` a capacitor beside the transistor, and `dram` one standing above it. */
+export type MemoryCell = 'dram3' | 'dram-flat' | 'dram' | 'sram' | 'eprom' | 'nor' | 'nand' | 'vnand' | 'rom' | 'rram';
 
 export type Kind = 'big' | 'small' | 'cache' | 'gpu' | 'ai' | 'media' | 'misc' | 'io';
 export interface Block {
@@ -39,6 +41,8 @@ export interface Layout {
   door: string;
   /** What the way in opens onto. Null goes straight to the logic. */
   inner: 'cpu' | 'gpu' | Sheet | null;
+  /** A second way in, through the first box of this block. */
+  side?: string;
 }
 
 /** Lays rectangles out in fractions of the die: [u0, v0, u1, v1] split into cols x rows. */
@@ -230,19 +234,27 @@ export function layout(chip: Chip): Layout {
   }
 
   if (p.kind === 'memory') {
+    const charge = 'Millions or billions of identical cells. Each keeps one bit as a tiny charge in a capacitor, behind one transistor. The charge leaks away, so every cell is read and rewritten many times a second.';
+    const trap = 'Each cell traps electrons on a small island of silicon wrapped in glass. They stay there for years without power, which is how the bit is kept.';
     const text: Record<MemoryCell, string> = {
-      dram: 'Millions or billions of identical cells. Each keeps one bit as a tiny charge in a capacitor, behind one transistor. The charge leaks away, so every cell is read and rewritten many times a second.',
+      dram3: 'Identical cells of three transistors. Each keeps one bit as a tiny charge on a gate, which leaks away, so every cell is read and rewritten many times a second.',
+      'dram-flat': charge, dram: charge, eprom: trap, nor: trap, nand: trap,
+      vnand: 'Cells stacked in layers, one above another. Each traps electrons in a thin film, where they stay for years without power.',
+      rram: 'Each cell is a spot of insulator whose resistance can be switched up or down, which is how the bit is kept.',
       sram: 'Identical cells of about six transistors each, locked in a loop that holds one bit for as long as the power is on. Fast, but large.',
-      flash: 'Each cell traps electrons on a small island of silicon wrapped in glass. They stay there for years without power, which is how the bit is kept.',
       rom: 'The bits are part of the pattern itself, fixed when the chip was made or written once afterwards. They cannot be changed in use.',
     };
     const cols = p.mats;
+    const mats = [...at(0.06, 0.06, 0.94, 0.42, cols, 2), ...at(0.06, 0.58, 0.94, 0.94, cols, 2)];
+    // The way in is a patch near the middle of the near half.
+    const first = cols * 2 + Math.floor(cols / 2);
     return {
       door: 'ctl',
       inner: roomy(w * 0.2) ? 'memory' : null,
+      side: p.cell === 'rram' ? undefined : 'array',
       blocks: [
         { id: 'ctl', kind: 'big', name: 'Control', note: 'Listens for commands and drives the rows and columns in the right order. It is ordinary logic, so this is the way down to a transistor.', boxes: trim(at(0.4, 0.465, 0.6, 0.535)).kept },
-        { id: 'array', kind: 'cache', name: 'Memory array', note: text[p.cell], boxes: [...at(0.06, 0.06, 0.94, 0.42, cols, 2), ...at(0.06, 0.58, 0.94, 0.94, cols, 2)] },
+        { id: 'array', kind: 'cache', name: 'Memory array', note: `${text[p.cell]}${p.cell === 'rram' ? '' : ' Go in to see one.'}`, boxes: [mats[first], ...mats.filter((_, i) => i !== first)] },
         { id: 'row', kind: 'small', name: 'Row drivers', note: 'Pick one row out of thousands and switch on every transistor along it.', boxes: [...at(0.06, 0.425, 0.94, 0.455, cols), ...at(0.06, 0.545, 0.94, 0.575, cols)] },
         { id: 'sense', kind: 'ai', name: 'Sense amplifiers', note: 'Read the faint signal from each cell and turn it into a clear 0 or 1.', boxes: [...at(0.06, 0.465, 0.39, 0.535, 4), ...at(0.61, 0.465, 0.94, 0.535, 4)] },
         { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: pads },
