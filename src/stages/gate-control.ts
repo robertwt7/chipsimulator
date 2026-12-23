@@ -1,12 +1,12 @@
 import { describeCurrent, relativeCurrent, VDD } from '../engine/fet';
 import type { RangeControl, ToggleControl } from '../engine/types';
 
-/** The gate-voltage slider and its self-switching toggle, shared by every transistor view. */
-export function gateControl(path: string, supply = VDD) {
+/** The gate-voltage slider and its self-switching toggle, shared by every transistor view. P-type devices turn on with a negative voltage. */
+export function gateControl(path: string, supply = VDD, negative = false) {
   let live = VDD;
   const volts: RangeControl = {
     id: 'vg', kind: 'range', label: 'Gate voltage', min: 0, max: VDD, step: 0.01, value: VDD,
-    format: (v) => `${((v * supply) / VDD).toFixed(2)} V`,
+    format: (v) => `${negative && v ? '−' : ''}${((v * supply) / VDD).toFixed(supply > 3 ? 1 : 2)} V`,
     set: (v) => {
       volts.value = v;
       pulse.value = false;

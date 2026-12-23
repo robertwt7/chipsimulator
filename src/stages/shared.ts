@@ -69,7 +69,7 @@ export function dna(kit: Kit, centre: Vec3, length: number, axis: 'x' | 'y') {
 /** Nanosheet dimensions, nm. Representative of published 2 nm-class devices. */
 export const NS = { spacer: 5, highK: 1.7 };
 export const gaa = (node: Node) => {
-  const topSheet = node.sheetY[node.sheetY.length - 1] ?? 43;
+  const topSheet = node.sheetY[node.sheetY.length - 1] ?? finHeight(node) - 7;
   return { ...NS, gateLength: node.gateLength, thickness: node.body, sheetY: node.sheetY, gateTop: topSheet + 15, epiTop: topSheet + 7 };
 };
 
@@ -78,9 +78,9 @@ export function sheetBoxes(node: Node, x0: number, x1: number, z: number, width:
 }
 
 /** Fin height, nm. */
-export const FIN_H = 50;
+export const finHeight = (node: Node) => node.finH ?? 50;
 export function finBoxes(node: Node, x0: number, x1: number, z: number): Box[] {
-  return [-1, 1].map((s) => [(x0 + x1) / 2, FIN_H / 2, z + (s * node.finPitch) / 2, x1 - x0, FIN_H, node.body]);
+  return [-1, 1].map((s) => [(x0 + x1) / 2, finHeight(node) / 2, z + (s * node.finPitch) / 2, x1 - x0, finHeight(node), node.body]);
 }
 /** The silicon a transistor conducts through: a stack of sheets, or a pair of fins. */
 export const bodyBoxes = (node: Node, x0: number, x1: number, z: number, width: number) =>

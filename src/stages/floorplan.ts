@@ -1,0 +1,277 @@
+import type { Box } from '../engine/types';
+import type { Chip } from './chips';
+import type { Sheet } from './inside';
+import { logicSize } from './logic';
+import { NODES } from './nodes';
+import { slab } from './shared';
+import { wiresSize } from './wires';
+
+/** Block height on a die, mm. Real blocks are flat; this is for legibility. */
+export const H = 0.05;
+
+/** What a die is made of. Counts are of blocks drawn, which match the real chip where they are published. */
+export type Plan =
+  | { kind: 'soc'; big: number; small: number; gpu: number; simple?: boolean }
+  | { kind: 'cpu'; big: number; small: number; simple?: boolean }
+  | { kind: 'gpu'; cols: number; rows: number; old?: boolean }
+  /** Processors and controllers before about 1989: no caches, one block of everything. */
+  | { kind: 'early'; role: 'cpu' | 'video' | 'radio' }
+  /** One processor with caches, drawn block by block. */
+  | { kind: 'classic'; l2: boolean }
+  | { kind: 'mesh'; cores: number }
+  | { kind: 'pipeline'; pipes: number }
+  | { kind: 'memory'; cell: MemoryCell; mats: number }
+  | { kind: 'fpga' }
+  | { kind: 'tiles'; cols: number; rows: number };
+export type MemoryCell = 'dram' | 'sram' | 'flash' | 'rom';
+
+export type Kind = 'big' | 'small' | 'cache' | 'gpu' | 'ai' | 'media' | 'misc' | 'io';
+export interface Block {
+  id: string;
+  kind: Kind;
+  boxes: Box[];
+  name?: string;
+  note?: string;
+}
+export interface Layout {
+  blocks: Block[];
+  /** First box of this block is the way in. */
+  door: string;
+  /** What the way in opens onto. Null goes straight to the logic. */
+  inner: 'cpu' | 'gpu' | Sheet | null;
+}
+
+/** Lays rectangles out in fractions of the die: [u0, v0, u1, v1] split into cols x rows. */
+const gridOn = (W: number, D: number) => (u0: number, v0: number, u1: number, v1: number, cols = 1, rows = 1, count = cols * rows): Box[] => {
+  const gap = Math.min(0.05, ((u1 - u0) * W) / cols / 12, ((v1 - v0) * D) / rows / 12);
+  const cw = ((u1 - u0) * W) / cols;
+  const ch = ((v1 - v0) * D) / rows;
+  return Array.from({ length: count }, (_, i) => {
+    const x = (u0 - 0.5) * W + (i % cols) * cw;
+    const z = (v0 - 0.5) * D + Math.floor(i / cols) * ch;
+    return slab(x + gap, z + gap, x + cw - gap, z + ch - gap, 0, H);
+  });
+};
+
+const CORE = 'The fastest cores, used when you are waiting for something. Each tries to do eight or more things on every tick of its clock.';
+const PLAIN = 'A complete processor. It reads instructions from memory and carries them out one after another, or a few at a time.';
+const SMALL = 'Smaller cores that do most of the work on much less power.';
+const CACHE = 'Memory shared by the cores. Reaching it costs a small fraction of the energy of going out to main memory.';
+const IO = 'Circuits at the edge that drive signals off the chip. They barely shrink from one process to the next, so they take up more of each new die.';
+const PADS = 'Squares of bare metal around the edge. Gold or aluminium wires, thinner than a hair, join them to the package.';
+
+export function layout(chip: Chip): Layout {
+  const { w, d } = chip.dies[0];
+  const at = gridOn(w, d);
+  const p = chip.plan;
+  const edge: Box[] = [...at(0, 0, 0.05, 1), ...at(0.955, 0, 1, 1), ...at(0.05, 0, 0.955, 0.045), ...at(0.05, 0.955, 0.955, 1)];
+  const pads: Box[] = [...at(0.03, 0.005, 0.97, 0.045, 12), ...at(0.03, 0.955, 0.97, 0.995, 12), ...at(0.005, 0.06, 0.045, 0.94, 1, 12), ...at(0.955, 0.06, 0.995, 0.94, 1, 12)];
+  const node = NODES[chip.node];
+  /** Widest block the next stage can open out of without a gap in the zoom, or without looking the same, mm. */
+  const most = Math.min((125 * logicSize(node)) / 1450, Math.max(w, d) * 0.46);
+  /** Whether a block this wide has room for a stage of its own above the wiring. */
+  const roomy = (mm: number) => (mm * 1.45e6) / wiresSize(node) > 2;
+  /** Trims blocks that are too wide, and returns what was cut off to be filled with memory. */
+  const trim = (boxes: Box[]) => {
+    const rest: Box[] = [];
+    const kept = boxes.map(([x, y, z, sx, sy, sz]): Box => {
+      const [a, b] = [Math.min(sx, most), Math.min(sz, most)];
+      const [x0, z0] = [x - sx / 2, z - sz / 2];
+      if (sx - a > sx * 0.04) rest.push([x0 + a + (sx - a) / 2 + 0.02, y, z0 + b / 2, sx - a - 0.04, sy, b]);
+      if (sz - b > sz * 0.04) rest.push([x, y, z0 + b + (sz - b) / 2 + 0.02, sx, sy, sz - b - 0.04]);
+      return [x0 + a / 2, y, z0 + b / 2, a, sy, b];
+    });
+    return { kept, rest };
+  };
+  const own = (rest: Box[]): Block[] => (rest.length ? [{ id: 'own', kind: 'cache', name: 'Private memory', note: 'Memory that belongs to one core alone.', boxes: rest }] : []);
+
+  if (p.kind === 'soc') {
+    const rows = Math.ceil(p.big / 2);
+    const gpuRows = p.gpu >= 8 ? 2 : Math.ceil(p.gpu / 3);
+    const big = trim(at(0.06, 0.055, 0.46, 0.3, Math.ceil(p.big / rows), rows, p.big));
+    return {
+      door: 'big',
+      inner: p.simple ? 'simple' : 'cpu',
+      blocks: [
+        { id: 'big', kind: 'big', name: p.small ? 'Performance core' : 'Processor core', note: p.simple ? PLAIN : CORE, boxes: big.kept },
+        ...own(big.rest),
+        p.gpu
+          ? { id: 'gpu', kind: 'gpu', name: 'Graphics', note: 'Large cores that run the same small program on thousands of pixels at once.', boxes: at(0.475, 0.055, 0.945, 0.5, Math.ceil(p.gpu / gpuRows), gpuRows, p.gpu) }
+          : { id: 'gpu', kind: 'gpu', name: 'Signal processor', note: 'A processor built for steady streams of numbers. It turns radio waves into bits and back, and handles sound.', boxes: at(0.475, 0.055, 0.945, 0.5, 2, 1) },
+        p.simple
+          ? { id: 'ai', kind: 'ai', name: 'Fixed circuits', note: 'Blocks that each do one job, such as decoding video, playing sound or checking for errors. They use far less power than a processor doing the same work.', boxes: at(0.4, 0.515, 0.7, 0.77, 2, 2) }
+          : { id: 'ai', kind: 'ai', name: 'AI engine', note: 'Blocks of multipliers for neural networks: photos, speech, on-device models.', boxes: at(0.4, 0.515, 0.7, 0.77, 4, 4) },
+        { id: 'slc', kind: 'cache', name: 'Shared memory', note: CACHE, boxes: at(0.06, 0.575, 0.385, 0.77, 2, 1) },
+        ...(p.small ? [{ id: 'small', kind: 'small' as const, name: 'Efficiency cores', note: SMALL, boxes: at(0.06, 0.4, 0.46, 0.5, p.small, 1) }] : []),
+        { id: 'media', kind: 'media', name: 'Camera and video', note: 'Fixed circuits that process camera images and encode video far more cheaply than a general core could.', boxes: at(0.715, 0.515, 0.945, 0.77, 1, 2) },
+        { id: 'l2', kind: 'cache', boxes: [...at(0.06, 0.31, 0.46, p.small ? 0.39 : 0.5), ...at(0.06, 0.51, 0.385, 0.565)] },
+        { id: 'misc', kind: 'misc', boxes: at(0.06, 0.785, 0.945, 0.945, 5, 1) },
+        { id: 'io', kind: 'io', name: 'Memory interface', note: IO, boxes: edge },
+      ],
+    };
+  }
+
+  if (p.kind === 'cpu') {
+    const n = p.big;
+    // Share the width by core count; a large core takes over three times the room of a small one.
+    const right = 0.055 + 0.89 * ((n * 4) / (n * 4 + p.small * 1.2));
+    const [top, low] = [Math.ceil(n / 2), Math.floor(n / 2)];
+    const cores = trim(n === 1 ? at(0.055, 0.055, 0.46, 0.46) : n < 4 ? at(0.055, 0.055, right, 0.44, n, 1) : [...at(0.055, 0.055, right, 0.355, top, 1), ...at(0.055, 0.645, 0.055 + ((right - 0.055) * low) / top, 0.945, low, 1)]);
+    const l3 = n === 1 ? [...at(0.475, 0.055, 0.945, 0.7, 2, 3), ...at(0.055, 0.475, 0.46, 0.7)] : n < 4 ? at(0.055, 0.46, right, 0.78, n * 2, 1) : at(0.055, 0.365, right, 0.635, top * 2, 2);
+    const rest = n < 4 ? at(0.055, n === 1 ? 0.715 : 0.795, right, 0.945, 3) : n % 2 ? at(0.055 + ((right - 0.055) * low) / top, 0.645, right, 0.945) : [];
+    return {
+      door: 'big',
+      inner: p.simple ? 'simple' : 'cpu',
+      blocks: [
+        { id: 'big', kind: 'big', name: p.small ? 'Performance core' : n > 1 ? 'CPU core' : 'The core', note: p.simple ? PLAIN : CORE, boxes: cores.kept },
+        ...own(cores.rest),
+        { id: 'l3', kind: 'cache', name: n === 1 ? 'Cache' : 'Shared memory', note: n === 1 ? 'Fast memory that keeps recently used data close to the core.' : CACHE, boxes: l3 },
+        ...(rest.length ? [{ id: 'rest', kind: 'misc' as const, name: 'Bus and controllers', note: 'Links the processor to memory and the rest of the machine.', boxes: rest }] : []),
+        ...(p.small ? [{ id: 'small', kind: 'small' as const, name: 'Efficiency cores', note: SMALL, boxes: at(right + 0.015, 0.055, 0.945, 0.945, p.small > 12 ? 4 : p.small > 3 ? 3 : 1, Math.ceil(p.small / (p.small > 12 ? 4 : p.small > 3 ? 3 : 1)), p.small) }] : []),
+        { id: 'io', kind: 'io', name: chip.dies.length > 1 ? 'Die-to-die links' : 'Input and output', note: chip.dies.length > 1 ? 'Short, dense connections to the other dies in the package.' : IO, boxes: edge },
+      ],
+    };
+  }
+
+  if (p.kind === 'mesh') {
+    const cols = Math.max(1, Math.round(Math.sqrt((p.cores * w) / d)));
+    const rows = Math.ceil(p.cores / cols);
+    const cells = at(0.06, 0.06, 0.94, 0.94, cols, rows, p.cores);
+    const cores = trim(cells.map(([x, y, z, sx, sy, sz]): Box => [x - sx * 0.16, y, z, sx * 0.66, sy, sz]));
+    return {
+      door: 'big',
+      inner: 'cpu',
+      blocks: [
+        { id: 'big', kind: 'big', name: 'CPU core', note: 'One of many identical cores. Server chips trade the speed of each core for the number of them.', boxes: cores.kept },
+        ...own(cores.rest),
+        { id: 'l3', kind: 'cache', name: 'Shared memory', note: 'Each core has a slice beside it. Any core can reach every slice through the network of wires between them.', boxes: cells.map(([x, y, z, sx, sy, sz]): Box => [x + sx * 0.34, y, z, sx * 0.27, sy, sz * 0.94]) },
+        { id: 'io', kind: 'io', name: 'Memory interface', note: IO, boxes: edge },
+      ],
+    };
+  }
+
+  if (p.kind === 'gpu') {
+    const half = p.rows / 2;
+    const units = trim([...at(0.075, 0.05, 0.925, 0.45, p.cols, half), ...at(0.075, 0.55, 0.925, 0.95, p.cols, half)]);
+    return {
+      door: 'units',
+      inner: p.old ? 'shader' : 'gpu',
+      blocks: [
+        { id: 'units', kind: 'gpu', name: 'Shader core', note: `The repeating tile. There are ${p.cols * p.rows} drawn here, and each one works on many numbers in lockstep.`, boxes: units.kept },
+        ...own(units.rest),
+        { id: 'l2', kind: 'cache', name: 'Shared memory', note: CACHE, boxes: at(0.075, 0.455, 0.925, 0.51, 16, 1) },
+        { id: 'front', kind: 'ai', name: 'Work scheduler', note: 'Receives work from the CPU and hands it out to the shader cores.', boxes: at(0.075, 0.515, 0.925, 0.545, 4, 1) },
+        { id: 'io', kind: 'io', name: 'Memory interface', note: IO, boxes: [...at(0, 0, 0.068, 1, 1, 6), ...at(0.932, 0, 1, 1, 1, 6), ...at(0.075, 0, 0.925, 0.042), ...at(0.075, 0.958, 0.925, 1)] },
+      ],
+    };
+  }
+
+  if (p.kind === 'pipeline') {
+    const pipes = trim(at(0.06, 0.06, 0.62, 0.62, Math.ceil(p.pipes / (p.pipes > 6 ? 2 : 1)), p.pipes > 6 ? 2 : 1, p.pipes));
+    return {
+      door: 'pipes',
+      inner: 'pipe',
+      blocks: [
+        { id: 'pipes', kind: 'gpu', name: p.pipes > 1 ? 'Pixel pipeline' : 'Pixel engine', note: 'Works out the colour of one pixel after another. In the earliest graphics chips each step was a fixed circuit. From 2001 small programs could take over some of them.', boxes: pipes.kept },
+        ...own(pipes.rest),
+        { id: 'setup', kind: 'ai', name: 'Triangle setup', note: 'Takes triangles from the processor and works out which pixels each one covers.', boxes: at(0.64, 0.06, 0.94, 0.33, 2, 2) },
+        { id: 'tex', kind: 'cache', name: 'Texture memory', note: 'Holds the small pictures that are stretched over surfaces.', boxes: at(0.64, 0.35, 0.94, 0.62, 3, 2) },
+        { id: 'video', kind: 'media', name: 'Video output', note: 'Reads the finished picture and turns it into a signal for the screen, line by line, many times a second.', boxes: at(0.06, 0.64, 0.4, 0.94, 2) },
+        { id: 'fb', kind: 'small', name: 'Memory controller', note: 'Every pixel has to be fetched, changed and written back. This was the real limit on speed.', boxes: at(0.42, 0.64, 0.94, 0.94, 4) },
+        { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: pads },
+      ],
+    };
+  }
+
+  if (p.kind === 'classic') {
+    const v = p.l2 ? 0.66 : 0.94;
+    const s = (f: number) => 0.06 + (v - 0.06) * f;
+    const int = trim(at(0.06, s(0.4), 0.36, s(0.76)));
+    return {
+      door: 'int',
+      inner: 'unit',
+      blocks: [
+        { id: 'int', kind: 'big', name: 'Integer unit', note: 'Adds, compares and moves whole numbers. Nearly everything a program does passes through here.', boxes: int.kept },
+        ...own(int.rest),
+        { id: 'icache', kind: 'cache', name: 'Instruction cache', note: 'Holds the piece of program that is running now. Main memory had become too slow to keep up on its own.', boxes: at(0.06, s(0), 0.42, s(0.38), 2, 2) },
+        { id: 'dcache', kind: 'cache', name: 'Data cache', note: 'Holds the numbers in use now.', boxes: at(0.64, s(0.42), 0.94, s(1), 2, 2) },
+        { id: 'fpu', kind: 'ai', name: 'Floating-point unit', note: 'Arithmetic on fractions and very large numbers. Until about 1989 this was often a separate chip.', boxes: at(0.64, s(0), 0.94, s(0.4)) },
+        { id: 'ctl', kind: 'small', name: 'Decoder and control', note: 'Works out what each instruction asks for, and steers the other blocks.', boxes: at(0.38, s(0.4), 0.62, s(0.76)) },
+        { id: 'fetch', kind: 'media', name: 'Fetch and branch', note: 'Chooses the next instruction, and guesses when it cannot know yet.', boxes: at(0.44, s(0), 0.62, s(0.38)) },
+        { id: 'mmu', kind: 'misc', name: 'Address translation', note: 'Gives every program its own private view of memory.', boxes: at(0.06, s(0.78), 0.34, s(1)) },
+        { id: 'bus', kind: 'misc', name: 'Bus interface', note: 'The way out to memory.', boxes: at(0.36, s(0.78), 0.62, s(1)) },
+        ...(p.l2 ? [{ id: 'l2', kind: 'cache' as const, name: 'Second-level cache', note: 'Larger and slower than the caches above it. Around 1999 it moved from separate chips onto the die.', boxes: at(0.06, 0.68, 0.94, 0.94, 8, 2) }] : []),
+        { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: pads },
+      ],
+    };
+  }
+
+  if (p.kind === 'early') {
+    const T = {
+      cpu: ['Registers', 'The few numbers the chip can hold on to while it works.', 'Arithmetic unit', 'Adds, subtracts and compares.', 'Instruction decoder', 'A grid of transistors that turns each instruction into the signals that carry it out.', 'Addresses', 'Keeps track of the place in the program and works out where in memory to look.', 'Bus interface', 'Drives the wires to memory. These transistors are large, because they have to push a signal off the chip.'],
+      video: ['Registers', 'Settings the processor writes, such as colours and positions.', 'Drawing engine', 'Moves blocks of pixels or draws lines without help from the processor.', 'Control', 'Steers the other blocks, step by step.', 'Display timing', 'Counts out every line and frame, so the picture stays in step with the screen.', 'Memory interface', 'Shares the picture memory between the screen and the processor.'],
+      radio: ['Registers', 'The numbers being worked on now.', 'Signal processor', 'Multiplies and adds, over and over, to pull a voice or data out of a radio signal.', 'Controller', 'A small processor that runs the protocol: when to listen, when to answer.', 'Timing and filters', 'Keeps step with the network and removes noise.', 'Bus interface', 'Talks to memory, the radio chip and the keypad.'],
+    }[p.role];
+    return {
+      door: 'alu',
+      inner: null,
+      blocks: [
+        { id: 'alu', kind: 'big', name: T[2], note: T[3], boxes: at(0.07, 0.52, 0.48, 0.93) },
+        { id: 'reg', kind: 'cache', name: T[0], note: T[1], boxes: at(0.07, 0.07, 0.4, 0.5) },
+        { id: 'ctl', kind: 'small', name: T[4], note: T[5], boxes: at(0.5, 0.42, 0.93, 0.8) },
+        { id: 'addr', kind: 'media', name: T[6], note: T[7], boxes: at(0.42, 0.07, 0.68, 0.4) },
+        { id: 'bus', kind: 'misc', name: T[8], note: T[9], boxes: [...at(0.7, 0.07, 0.93, 0.4), ...at(0.5, 0.82, 0.93, 0.93)] },
+        { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: pads },
+      ],
+    };
+  }
+
+  if (p.kind === 'memory') {
+    const text: Record<MemoryCell, string> = {
+      dram: 'Millions or billions of identical cells. Each keeps one bit as a tiny charge in a capacitor, behind one transistor. The charge leaks away, so every cell is read and rewritten many times a second.',
+      sram: 'Identical cells of about six transistors each, locked in a loop that holds one bit for as long as the power is on. Fast, but large.',
+      flash: 'Each cell traps electrons on a small island of silicon wrapped in glass. They stay there for years without power, which is how the bit is kept.',
+      rom: 'The bits are part of the pattern itself, fixed when the chip was made or written once afterwards. They cannot be changed in use.',
+    };
+    const cols = p.mats;
+    return {
+      door: 'ctl',
+      inner: roomy(w * 0.2) ? 'memory' : null,
+      blocks: [
+        { id: 'ctl', kind: 'big', name: 'Control', note: 'Listens for commands and drives the rows and columns in the right order. It is ordinary logic, so this is the way down to a transistor.', boxes: trim(at(0.4, 0.465, 0.6, 0.535)).kept },
+        { id: 'array', kind: 'cache', name: 'Memory array', note: text[p.cell], boxes: [...at(0.06, 0.06, 0.94, 0.42, cols, 2), ...at(0.06, 0.58, 0.94, 0.94, cols, 2)] },
+        { id: 'row', kind: 'small', name: 'Row drivers', note: 'Pick one row out of thousands and switch on every transistor along it.', boxes: [...at(0.06, 0.425, 0.94, 0.455, cols), ...at(0.06, 0.545, 0.94, 0.575, cols)] },
+        { id: 'sense', kind: 'ai', name: 'Sense amplifiers', note: 'Read the faint signal from each cell and turn it into a clear 0 or 1.', boxes: [...at(0.06, 0.465, 0.39, 0.535, 4), ...at(0.61, 0.465, 0.94, 0.535, 4)] },
+        { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: pads },
+      ],
+    };
+  }
+
+  if (p.kind === 'fpga') {
+    const cols = 12;
+    const col = (test: (i: number) => boolean, rows: number) => Array.from({ length: cols }, (_, i) => i).filter(test).flatMap((i) => at(0.06 + (0.88 * i) / cols, 0.06, 0.06 + (0.88 * (i + 1)) / cols, 0.94, 1, rows));
+    const logic = trim(col((i) => i % 4 !== 1 && i % 4 !== 3, 5));
+    return {
+      door: 'logic',
+      inner: 'fabric',
+      blocks: [
+        { id: 'logic', kind: 'gpu', name: 'Logic fabric', note: 'Thousands of small blocks whose job is not fixed. Loading a file into the chip decides what each one does and how they connect, so it can become almost any circuit.', boxes: logic.kept },
+        { id: 'more', kind: 'gpu', boxes: logic.rest },
+        { id: 'ram', kind: 'cache', name: 'Memory blocks', note: 'Small memories scattered through the fabric, close to where they are needed.', boxes: col((i) => i % 4 === 1, 10) },
+        { id: 'dsp', kind: 'ai', name: 'Multipliers', note: 'Fixed arithmetic circuits, because building a multiplier out of the fabric wastes space.', boxes: col((i) => i % 4 === 3, 14) },
+        { id: 'io', kind: 'io', name: 'Input and output', note: IO, boxes: edge },
+      ].filter((b) => b.boxes.length) as Block[],
+    };
+  }
+
+  const tiles = trim(at(0.06, 0.06, 0.94, 0.94, p.cols, p.rows));
+  return {
+    door: 'tiles',
+    inner: 'tile',
+    blocks: [
+      { id: 'tiles', kind: 'ai', name: 'Compute tile', note: `The repeating unit. ${p.cols * p.rows} are drawn here; the number and arrangement are an illustration.`, boxes: tiles.kept },
+      ...(tiles.rest.length ? [{ id: 'mem', kind: 'cache' as const, name: 'Memory', note: 'Memory beside the arithmetic, so numbers do not have to travel far.', boxes: tiles.rest }] : []),
+      { id: 'io', kind: 'io', name: 'Input and output', note: IO, boxes: edge },
+    ],
+  };
+}

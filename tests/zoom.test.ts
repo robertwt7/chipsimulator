@@ -9,8 +9,8 @@ import { CHIPS } from '../src/stages/chips';
 
 const leaves = [...registry.values()].filter((s) => !s.mainChild).map((s) => s.id);
 
-it('takes every modern chip down to an atom', () => {
-  expect(leaves.filter((id) => id.endsWith('/atom')).length).toBe(CHIPS.length + 1);
+it('takes every chip down to an atom', () => {
+  expect(leaves.filter((id) => id.endsWith('/atom')).length).toBe(CHIPS.length + 2);
 });
 const sweep = (path: ReturnType<typeof pathThrough>, n = 4000) => {
   const a = Math.log10(path[0].width);

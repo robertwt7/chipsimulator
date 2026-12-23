@@ -4,7 +4,7 @@ import type { Sym } from './elements';
 import { gateControl } from './gate-control';
 import { Atoms, type Matter } from './matter';
 import type { Slot } from './nodes';
-import { A, FIN_H, gaa } from './shared';
+import { A, finHeight, gaa } from './shared';
 
 /** x0, x1, y0, y1 in the transistor's own nanometres. */
 type Rect = [kind: Matter, x0: number, x1: number, y0: number, y1: number];
@@ -17,7 +17,7 @@ const DEEP = (A / Math.SQRT2) * 2;
 const REACH = 27;
 
 /** Origin of this stage inside the transistor: a point in the middle of the channel. */
-export const sliceOrigin = (slot: Slot): Vec3 => (slot.node.kind === 'finfet' ? [0, FIN_H * 0.6, slot.node.finPitch / 2] : [0, gaa(slot.node).sheetY[1], 0]);
+export const sliceOrigin = (slot: Slot): Vec3 => (slot.node.kind === 'finfet' ? [0, finHeight(slot.node) * 0.6, slot.node.finPitch / 2] : [0, gaa(slot.node).sheetY[1], 0]);
 
 function cuts(slot: Slot) {
   const { node } = slot;
@@ -25,8 +25,8 @@ function cuts(slot: Slot) {
   const L = node.gateLength / 2;
   const g = gaa(node);
   const SP = L + g.spacer;
-  const top = fin ? FIN_H : g.epiTop - 2;
-  const gateTop = fin ? 62 : g.gateTop;
+  const top = fin ? finHeight(node) : g.epiTop - 2;
+  const gateTop = fin ? finHeight(node) + 12 : g.gateTop;
   const along: Rect[] = [];
   const across: Rect[] = [];
   const both = (kind: Matter, x0: number, x1: number, y0: number, y1: number) => along.push([kind, x0, x1, y0, y1], [kind, -x1, -x0, y0, y1]);

@@ -82,7 +82,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
 
   return {
     id: `${chip.id}/package`,
-    parent: 'bench',
+    parent: chip.parent ?? 'bench',
     title: `${chip.name}, taken apart`,
     short: 'Package',
     unit: 1e-3,

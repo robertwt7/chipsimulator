@@ -22,12 +22,19 @@ export const MATTER = {
   siP: { ...diamond, tint: '#7fd8c4', swap: ['P', 0.05] },
   /** Source and drain of a p-type transistor: silicon-germanium with boron. */
   siGeB: { ...diamond, tint: '#7fd8c4', swap: ['Ge', 0.5] },
+  /** Doped by firing ions at the wafer: far fewer than crystal grown with them inside. */
+  siN: { ...diamond, tint: '#7fd8c4', swap: ['As', 0.01] },
+  siB: { ...diamond, tint: '#e0b184', swap: ['B', 0.01] },
+  /** Gate silicon. Each grain is the same crystal, turned its own way. */
+  poly: { ...diamond, tint: '#e08a78', swap: ['P', 0.01] },
   sio2: { gap: 0.247, mix: [['Si', 1], ['O', 2]] },
   hfo2: { gap: 0.229, mix: [['Hf', 1], ['O', 2]] },
   /** Low-k spacer, SiOCN. */
   spacer: { gap: 0.235, mix: [['Si', 3], ['O', 3], ['C', 1], ['N', 2]], tint: '#6fd6ba' },
   sin: { gap: 0.222, mix: [['Si', 3], ['N', 4]] },
   tin: rocksalt(0.424, 'Ti', 'N'),
+  nisi: { gap: 0.23, mix: [['Ni', 1], ['Si', 1]], tint: '#d9b98a' },
+  cosi2: { gap: 0.234, mix: [['Co', 1], ['Si', 2]], tint: '#d9b98a' },
   tisi2: { gap: 0.248, mix: [['Ti', 1], ['Si', 2]], tint: '#d9b98a' },
   w: { cell: [0.3165, 0.3165, 0.3165], sites: [[0, 0, 0, 'W'], [0.5, 0.5, 0.5, 'W']] },
   cu: { cell: [0.3615, 0.3615, 0.3615], sites: [[0, 0, 0, 'Cu'], [0.5, 0.5, 0, 'Cu'], [0.5, 0, 0.5, 'Cu'], [0, 0.5, 0.5, 'Cu']] },
@@ -103,6 +110,37 @@ export class Atoms {
           const l = look.find((e) => (q -= e.n) < 0) ?? look[0];
           note(l.s);
           this.put(x0 + (i + 0.5 + (this.rand() - 0.5) * 0.7) * dx, y0 + (j + 0.5 + (this.rand() - 0.5) * 0.7) * dy, z0 + (k + 0.5 + (this.rand() - 0.5) * 0.7) * dz, l.r, l.c);
+        }
+    return this;
+  }
+
+  /** One crystal grain, turned by `angle` about the line of sight. */
+  grain(kind: Matter, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, angle: number): this {
+    const m = MATTER[kind] as Recipe & { cell: [number, number, number] };
+    const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+    const reach = Math.hypot(x1 - x0, y1 - y0) / 2;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const { sites, swap } = m as unknown as typeof MATTER.poly;
+    const [a, b, c] = m.cell;
+    const look = (s: Sym) => ({ s, r: ELEMENTS[s].r, c: m.tint && s === 'Si' ? rgb(m.tint) : rgb(ELEMENTS[s].color) });
+    const own = look('Si');
+    const alt = look(swap[0] as Sym);
+    for (let i = Math.floor(-reach / a); i * a < reach; i++)
+      for (let j = Math.floor(-reach / b); j * b < reach; j++)
+        for (const [u, v, w] of sites) {
+          const p = (i + u) * a;
+          const q = (j + v) * b;
+          const x = cx + p * cos - q * sin;
+          const y = cy + p * sin + q * cos;
+          // A thin gap stands for the disorder where two grains meet.
+          if (x < x0 + 0.08 || x >= x1 - 0.08 || y < y0 + 0.08 || y >= y1 - 0.08) continue;
+          for (let k = Math.floor(z0 / c) - 1; k * c < z1; k++) {
+            const z = (k + w) * c;
+            if (z < z0 || z >= z1) continue;
+            const l = this.rand() < (swap[1] as number) ? alt : own;
+            this.tally[l.s] = (this.tally[l.s] ?? 0) + 1;
+            this.put(x, y, z, l.r, l.c);
+          }
         }
     return this;
   }

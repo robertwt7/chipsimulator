@@ -1,6 +1,6 @@
 import type { StageDef, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
-import { A, dna, siliconSites, type Lie } from './shared';
+import { A, dna, finHeight, siliconSites, type Lie } from './shared';
 
 const X = 6.6;
 const Z = 1.95;
@@ -28,7 +28,7 @@ export const makeChannel = (slot: Slot): StageDef => {
   mainChild: `${slot.chip}/lattice`,
   story:
     `${fin ? 'A slice through one silicon fin, laid on its side.' : 'A slice through one silicon sheet.'} Every ball is an atom. The yellow bar is exactly ${node.nm} nm, about ${layers} layers of silicon. The DNA strand beside it is 2 nm wide. At this size materials are counted, not measured, and one atom out of place can change how a transistor behaves.`,
-  facts: [[`${node.nm} nm in silicon`, `about ${layers} atomic layers`], [fin ? 'Fin shown' : 'Sheet shown', `${T} nm thick`], [`Atoms under one gate, per ${body}`, `about ${(Math.round((node.gateLength * (fin ? 50 : 30) * T * 50) / 1e4) * 1e4).toLocaleString('en-US')}`]],
+  facts: [[`${node.nm} nm in silicon`, `about ${layers} atomic layers`], [fin ? 'Fin shown' : 'Sheet shown', `${T} nm thick`], [`Atoms under one gate, per ${body}`, `about ${(Math.round((node.gateLength * (fin ? finHeight(node) : 30) * T * 50) / 1e4) * 1e4).toLocaleString('en-US')}`]],
   parts: [
     { id: 'bar', name: `Exactly ${node.nm} nm`, boxes: [[-X / 2 - 0.7, 0, Z / 2, 0.55, node.nm, 0.3]], note: 'The number on the box. Nothing in the transistor has this length by design, but it is a fair picture of the scale engineers now control.' },
     { id: 'si', name: 'Silicon crystal', enter: `${slot.chip}/lattice`, boxes: [[0, 0, 0, X, T, Z]], note: 'One unbroken crystal, the same pattern repeated in every direction. Electrons slip through it because it is so regular.', facts: [['Atoms per nm³', '50']] },

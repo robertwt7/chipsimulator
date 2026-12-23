@@ -1,48 +1,90 @@
 import type { StageDef, Vec3 } from '../engine/types';
 import { makeAtom } from './atom';
-import { makeCell } from './cell';
+import { makeCell, pairAt } from './cell';
 import { frontCell, makeChannel } from './channel';
 import type { Chip } from './chips';
 import { coreDoor, makeCore } from './core';
-import { H, makeDie } from './die';
+import { makeDie } from './die';
 import { makeFab } from './fab';
 import { makeFinfet } from './finfet';
+import { makeFlatCell, flatPair } from './flat/cell';
+import { EDGE_FROM } from './flat/dims';
+import { makeEdge } from './flat/edge';
+import { makeFlatFab } from './flat/fab';
+import { flatLattice, flatSliceOrigin, makeFlatSlice } from './flat/slice';
+import { makeFlatTransistor } from './flat/transistor';
+import { H } from './floorplan';
 import { gpuCoreDoor, makeGpuCore } from './gpu-core';
+import { makeInside } from './inside';
 import { atomSite, makeLattice } from './lattice';
-import { makeLogic } from './logic';
+import { logicSize, makeLogic } from './logic';
 import { makeNanosheet } from './nanosheet';
 import { NODES, type Node } from './nodes';
 import { makePackage } from './package';
+import { makeWiredPackage } from './package-wired';
 import type { Lie } from './shared';
 import { makeSlice, sliceOrigin } from './slice';
-import { makeWires } from './wires';
+import { makeWires, wiresDoor } from './wires';
 
-/** Everything below a core, for any chip on a given process. */
-export function descend(chip: string, parent: string, anchor: Vec3, node: Node): StageDef[] {
+/** The first stage below a die or core that is `view` metres wide. Small old chips have no room for a sea of logic. */
+export type Entry = 'core' | 'logic' | 'wires';
+export const entryFor = (view: number, node: Node): Exclude<Entry, 'core'> => (view / (logicSize(node) * 1e-6) > 1.9 ? 'logic' : 'wires');
+
+/** Everything below a core or die, for any chip on a given process. */
+export function descend(chip: string, parent: string, anchor: Vec3, node: Node, from: Exclude<Entry, 'core'> = 'logic'): StageDef[] {
   const at = (key: string) => `${chip}/${key}`;
-  const slot = (from: string, where: Vec3) => ({ chip, node, parent: from, anchor: where });
+  const slot = (above: string, where: Vec3) => ({ chip, node, parent: above, anchor: where });
+  const top = from === 'logic' ? [makeLogic(slot(parent, anchor)), makeWires(slot(at('logic'), [0, 0, 0]))] : [makeWires(slot(parent, anchor))];
+  const here = slot(at('wires'), wiresDoor(node));
+
+  if (node.kind === 'planar') {
+    const pair = flatPair(node);
+    const edge = node.gateLength >= EDGE_FROM;
+    const above = slot(at(edge ? 'edge' : 'transistor'), flatSliceOrigin(here));
+    return [
+      ...top,
+      makeFlatCell(here),
+      makeFlatTransistor(slot(at('cell'), pair.driver)),
+      makeFlatFab(slot(at('cell'), pair.load)),
+      ...(edge ? [makeEdge(slot(at('transistor'), [node.gateLength / 2, 0, 0]))] : []),
+      makeFlatSlice(above),
+      makeLattice(slot(at('slice'), flatLattice(here))),
+      makeAtom(slot(at('lattice'), atomSite('sheet'))),
+    ];
+  }
+
   const fin = node.kind === 'finfet';
   const lie: Lie = fin ? 'fin' : 'sheet';
   return [
-    makeLogic(slot(parent, anchor)),
-    makeWires(slot(at('logic'), [0, 0, 0])),
-    makeCell(slot(at('wires'), [500, 0, 500])),
-    (fin ? makeFinfet : makeNanosheet)(slot(at('cell'), [0, 0, -34])),
-    makeFab(slot(at('cell'), [0, 0, 34])),
-    makeSlice(slot(at('transistor'), sliceOrigin({ chip, node, parent, anchor }))),
+    ...top,
+    makeCell(here),
+    (fin ? makeFinfet : makeNanosheet)(slot(at('cell'), [0, 0, -pairAt(node)])),
+    makeFab(slot(at('cell'), [0, 0, pairAt(node)])),
+    makeSlice(slot(at('transistor'), sliceOrigin(here))),
     makeChannel(slot(at('slice'), [0, 0, 0])),
     makeLattice(slot(at('channel'), frontCell(lie))),
     makeAtom(slot(at('lattice'), atomSite(lie))),
   ];
 }
 
-/** Bench to atom for one chip. `anchor` is the centre of its package on the bench, level with the top of the die. */
+/** Package to atom for one chip. `anchor` is the centre of its package on whatever it lies on, level with the top of the die. */
 export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   const node = NODES[chip.node];
-  const { stage, door, inner } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z]);
-  const [w, d] = [door[3] * 1000, door[5] * 1000];
-  const slot = { chip: chip.id, node, parent: chip.id, anchor: [door[0], H + 0.001, door[2]] as Vec3 };
-  const core = inner === 'cpu' ? makeCore(slot, w, d) : makeGpuCore(slot, w, d);
-  const next = inner === 'cpu' ? coreDoor(w, d) : gpuCoreDoor(w, d);
-  return [makePackage(chip, anchor), stage, core, ...descend(chip.id, core.id, next, node)];
+  const { w, d } = chip.dies[0];
+  const at = (key: string) => `${chip.id}/${key}`;
+  // A block's stage is about 1.45 times as wide as the block.
+  const below = (mm: number) => entryFor(mm * 1.45e-3, node);
+  const { stage, door, inner } = makeDie(chip, [chip.dies[0].x, 0, chip.dies[0].z], (kind) => at(kind ? 'core' : entryFor(Math.max(w, d) * 1.42e-3, node)));
+  const top: Vec3 = [door[0], H + 0.001, door[2]];
+  const lid = (chip.package.wired ? makeWiredPackage : makePackage)(chip, anchor);
+  if (!inner) return [lid, stage, ...descend(chip.id, chip.id, top, node, entryFor(Math.max(w, d) * 1.42e-3, node))];
+  const [cw, cd] = [Math.round(door[3] * 1000), Math.round(door[5] * 1000)];
+  const slot = { chip: chip.id, node, parent: chip.id, anchor: top };
+  const from = below(Math.max(door[3], door[5]));
+  if (inner !== 'cpu' && inner !== 'gpu') {
+    const block = makeInside(slot, inner, cw, cd, at(from));
+    return [lid, stage, block.stage, ...descend(chip.id, at('core'), block.door, node, from)];
+  }
+  const core = inner === 'cpu' ? makeCore(slot, cw, cd) : makeGpuCore(slot, cw, cd);
+  return [lid, stage, core, ...descend(chip.id, core.id, inner === 'cpu' ? coreDoor(cw, cd) : gpuCoreDoor(cw, cd), node)];
 }

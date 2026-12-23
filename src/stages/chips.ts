@@ -1,12 +1,8 @@
 import type { Fact } from '../engine/types';
+import type { Plan } from './floorplan';
 import type { NodeId } from './nodes';
 
-export type Plan =
-  | { kind: 'soc'; big: number; small: number; gpu: number }
-  | { kind: 'cpu'; big: number; small: number }
-  | { kind: 'gpu'; cols: number; rows: number };
-
-interface Die {
+export interface Die {
   /** Offset from the package centre, then size, mm. */
   x: number;
   z: number;
@@ -24,6 +20,10 @@ export interface Package {
   contacts?: string;
   /** A slab of silicon or fine wiring that joins several dies. */
   bridge?: 'interposer' | 'base';
+  /** Set for chips that lie face up and are joined by wires, as nearly all were before about 2000. */
+  wired?: 'dip' | 'pins' | 'leads' | 'balls';
+  /** Ceramic bodies came first and cost more. The rest are black plastic. */
+  ceramic?: boolean;
 }
 
 export interface Chip {
@@ -44,6 +44,10 @@ export interface Chip {
   note: string;
   story: string;
   facts: Fact[];
+  /** Where its package sits. Default: the bench. */
+  parent?: string;
+  /** When known and small enough, each transistor is drawn. */
+  transistors?: number;
 }
 
 const GREEN = '#1d4a3a';

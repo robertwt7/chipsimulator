@@ -1,12 +1,12 @@
 import { tsl as t } from '../engine/kit';
-import type { BoxItem } from '../engine/kit';
-import type { RangeControl, StageDef, ToggleControl, Vec3 } from '../engine/types';
+import type { BoxItem, Kit } from '../engine/kit';
+import type { RangeControl, StageDef, StageRuntime, ToggleControl, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
-import { FIN_H, gaa } from './shared';
+import { finHeight, gaa } from './shared';
 
-type Life = BoxItem & { from: number; until?: number; grow?: Vec3; shrink?: Vec3; swap?: 'in' | 'out' | 'both' };
-type Fx = 'rain' | 'etch' | 'light' | null;
-interface Step {
+export type Life = BoxItem & { from: number; until?: number; grow?: Vec3; shrink?: Vec3; swap?: 'in' | 'out' | 'both' };
+type Fx = 'rain' | 'etch' | 'light' | 'ions' | null;
+export interface Step {
   name: string;
   text: string;
   fx: Fx;
@@ -16,6 +16,13 @@ const C = {
   si: '#86aefc', sige: '#d9688c', oxide: '#a9cfe2', poly: '#9aa0ae', spacer: '#5fd0b4', epi: '#e8924c',
   hk: '#ffcf5a', tin: '#b183e8', w: '#c3cbd8', contact: '#ecd6ac', silicide: '#c98f5a', cu: '#ee9a4e',
 };
+export interface Recipe {
+  steps: Step[];
+  solid: Life[];
+  glass: Life[];
+  top: number;
+}
+
 const UP: Vec3 = [0, 1, 0];
 const BACK = -40; // the block is cut at z = 0, through the middle of the transistor
 const X = 36;
@@ -23,7 +30,7 @@ const X = 36;
 const cap = (n: string) => n[0].toUpperCase() + n.slice(1);
 
 /** The order a real factory follows, for one transistor. Hundreds of cleaning and measuring steps are left out. */
-function recipe(slot: Slot): { steps: Step[]; solid: Life[]; glass: Life[]; top: number } {
+function recipe(slot: Slot): Recipe {
   const { node } = slot;
   const g = gaa(node);
   const L = node.gateLength / 2;
@@ -119,9 +126,10 @@ function recipe(slot: Slot): { steps: Step[]; solid: Life[]; glass: Life[]; top:
   }
 
   // ---- fins ----
+  const FIN_H = finHeight(node);
   const w = node.body / 2;
   const P = node.finPitch;
-  const gate = 62;
+  const gate = FIN_H + 12;
   const zs = [0, -P].filter((z) => z - w > BACK);
   const inGaps = (f: (z0: number, z1: number) => void) => {
     let hi = -w;
@@ -131,7 +139,7 @@ function recipe(slot: Slot): { steps: Step[]; solid: Life[]; glass: Life[]; top:
     }
   };
   step('Start with a perfect wafer', 'A disc of silicon 300 mm across and polished until it is flat to within a few atoms. The whole disc is a single crystal.');
-  const carve = step('Carve the fins', 'Light prints a pattern of lines, and charged gas cuts away the silicon between them. What remains are walls about 6 nm thick, still part of the wafer below.', 'light');
+  const carve = step('Carve the fins', `Light prints a pattern of lines, and charged gas cuts away the silicon between them. What remains are walls about ${node.body} nm thick, still part of the wafer below.`, 'light');
   const sti = step('Fill the gaps with glass', 'Silicon dioxide covers the feet of the fins and keeps each transistor from leaking into the next.', 'rain');
   const dummy = step('Build a stand-in gate', 'A temporary gate made of ordinary silicon folds over the fins. The real gate would not survive the heat of the steps to come, so this one holds its place.', 'rain');
   const spacer = step('Coat its walls', 'A thin insulating spacer on each side fixes the distance between the gate and the contacts. Its width is set by how long the coating runs, not by printing.', 'rain');
@@ -181,11 +189,65 @@ function recipe(slot: Slot): { steps: Step[]; solid: Life[]; glass: Life[]; top:
   return { steps, solid, glass, top: gate };
 }
 
+/** Runs a recipe: a slider through the steps, or one after another by itself. */
+export function playSteps(kit: Kit, { steps, solid, glass, top, x: X, back: BACK }: Recipe & { x: number; back: number }): StageRuntime {
+  /** Particle sizes and speeds were set for a block 72 nm wide. */
+  const k = X / 36;
+  const last = steps.length - 1;
+  const at = t.uniform(0);
+  kit.timeline(solid, { step: at, metal: 0.3, rough: 0.42, edge: 0.4 });
+  kit.timeline(glass, { step: at, opacity: 0.22, rough: 0.1, edge: 0.6 });
+
+  const drops = (up: boolean, color: string, n: number, speed: number, gain: number) =>
+    kit.packets(
+      Array.from({ length: n }, () => {
+        const x = (kit.rand() - 0.5) * X * 2;
+        const z = BACK * kit.rand();
+        const lo: Vec3 = [x, top * 0.5 + kit.rand() * 20 * k, z];
+        const hi: Vec3 = [x + (kit.rand() - 0.5) * 16 * k, top + 46 * k, z];
+        return up ? { a: lo, b: hi, n: 2 } : { a: hi, b: lo, n: 2 };
+      }),
+      { size: 1.5 * k, speed: speed * k, color, gain },
+    );
+  const fx = { rain: drops(false, '#bfe4ff', 90, 42, 1.6), etch: drops(true, '#ff9a5e', 90, 60, 2), light: drops(false, '#c08cff', 220, 170, 3), ions: drops(false, '#ffd75e', 120, 130, 2.4) };
+
+  let live = 0;
+  let hold = 0;
+  let seen = -1;
+  const auto: ToggleControl = { id: 'auto', kind: 'toggle', label: 'Keep building', value: true, set: (v) => ((auto.value = v), (hold = 0)) };
+  const step: RangeControl = {
+    id: 'step', kind: 'range', label: 'Step', min: 0, max: last, step: 1, value: 0,
+    format: (v) => `${v + 1} of ${steps.length}`,
+    set: (v) => {
+      step.value = v;
+      auto.value = false;
+    },
+  };
+  return {
+    controls: [step, auto],
+    caption: () => ({ heading: cap(steps[step.value].name), text: steps[step.value].text }),
+    update(dt, time) {
+      // Coming back after a while starts the build again.
+      if (time - seen > 1 && auto.value) live = step.value = hold = 0;
+      seen = time;
+      const gap = step.value - live;
+      live += Math.sign(gap) * Math.min(Math.abs(gap), dt * Math.max(0.55, Math.abs(gap) * 1.6));
+      at.value = live;
+      const busy = Math.abs(gap) > 0.02 && gap > 0;
+      const now = busy ? steps[step.value].fx : null;
+      for (const f of ['rain', 'etch', 'light', 'ions'] as const) fx[f].visible = now === f;
+      if (auto.value && !busy && (hold += dt) > 4.2) {
+        hold = 0;
+        step.value = step.value === last ? 0 : step.value + 1;
+      }
+    },
+  };
+}
+
 /** A transistor going up layer by layer, in the order a factory does it. */
 export const makeFab = (slot: Slot): StageDef => {
   const { node } = slot;
   const { steps, solid, glass, top } = recipe(slot);
-  const last = steps.length - 1;
   return {
     id: `${slot.chip}/fab`,
     parent: slot.parent,
@@ -204,55 +266,6 @@ export const makeFab = (slot: Slot): StageDef => {
     parts: [
       { id: 'block', name: `Wafer`, boxes: [[0, -16, BACK / 2, X * 2, 20, -BACK]], note: 'The silicon that everything is built on. Only its top fiftieth of a micrometre becomes transistors. The rest is there for strength.' },
     ],
-    build(kit) {
-      const at = t.uniform(0);
-      kit.timeline(solid, { step: at, metal: 0.3, rough: 0.42, edge: 0.4 });
-      kit.timeline(glass, { step: at, opacity: 0.22, rough: 0.1, edge: 0.6 });
-
-      const drops = (up: boolean, color: string, n: number, speed: number, gain: number) =>
-        kit.packets(
-          Array.from({ length: n }, () => {
-            const x = (kit.rand() - 0.5) * X * 2;
-            const z = BACK * kit.rand();
-            const lo: Vec3 = [x, top * 0.5 + kit.rand() * 20, z];
-            const hi: Vec3 = [x + (kit.rand() - 0.5) * 16, top + 46, z];
-            return up ? { a: lo, b: hi, n: 2 } : { a: hi, b: lo, n: 2 };
-          }),
-          { size: 1.5, speed, color, gain },
-        );
-      const fx = { rain: drops(false, '#bfe4ff', 90, 42, 1.6), etch: drops(true, '#ff9a5e', 90, 60, 2), light: drops(false, '#c08cff', 220, 170, 3) };
-
-      let live = 0;
-      let hold = 0;
-      let seen = -1;
-      const auto: ToggleControl = { id: 'auto', kind: 'toggle', label: 'Keep building', value: true, set: (v) => ((auto.value = v), (hold = 0)) };
-      const step: RangeControl = {
-        id: 'step', kind: 'range', label: 'Step', min: 0, max: last, step: 1, value: 0,
-        format: (v) => `${v + 1} of ${steps.length}`,
-        set: (v) => {
-          step.value = v;
-          auto.value = false;
-        },
-      };
-      return {
-        controls: [step, auto],
-        caption: () => ({ heading: cap(steps[step.value].name), text: steps[step.value].text }),
-        update(dt, time) {
-          // Coming back after a while starts the build again.
-          if (time - seen > 1 && auto.value) live = step.value = hold = 0;
-          seen = time;
-          const gap = step.value - live;
-          live += Math.sign(gap) * Math.min(Math.abs(gap), dt * Math.max(0.55, Math.abs(gap) * 1.6));
-          at.value = live;
-          const busy = Math.abs(gap) > 0.02 && gap > 0;
-          const now = busy ? steps[step.value].fx : null;
-          for (const k of ['rain', 'etch', 'light'] as const) fx[k].visible = now === k;
-          if (auto.value && !busy && (hold += dt) > 4.2) {
-            hold = 0;
-            step.value = step.value === last ? 0 : step.value + 1;
-          }
-        },
-      };
-    },
+    build: (kit) => playSteps(kit, { steps, solid, glass, top, x: X, back: BACK }),
   };
 };
