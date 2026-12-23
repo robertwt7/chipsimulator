@@ -514,7 +514,9 @@ export class Engine {
     this.adaptResolution(raw);
 
     // Proportional approach with a speed limit: long flights cruise, then settle.
-    this.z += clamp((this.target - this.z) * (1 - Math.exp(-5 * dt)), -MAX_RATE * dt, MAX_RATE * dt);
+    // On a slow computer it keeps real time by moving further each frame. One late frame is not enough for that.
+    const pace = Math.min(raw, Math.max(0.05, Math.min(0.35, 1.3 / (this.fps || 60))));
+    this.z += clamp((this.target - this.z) * (1 - Math.exp(-5 * pace)), -MAX_RATE * pace, MAX_RATE * pace);
     if (Math.abs(this.target - this.z) < 0.002) this.z = this.target;
     this.arrivePending();
     this.tour(dt);
