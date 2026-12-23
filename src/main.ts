@@ -11,11 +11,11 @@ import { Panel } from './ui/panel';
 import { Ruler } from './ui/ruler';
 
 const app = document.getElementById('app')!;
+// The loading screen is in the page itself, so it shows while this script is still on its way.
+const loading = app.querySelector<HTMLElement>('.loading')!;
+const bar = loading.querySelector('i')!;
 const params = new URLSearchParams(location.search);
 
-const bar = h('i');
-const loading = h('div', { class: 'loading', role: 'status' }, h('h1', {}, 'Chip Descent'), h('p', {}, 'Setting out the chips'), h('div', {}, bar));
-app.append(loading);
 
 async function start() {
   const engine = new Engine(registry, HOME, params.has('webgl'), params.has('offscreen'));
