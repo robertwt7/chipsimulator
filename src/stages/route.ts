@@ -35,6 +35,7 @@ import { makeQueue } from './chores/queue';
 import { makeSerial } from './chores/serial';
 import { makeTimer } from './chores/timer';
 import { makeMatrix } from './matrix/grid';
+import { makeFilter } from './signal/filter';
 import { sensorRoute } from './sensor';
 import { makeNote } from './sound/note';
 import { makeSprites } from './picture/sprites';
@@ -105,7 +106,7 @@ export function chipRoute(chip: Chip, anchor: Vec3): StageDef[] {
   const slot = { chip: chip.id, node, parent: chip.id, anchor: top };
   const from = below(Math.max(door[3], door[5]));
   if (inner !== 'cpu' && inner !== 'gpu') {
-    const block = inner === 'voice' ? makeNote(slot, cw, cd, at(from)) : inner === 'timer' ? makeTimer(slot, cw, cd, at(from)) : inner === 'queue' ? makeQueue(slot, cw, cd, at(from)) : inner === 'serial' || inner === 'serial16' ? makeSerial(slot, cw, cd, at(from), inner === 'serial' ? 3 : 16) : inner === 'sprites' ? makeSprites(slot, cw, cd, at(from)) : inner === 'matrix' ? makeMatrix(slot, cw, cd, at(from)) : makeInside(slot, inner, cw, cd, at(from));
+    const block = inner === 'voice' ? makeNote(slot, cw, cd, at(from)) : inner === 'filter' ? makeFilter(slot, cw, cd, at(from)) : inner === 'timer' ? makeTimer(slot, cw, cd, at(from)) : inner === 'queue' ? makeQueue(slot, cw, cd, at(from)) : inner === 'serial' || inner === 'serial16' ? makeSerial(slot, cw, cd, at(from), inner === 'serial' ? 3 : 16) : inner === 'sprites' ? makeSprites(slot, cw, cd, at(from)) : inner === 'matrix' ? makeMatrix(slot, cw, cd, at(from)) : makeInside(slot, inner, cw, cd, at(from));
     return [lid, stage, ...cells, block.stage, ...descend(chip.id, at('core'), block.door, node, from)];
   }
   const core = inner === 'cpu' ? makeCore(slot, cw, cd) : makeGpuCore(slot, cw, cd);

@@ -441,3 +441,22 @@ The 8253, 8259, Z80 SIO and 16550A each act out their job. The layouts are ours,
 | Two sets of gates with a built-in step | Kodak, Fairchild | "True two-phase" and "2-phase" in the data sheets |
 
 That the Texas Instruments chip is driven by three sets of gates is our reading of "three-level polysilicon gate". The depths, the spacing of the gates, the process and the strips around the pixels are typical. The floor in "From charge to voltage" is a drawing of the potential, not to scale, and the page says so. How the electrons run over it is tested in `tests/ccd.test.ts`.
+
+## Signal processors
+
+26 records, read by hand and kept in `scripts/catalogue/extra.json`. Years and processes of the early ones come from F. Charlot, [Digital signal processor evolution over the last 30 years](https://elupu.utcluj.ro/wp-content/uploads/2020/02/319549147-Digital-Signal-Processor-evolution-over-the-last-30-years-pdf.pdf), and [Digital signal processor](https://en.wikipedia.org/wiki/Digital_signal_processor). For later Texas Instruments chips they come from the data sheets named in the record, with the year of the first edition.
+
+| Figure | Value | Source |
+|---|---|---|
+| TMS32010 | 57,000 transistors, 43.8 mm², 2.7 µm | Charlot. A TI guide of 1986 says 2.4 µm |
+| First sold | April 1983 | [TMS320](https://en.wikipedia.org/wiki/TMS320) |
+| All other die sizes | not published, drawn as 45 mm², or 110 mm² with several cores | The size of the TMS32010, rounded |
+| TMS5100 in the Speak & Spell | 1978, 7 µm | Digital signal processor |
+| Samples a second on a telephone line | 8,000 | The usual rate since digital telephony began |
+| Multiplications for each sample | 16 | Our choice. Real filters use more or fewer |
+| Multiplying took ordinary processors dozens of steps | 70 for a Motorola 68000 | Charlot |
+| Single step | the TMS32010 multiplied in one instruction | Charlot |
+| Width of the sum | 32 bits | 16 × 16 bits |
+| Tune and whistle | whistle at 3,000 Hz | Ours |
+
+The filter is a windowed sinc with whole numbers of 16 bits. `tests/fir.test.ts` checks what it lets through. The weights are drawn 2.2 times larger than life.

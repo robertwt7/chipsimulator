@@ -336,6 +336,11 @@ for r in out:
         r['mm2'] = 20 if r['year'] < 1990 else 10
         r['guess'] = r.get('guess', '') + 'a'
         continue
+    if r['kind'] == 'dsp' and not r.get('big'):
+        # The only published area is that of the TMS32010, 43.8 mm2.
+        r['mm2'] = 45
+        r['guess'] = r.get('guess', '') + 'a'
+        continue
     if r.get('tr'):
         q = [x for x in dense if x['kind'] == r['kind'] and 0.8 <= x['nm'] / r['nm'] <= 1.25] or [x for x in dense if 0.75 <= x['nm'] / r['nm'] <= 1.34] or dense
         r['mm2'] = r['tr'] / statistics.median(x['tr'] / x['mm2'] for x in q)

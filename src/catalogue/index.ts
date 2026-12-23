@@ -14,7 +14,7 @@ export interface Entry {
   name: string;
   maker: string;
   year: number;
-  kind: 'cpu' | 'gpu' | 'soc' | 'mcu' | 'basic' | 'sound' | 'support' | 'memory' | 'fpga' | 'ai' | 'sensor';
+  kind: 'cpu' | 'gpu' | 'soc' | 'mcu' | 'basic' | 'sound' | 'support' | 'memory' | 'fpga' | 'ai' | 'sensor' | 'dsp';
   nm: number;
   mm2: number;
   /** What was not published: n = process, t = area worked out from transistors, a = a typical area. */
@@ -77,7 +77,7 @@ const length = (nm: number) => (nm >= 1000 ? `${+(nm / 1000).toPrecision(3)} µm
 export const processOf = (e: Entry) => (e.nm === 1.8 ? '18A' : length(e.nm));
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', basic: '#a8a27c', sound: '#a8a27c', support: '#8fa3a0', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90', sensor: '#5c7da6' };
+const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', mcu: '#8fae7a', basic: '#a8a27c', sound: '#a8a27c', support: '#8fa3a0', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90', sensor: '#5c7da6', dsp: '#7f9a7a' };
 export const tintOf = (e: Entry) => (e.year < 1985 && e.kind !== 'memory' ? '#a8a27c' : TINT[e.kind]);
 
 const cellOf = (e: Entry): MemoryCell => {
@@ -102,7 +102,7 @@ const RETICLE = 858;
 /** The one chip here whose maker published a floorplan with sizes. */
 const TPU = 'google-tpu-v1';
 const isSwitch = (e: Entry) => /NVSwitch/.test(e.name);
-const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, basic: 1.05, sound: 1.1, support: 1.1, gpu: 1.1, fpga: 1.15, ai: 1.05, sensor: 1.33 };
+const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, mcu: 1.05, basic: 1.05, sound: 1.1, support: 1.1, gpu: 1.1, fpga: 1.15, ai: 1.05, sensor: 1.33, dsp: 1.1 };
 
 export interface Shape {
   /** Size of one die, mm. */
@@ -132,6 +132,7 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
   if (e.kind === 'sensor') return { kind: 'sensor', ...sensorOf(e) };
   if (e.kind === 'fpga') return { kind: 'fpga' };
   if (e.kind === 'sound' || e.kind === 'support') return { kind: 'early', role: e.kind, work: WORK[e.name.split(' ')[0]] ?? WORK[e.name] };
+  if (e.kind === 'dsp' && !(e.big! > 1)) return { kind: 'early', role: 'dsp', work: 'filter' };
   if (e.kind === 'mcu') return { kind: 'mcu', cores: clamp(e.big ?? 1, 1, 2), flash: e.flash ?? true, analog: !/8048|8051|PIC16|AT90S8515/.test(e.name) };
   if (e.id === TPU) return { kind: 'tpu' };
   if (isSwitch(e)) return { kind: 'switch', ports: 64 };
@@ -164,7 +165,7 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
   // CCDs came in ceramic, with pins in two rows and a window.
   if (e.path && S > 3) return { pkg: [Math.max(14, w + 8), Math.max(14, d + 6)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'dip', ceramic: true, glass: true } };
   if (e.kind === 'sensor') return { pkg: [w + Math.max(1.2, w * 0.18), d + Math.max(1.2, d * 0.18)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'balls', ceramic: S > 9, glass: true } };
-  const own = e.kind === 'sound' || e.kind === 'support';
+  const own = e.kind === 'sound' || e.kind === 'support' || (e.kind === 'dsp' && !(e.big! > 1));
   // Later ones were soldered flat to the board.
   if (own && era > 1989) return { pkg: [Math.max(14, S + 8), Math.max(14, S + 8)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'leads' } };
   if (own || (e.kind === 'memory' ? era < 1988 : e.kind === 'gpu' ? era < 1987 : e.kind === 'cpu' && era < 1984 && S < 11)) {
@@ -197,7 +198,7 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
   return { pkg: [side, side], board: '#1d4a3a', package: { cover: e.kind === 'cpu' && era >= 2003 ? 'lid' : 'bare', mount: e.kind === 'cpu' ? 'pads' : 'balls' } };
 }
 
-const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', mcu: 'microcontroller', basic: 'basic chip', sound: 'sound chip', support: 'support chip', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor', sensor: 'image sensor' };
+const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', mcu: 'microcontroller', basic: 'basic chip', sound: 'sound chip', support: 'support chip', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor', sensor: 'image sensor', dsp: 'signal processor' };
 const article = (s: string) => (/^[aeio]/i.test(s) ? 'an' : 'a');
 const WHAT: Record<Entry['kind'], string> = {
   cpu: 'The part of a computer that follows a program, one instruction after another.',
@@ -206,6 +207,7 @@ const WHAT: Record<Entry['kind'], string> = {
   mcu: 'A whole small computer on one chip, with its program and memory inside. They run washing machines, keyboards, cars and toys, and far more of them are made than of any other processor.',
   basic: 'A few dozen parts that do one job.',
   sound: 'It made music, speech or noises for a computer, a game or a phone, so that the processor did not have to.',
+  dsp: 'It works on sounds, pictures and radio signals as they come in, by multiplying and adding without a pause.',
   support: 'It took one chore off a processor that had no room for it, such as counting time or talking to a printer.',
   memory: 'Row upon row of identical cells, each holding a single bit.',
   fpga: 'Its circuits can be rewired by loading a file, long after it leaves the factory.',
