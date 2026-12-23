@@ -194,10 +194,29 @@ async function touches() {
   await send('touchEnd');
   await touch.waitForFunction((n) => document.querySelector('.part h2')?.textContent.replaceAll('\u00a0', ' ') === n, name);
   step('a finger held down reads names, and picks one when lifted');
+  const spread = async (from, to) => {
+    const at = (d) => [[195 - d, 180], [195 + d, 180]];
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from).map(([a, b], id) => ({ x: a, y: b, id })) });
+    for (let k = 1; k <= 8; k++) await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from + ((to - from) * k) / 8).map(([a, b], id) => ({ x: a, y: b, id })) });
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const wide = await touch.evaluate(() => window.chip.width);
+  await spread(30, 120);
+  await touch.waitForFunction((w) => !window.chip.flying && window.chip.width < w * 0.5, wide);
+  await spread(120, 30);
+  await touch.waitForFunction((w) => !window.chip.flying && window.chip.width > w * 0.8, wide);
+  step('two fingers zoom in and out');
+  await touch.evaluate(() => window.chip.select(null));
+  const label = touch.locator('.tag:visible', { hasText: 'Apple M1 Ultra' });
+  const at = await label.boundingBox();
+  await touch.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await touch.waitForSelector('.part h2:text("Apple M1 Ultra")');
+  step('tapping a label picks what it names');
+  assert.equal(await touch.evaluate(() => window.chip.pipeline), undefined, 'phones get the light picture');
   return touch;
 }
 async function readsOnPhone() {
-  const phone = await open({ width: 390, height: 844 }, '#/a20-pro/channel');
+  const phone = await open({ width: 390, height: 844 }, '#/a20-pro/channel', { hasTouch: true, isMobile: true });
   assert.equal(await stage(phone), 'a20-pro/channel');
   await phone.waitForTimeout(3000);
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -1,5 +1,5 @@
 // Renders stages headlessly and fails on any console error.
-// Usage: npm run shots -- [stage ids, "id:zoom" or "id@control,control=value", "...~seconds"...] [--gpu] [--size=1440x900] [--url=http://...] [--jobs=4]
+// Usage: npm run shots -- [stage ids, "id:zoom" or "id@control,control=value", "...~seconds"...] [--gpu] [--size=1440x900] [--url=http://...] [--jobs=4] [--lite]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -7,6 +7,8 @@ import { createServer } from 'vite';
 const args = process.argv.slice(2);
 const flag = (k) => args.find((a) => a.startsWith(`--${k}`))?.split('=')[1];
 const gpu = args.includes('--gpu');
+/** The picture phones get. */
+const lite = args.includes('--lite');
 const [width, height] = (flag('size') ?? '1440x900').split('x').map(Number);
 // Several browsers share the work. Each draws on the processor, so more than a few only get in each other's way.
 const jobs = Number(flag('jobs') ?? 4);
@@ -33,7 +35,7 @@ async function open() {
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message') && errors.push(`${m.type()}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 
-  await page.goto(url + (gpu ? '?offscreen' : '?webgl'));
+  await page.goto(url + (gpu ? '?offscreen' : '?webgl') + (lite ? '&lite' : ''));
   await page.waitForFunction(() => window.chip, null, { timeout: 240_000 });
   return { browser, page };
 }
@@ -72,7 +74,7 @@ async function work({ browser, page }) {
       if (window.chip.offscreen) window.chip.frame(performance.now());
       for (let i = 0; i < s * 20; i++) window.chip.advance(0.05);
     }, Number(after));
-    const path = `shots/${id.replace(/[:/@,=~]/g, '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
+    const path = `shots/${id.replace(/[:/@,=~]/g, '-')}${gpu ? '-gpu' : ''}${lite ? '-lite' : ''}${width < 800 ? '-m' : ''}.png`;
     if (gpu) {
       // No interface in these: they read the 3D image straight back from the GPU.
       const data = await page.evaluate(async () => {
