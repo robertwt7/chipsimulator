@@ -182,6 +182,8 @@ const WHAT: Record<Entry['kind'], string> = {
   ai: 'Built to multiply and add in bulk, which is most of what a neural network needs.',
 };
 
+const whatOf = (e: Entry) =>
+  e.kind === 'gpu' && e.year < 1995 && (e.tr ?? 0) < 1e6 ? 'It turned a few numbers left in its registers into a picture, just in time for each line on the screen.' : WHAT[e.kind];
 const nounOf = (e: Entry) => (e.circuit ? CIRCUITS[e.circuit].noun : KIND[e.kind]);
 export const summary = (e: Entry) => `${e.maker} ${nounOf(e)}, ${e.year}.`;
 
@@ -228,7 +230,7 @@ export function toChip(e: Entry): Chip {
     id: e.id, name: e.name.startsWith(e.maker) || e.name.startsWith('STM32') || e.kind === 'memory' ? e.name : `${e.maker} ${e.name}`.replace(/^(\S+) \1 /, '$1 '), group: '', at: [0, 0], pkg: [+pkg[0].toFixed(1), +pkg[1].toFixed(1)], board, dies,
     node: nodeFor(e.nm, e.maker, e.kind === 'memory'), plan: planOf(e, s), package: pack, parent: 'archive', transistors: e.guess?.includes('t') || !e.tr ? undefined : e.tr,
     note: `${article(nounOf(e))[0].toUpperCase()}${article(nounOf(e)).slice(1)} ${nounOf(e)} from ${e.year}.${also}`,
-    story: e.circuit ? `${CIRCUITS[e.circuit].what} Every part of it is here, though the places and the wiring are our own simplified version. We found no published size for this version, so it is drawn at a typical one.` : `${WHAT[e.kind]} ${honesty(e, s)}`,
+    story: e.circuit ? `${CIRCUITS[e.circuit].what} Every part of it is here, though the places and the wiring are our own simplified version. We found no published size for this version, so it is drawn at a typical one.` : `${whatOf(e)} ${honesty(e, s)}`,
     facts: facts(e, s),
   };
 }

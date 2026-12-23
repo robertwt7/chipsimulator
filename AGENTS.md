@@ -38,6 +38,7 @@ To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records re
 - `adder.ts` simulates eight one-bit adders gate by gate. Signals live in a `uniformArray`, indexed by instance.
 - `chain.ts` is a chain of four flip-flops with no drawing code, and `flop.ts` draws it.
 - `bit.ts` is one SRAM bit, found in the memory block of every logic stage. `memory/` holds the cells of memory chips: `Plan.cell` picks the kind, and `array.ts` fills the gap in scale above them. `memory/stack.ts` opens the memory beside a processor, for packages with dies tinted `MEM`.
+- `picture/` draws a turning cube on the graphics cores. `raster.ts` is the renderer, with no drawing code, and `picture.ts` hands its pixels to the lanes and shows the result.
 - `sound/` is one voice of the SID. `voice.ts` has the arithmetic, `note.ts` draws it and `speaker.ts` plays it. The sound stops by itself when the stage stops updating, so nothing has to switch it off.
 - `bipolar/` is the whole route for chips made of bipolar transistors (`Entry.circuit`). `circuits.ts` places the parts, routes the wires and simulates the circuit, with no drawing code.
 - `matter.ts` fills boxes with atoms, and `element-picker.ts` lights up one element at a time. A new element needs a line in `ELEMENTS` and one in `ROLE`.

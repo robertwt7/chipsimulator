@@ -2,6 +2,7 @@ import { dieShade, tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { Box, StageDef, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
+import { Picture, picturePart } from './picture/picture';
 import { item, slab } from './shared';
 
 function blocks(w: number, d: number) {
@@ -33,7 +34,9 @@ export const makeGpuCore = (slot: Slot, w: number, d: number): StageDef => {
     title: 'Inside one shader core',
     short: 'Shader core',
     unit: 1e-6,
-    size: Math.max(w * 1.45, d * 1.3),
+    size: Math.max(w * 1.5, d * 1.7),
+    // Room for the picture behind.
+    focus: [0, 0, -d * 0.2],
     model: `gpu-core:${w.toFixed(0)}x${d.toFixed(0)}`,
     anchor: slot.anchor,
     yaw: 0.42,
@@ -42,7 +45,7 @@ export const makeGpuCore = (slot: Slot, w: number, d: number): StageDef => {
     mainChild: `${slot.chip}/logic`,
     linger: 1.6,
     story:
-      'A CPU core spends its area guessing what comes next. This spends it on arithmetic: rows of identical lanes that all perform the same step at the same moment, each on a different number. Watch whole rows light up together. That is why graphics chips are good at AI.',
+      'A CPU core spends its area guessing what comes next. This spends it on arithmetic: rows of identical lanes that all perform the same step at the same moment, each on a different number. Here they are drawing a cube, a block of pixels at a time. The same trick of doing one thing to many numbers at once is why graphics chips are good at AI.',
     facts: [['Size as drawn', `${(w / 1000).toFixed(1)} × ${(d / 1000).toFixed(1)} mm`], ['Arithmetic lanes', '128'], ['Work in flight', 'thousands of threads']],
     parts: [
       { id: 'lanes', name: 'Arithmetic lanes', enter: `${slot.chip}/logic`, boxes: b.lanes, note: 'Each small tile multiplies and adds. All the tiles in a group follow one instruction in lockstep.' },
@@ -51,6 +54,7 @@ export const makeGpuCore = (slot: Slot, w: number, d: number): StageDef => {
       { id: 'sched', name: 'Scheduler', boxes: [b.sched], note: 'Picks which group of threads runs next.' },
       { id: 'l1', name: 'Local memory', boxes: [b.l1], note: 'Fast memory shared by the whole shader core.' },
       { id: 'ray', name: 'Ray tracing unit', boxes: [b.ray], note: 'Finds what a ray of light hits. Used for reflections and shadows in games.' },
+      picturePart(w, d),
     ],
     build(kit) {
       const m = { metal: 0.65, rough: 0.38 };
@@ -70,8 +74,8 @@ export const makeGpuCore = (slot: Slot, w: number, d: number): StageDef => {
           lanes.push({ p: [x + u * sx, sy / 2, z + v * sz], s: [(sx / 8) * 0.88, sy, (sz / 4) * 0.88] });
         }
       const pos = t.positionLocal;
-      const step = t.fract(pos.z.div(d).mul(3).sub(kit.time.mul(0.45)));
-      kit.boxes(lanes, { color: '#3fb58c', ...m, shade: dieShade([0.09, 0.35, 1.4, 6], 0.14), glow: t.color('#5effb4').mul(t.smoothstep(0.82, 1, step)).mul(0.9) });
+      const picture = new Picture(kit, w, d, b.lanes.length);
+      kit.boxes(lanes, { color: '#3fb58c', ...m, ...picture.look(dieShade([0.09, 0.35, 1.4, 6], 0.14)) });
       const mats: BoxItem[] = [];
       for (const [x, , z, sx, sy, sz] of b.tensor)
         for (let i = 0; i < 16; i++) mats.push({ p: [x + (((i % 4) + 0.5) / 4 - 0.5) * sx, sy / 2, z + ((Math.floor(i / 4) + 0.5) / 4 - 0.5) * sz], s: [(sx / 4) * 0.86, sy, (sz / 4) * 0.92] });
@@ -87,6 +91,7 @@ export const makeGpuCore = (slot: Slot, w: number, d: number): StageDef => {
         });
       });
       kit.packets(routes, { size: w * 0.008, speed: d * 0.16, color: '#d8ffe8' });
+      return { controls: picture.controls, update: (dt) => picture.update(dt) };
     },
   };
 };

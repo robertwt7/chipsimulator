@@ -1,6 +1,7 @@
 import { dieShade, tsl as t } from '../engine/kit';
 import type { Box, Fact, StageDef, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
+import { Picture, picturePart } from './picture/picture';
 import { item, slab } from './shared';
 
 export type Sheet = 'simple' | 'unit' | 'shader' | 'pipe' | 'fabric' | 'memory' | 'tile';
@@ -27,6 +28,8 @@ interface Page {
   rooms: Room[];
   /** Order in which data visits the rooms. */
   flow: string[][];
+  /** The room that colours pixels, and how many groups of 32 lanes it holds. 0 is a pipeline. */
+  draws?: { room: string; groups: number };
 }
 
 const DRAWN = ' The arrangement is typical of its kind, not traced from this chip.';
@@ -64,8 +67,9 @@ const PAGES: Record<Sheet, Page> = {
     flow: [['regs', 'add', 'shift', 'logic'], ['logic', 'regs']],
   },
   shader: {
+    draws: { room: 'lanes', groups: 2 },
     title: 'Inside one shader core', short: 'Shader core', backdrop: ['#1d5a4c', '#061713'], door: 'lanes',
-    story: 'Rows of identical lanes all perform the same step at the same moment, each on a different number. From 2006 one kind of core handled shapes, pixels and general arithmetic, where earlier chips had separate circuits for each.' + DRAWN,
+    story: 'Rows of identical lanes all perform the same step at the same moment, each on a different number. From 2006 one kind of core handled shapes, pixels and general arithmetic, where earlier chips had separate circuits for each. Here they are drawing a cube, a block of pixels at a time.' + DRAWN,
     rooms: [
       { id: 'lanes', name: 'Arithmetic lanes', note: 'Each small tile multiplies and adds. All the tiles in a group follow one instruction in lockstep.', at: [[0.02, 0.24, 0.64, 0.56], [0.02, 0.6, 0.64, 0.92]], grid: [8, 4], color: C.mint },
       { id: 'sched', name: 'Scheduler', note: 'Picks which group of threads runs next.', at: [[0.02, 0.03, 0.64, 0.12]], color: C.gold },
@@ -76,6 +80,7 @@ const PAGES: Record<Sheet, Page> = {
     flow: [['sched', 'regs', 'lanes', 'l1'], ['tex', 'lanes']],
   },
   pipe: {
+    draws: { room: 'blend', groups: 0 },
     title: 'Inside the pixel pipeline', short: 'Pixel pipeline', backdrop: ['#1d5a4c', '#061713'], door: 'blend',
     story: 'A pixel enters on the left and leaves on the right with its colour worked out. It passes through a chain of circuits like a car on an assembly line, with many pixels in the line at once.' + DRAWN,
     rooms: [
@@ -124,7 +129,7 @@ const PAGES: Record<Sheet, Page> = {
 /** `w` and `d` are the block's size on its die, in µm. */
 export function makeInside(slot: Slot, sheet: Sheet, w: number, d: number, next: string): { stage: StageDef; door: Vec3 } {
   const page = PAGES[sheet];
-  const S = Math.max(w * 1.35, d * 1.45);
+  const S = Math.max(w * 1.35, d * (page.draws ? 1.68 : 1.45));
   const h = S * 0.011;
   const cells = (r: Room, whole = false): Box[] =>
     r.at.flatMap(([u0, v0, u1, v1]) => {
@@ -146,6 +151,7 @@ export function makeInside(slot: Slot, sheet: Sheet, w: number, d: number, next:
     unit: 1e-6,
     size: S,
     anchor: slot.anchor,
+    focus: page.draws ? [0, 0, -d * 0.2] : undefined,
     yaw: 0.36,
     pitch: 0.82,
     backdrop: page.backdrop,
@@ -153,14 +159,16 @@ export function makeInside(slot: Slot, sheet: Sheet, w: number, d: number, next:
     linger: 1.6,
     story: page.story,
     facts: [['Size as drawn', w > 999 ? `${(w / 1000).toFixed(1)} × ${(d / 1000).toFixed(1)} mm` : `${Math.round(w)} × ${Math.round(d)} µm`], ...(page.facts ?? [])],
-    parts: page.rooms.map((r) => ({ id: r.id, name: r.name, note: r.note, boxes: cells(r, true), enter: r.id === page.door ? next : undefined })),
+    parts: [...page.rooms.map((r) => ({ id: r.id, name: r.name, note: r.note, boxes: cells(r, true), enter: r.id === page.door ? next : undefined })), ...(page.draws ? [picturePart(w, d)] : [])],
     build(kit) {
       const k = 1950 / Math.max(w, d);
       kit.boxes([{ p: [0, h * 0.05, 0], s: [w, h * 0.1, d] }], { color: '#1a2f42', rough: 0.6, edge: 0 });
       const seed = t.attribute('aSeed', 'float');
+      const picture = page.draws && new Picture(kit, w, d, page.draws.groups);
       for (const r of page.rooms) {
         const beat = t.sin(kit.time.mul(2.4).add(seed.mul(20))).mul(0.5).add(0.5).pow(4);
-        kit.boxes(cells(r).map((b) => item(b)), { color: r.color, metal: 0.65, rough: 0.38, shade: dieShade([0.045, 0.16, 0.6, 2.2].map((f) => f * k), 0.16), glow: t.color(r.color).mul(beat).mul(0.25) });
+        const shade = dieShade([0.045, 0.16, 0.6, 2.2].map((f) => f * k), 0.16);
+        kit.boxes(cells(r).map((b) => item(b)), { color: r.color, metal: 0.65, rough: 0.38, ...(picture && r.id === page.draws!.room ? picture.look(shade) : { shade, glow: t.color(r.color).mul(beat).mul(0.25) }) });
       }
       const top = (id: string, side: number): Vec3 => {
         const b = cells(page.rooms.find((r) => r.id === id)!, true)[0];
@@ -169,6 +177,7 @@ export function makeInside(slot: Slot, sheet: Sheet, w: number, d: number, next:
       const hops = page.flow.flatMap((f, i) => f.slice(1).map((id, q) => ({ a: top(f[q], i ? 1 : -1), b: top(id, i ? 1 : -1), n: 7 })));
       kit.packets(hops, { size: S * 0.007, speed: S * 0.14, color: '#fff0b8' });
       kit.rods(hops.map(({ a, b }) => ({ a, b, r: S * 0.0007 })), { color: '#ffe8a8', glow: t.color('#ffe8a8').mul(0.25) });
+      if (picture) return { controls: picture.controls, update: (dt) => picture.update(dt) };
     },
   };
   return { stage, door: [first[0], first[4], first[2]] };

@@ -347,3 +347,9 @@ The insides of a core are drawn alike on all three.
 Names, years, number of voices and what they were used in come from Wikipedia's [List of sound chips](https://en.wikipedia.org/wiki/List_of_sound_chips). Where one table lists operators, we show voices, since several operators make one. No list gives their size, and only one gives a process, so the pages say those are typical values. Left out: chips that were never sold, and names for a standard or for part of another chip.
 
 Groq LPU: 14 nm, 25 × 29 mm = 725 mm² ([Wikipedia](https://en.wikipedia.org/wiki/Groq)), 2020 for its first use by customers. Two transistor counts are in circulation, 26.8 and 28.6 billion, so none is shown.
+
+## A graphics core at work
+
+The cube is really worked out in the page the way a graphics chip does it: corners first, then blocks of pixels, then a colour for each pixel. The numbers of triangles, blocks and rounds are counted from that. The picture is 64 × 40 pixels, and a block is 8 × 4, one pixel for each of a group's 32 lanes.
+
+Simplified: a real core shades blocks of many triangles at once, keeps thousands of pixels waiting on memory, and takes far less than a millionth of a second over what is shown here in half a second. The pipeline of an older chip is drawn finishing 45 pixels a second.
