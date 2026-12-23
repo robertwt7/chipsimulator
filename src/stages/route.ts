@@ -29,7 +29,8 @@ import { makePackage } from './package';
 import { makeWiredPackage } from './package-wired';
 import type { Lie } from './shared';
 import { makeSlice, sliceOrigin } from './slice';
-import { makeWires, wiresDoor } from './wires';
+import { makePrint } from './print';
+import { makeWires, printDoor, wiresDoor } from './wires';
 
 /** The first stage below a die or core that is `view` metres wide. Small old chips have no room for a sea of logic. */
 export type Entry = 'core' | 'logic' | 'wires';
@@ -40,6 +41,7 @@ export function descend(chip: string, parent: string, anchor: Vec3, node: Node, 
   const at = (key: string) => `${chip}/${key}`;
   const slot = (above: string, where: Vec3) => ({ chip, node, parent: above, anchor: where });
   const top = from === 'logic' ? [makeLogic(slot(parent, anchor)), makeBit(slot(at('logic'), bitDoor(node))), makeAdder(slot(at('logic'), adderDoor(node))), ...(hasFloors(node) ? [makeFloors(slot(at('logic'), floorsDoor(node)))] : []), makeWires(slot(at('logic'), [0, 0, 0]))] : [makeWires(slot(parent, anchor))];
+  top.push(makePrint(slot(at('wires'), printDoor(node))));
   const here = slot(at('wires'), wiresDoor(node));
 
   if (node.kind === 'planar') {

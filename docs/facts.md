@@ -148,3 +148,15 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 | Bench to atom, a billion | 215 mm / 0.235 nm |
 | Nucleus 75,000 × smaller than the view | 560 pm / about 7.5 fm |
 | Transistor on/off current | Smooth textbook model in `src/engine/fet.ts` |
+
+## Making the wires
+
+| Shown | Source or arithmetic |
+|---|---|
+| Copper: glass, hole, groove, lining, copper from a bath, polish, seal | Order from [TU Wien](https://www.iue.tuwien.ac.at/phd/orio/node10.html) and a [low-k dual damascene patent](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/6518171). The hole is shown first; some factories cut the groove first |
+| Lining a few nanometres thick | General knowledge, not found in a source we could read. Drawn at 7% of the wire spacing, which is too thick on older chips |
+| Light: 436, 365, 248, 193 and 13.5 nm | The sequence is from [Wikipedia](https://en.wikipedia.org/wiki/Extreme_ultraviolet_lithography). Which process gets which light (`lightOf`) is our own typical assignment: 13.5 up to 5 nm, 193 up to 90 nm, 248 up to 250 nm, 365 up to 800 nm, 436 above |
+| Tin droplets hit tens of thousands of times a second | Repetition rate about 50 kHz, [Wikipedia](https://en.wikipedia.org/wiki/Extreme_ultraviolet_lithography) |
+| Wire width | Half the tightest spacing of the process |
+| Stretched heights on old processes | Chosen so that a wire is at least 0.35 of the spacing tall, rounded to a whole number |
+| Acid until 3 µm, gas after; tungsten plugs and polishing from 800 nm | Typical, not tied to a particular factory |

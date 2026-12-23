@@ -61,6 +61,8 @@ for (const id of ids) {
   if (gpu) {
     // No interface in these: they read the 3D image straight back from the GPU.
     const data = await page.evaluate(async () => {
+      // The first frame after a jump in time still shows the values before it.
+      await window.chip.capture();
       const { width, height, data } = await window.chip.capture();
       const c = new OffscreenCanvas(width, height);
       const img = new ImageData(width, height);

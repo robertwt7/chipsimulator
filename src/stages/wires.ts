@@ -3,12 +3,18 @@ import type { BoxItem } from '../engine/kit';
 import type { Box, StageDef, Vec3 } from '../engine/types';
 import { familiar } from './familiar';
 import type { Node, Slot } from './nodes';
+import { printShape } from './print';
 
 /** Older rows are taller, so their view is wider. 1 is a modern process, 2.25 µm across. */
 const scaleOf = (node: Node) => (node.flat ? (node.row * 6000) / 2250 : 1);
 export const wiresSize = (node: Node) => 2250 * scaleOf(node);
 /** Where the next stage sits: near the front corner, where the upper floors are cut away. */
 export const wiresDoor = (node: Node): Vec3 => [500 * scaleOf(node), 0, 500 * scaleOf(node)];
+/** A sample beside the stack shows how one floor is made. */
+export const printDoor = (node: Node): Vec3 => {
+  const { T } = printShape(node);
+  return [130 * scaleOf(node), T * 1.45, 960 * scaleOf(node)];
+};
 const COPPER = ['#d8745c', '#dd7f56', '#e28a50', '#e6964c', '#e9a24c', '#ecae50', '#efba5a', '#f2c86a', '#f6d680'];
 const ALUMINIUM = ['#aab4c2', '#b4bdca', '#bec6d1', '#c8cfd9', '#d2d8e0', '#dde2e8'];
 const COUNT = ['No', 'One floor', 'Two floors', 'Three floors', 'Four floors', 'Five floors', 'Six floors', 'Seven floors', 'Eight floors', 'Nine floors', 'Ten floors'];
@@ -58,6 +64,8 @@ export const makeWires = (slot: Slot): StageDef => {
   const D = 500 * K;
   const thing = familiar((2250 * K) / 1e9, 1e-9, [720 * K, STACK[0].y0 + 36 * K, 130 * K]);
   const { flat } = node;
+  const made = printShape(node);
+  const sample = printDoor(node);
   const strip = (k: number): Box => {
     const l = STACK[k];
     return [(l.max - S) / 2, l.y0 + l.th / 2, (l.max - S) / 2, l.max + S, l.th, l.max + S];
@@ -85,6 +93,7 @@ export const makeWires = (slot: Slot): StageDef => {
     ...(TOP ? [{ id: 'top', name: 'Upper metal', boxes: [strip(TOP)], note: 'Thick wires have low resistance, so they carry power and signals that cross the whole core.' }] : []),
     ...(TOP > 1 ? [{ id: 'mid', name: 'Middle metal', boxes: [strip(Math.round(TOP * 0.6))], note: 'Connects gates tens of micrometres apart.' }] : []),
     { id: 'low', name: 'First metal', boxes: [strip(0)], note: flat ? 'The finest wires on the chip. They join a transistor to its nearest neighbours.' : 'The finest wires on the chip, at the limit of what light can print. They are so thin that electrons scatter off the walls, which makes them a real speed limit.' },
+    { id: 'making', name: 'Being printed', enter: `${slot.chip}/print`, boxes: [[sample[0], made.T * 1.7, sample[2] + made.back / 2, made.X * 2, made.T * 3.4, -made.back]], note: 'A small piece of one floor, taken aside to show how it is made. Go in to watch.' },
     thing.part,
   ],
   build(kit) {
@@ -133,6 +142,14 @@ export const makeWires = (slot: Slot): StageDef => {
         gates.push({ p: [x, (flat?.gateH ?? 54) / 2, z], s: [node.gateLength, flat?.gateH ?? 54, cell * 0.92], c: '#7a62d8' });
       }
     kit.boxes(gates, { metal: 0.5, rough: 0.4, edge: 0.25 });
+
+    // The sample: one floor on a piece of wafer, with the wires of the floor below crossing under it.
+    const [sx, sy, sz] = sample;
+    const mz = sz + made.back / 2;
+    const flap = made.X * 3.4;
+    kit.boxes([{ p: [sx, -20 * K, mz], s: [flap, 40 * K, flap] }], { color: '#4d4a78', metal: 0.4, rough: 0.5 });
+    kit.boxes([{ p: [sx, sy / 2, mz], s: [made.X * 2, sy, -made.back], c: STACK[0].c }, { p: [sx, sy + made.V / 2, mz], s: [made.X * 2, made.V, -made.back], c: '#a9cfe2' }], { metal: 0.3, rough: 0.4, edge: 0.3 });
+    kit.boxes([-1, 0, 1].map((i) => ({ p: [sx + i * made.P, sy + made.V + made.T / 2, mz] as Vec3, s: [made.w, made.T, -made.back] as Vec3, c: STACK[0].c })), { metal: 0.95, rough: 0.27, edge: 0.18, glow: t.color(STACK[0].c).mul(0.15) });
 
     thing.draw(kit);
   },
