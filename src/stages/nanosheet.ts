@@ -91,7 +91,7 @@ export const makeNanosheet = (slot: Slot): StageDef => {
     kit.boxes([box(-31, -17, tall, tall + 12, -14, 14), box(17, 31, tall, tall + 12, -14, 14)], { color: '#e8d2a8', metal: 0.75, rough: 0.35 });
 
     if (back) {
-      kit.boxes([box(-30, -18, -26, 3, -29.5, -20.5), box(-30, -18, 3, 14, -29.5, -17)], { color: '#ffb06a', metal: 0.9, rough: 0.3, glow: t.color('#ff9a3c').mul(0.35) });
+      kit.boxes([box(-30, -18, -26, 3, -29.5, -20.5), box(-30, -18, 3, 14, -29.5, -17)], { color: '#ffb06a', metal: 0.9, rough: 0.3, glow: t.color('#ff9a3c', 0.35) });
       kit.packets([{ a: [-24, -26, -25], b: [-24, 14, -25], n: 5 }], { size: 2, speed: 16, color: '#ffd27a' });
     }
     const channel = kit.carriers(sheetBoxes(node, -30, 30, 0, W - 2).map(([x, y, z, sx, , sz]) => [x, y, z, sx, node.body - 1.6, sz]), 130, { size: 1.15, color: '#66f0ff' });

@@ -95,7 +95,7 @@ export function makeTrapCells(slot: CellSlot, kind: Trap): StageDef {
 
       const spots = Array.from({ length: 26 }, () => ({ p: [gx + (kit.rand() - 0.5) * F * 0.8, 0, gz + (kit.rand() - 0.5) * F * 1.2] as [number, number, number], r: F * 0.055, c: '#c8f6ff' }));
       const cloud = kit.group(() => {
-        kit.balls(spots.map((s) => ({ ...s, p: [s.p[0], (kit.rand() - 0.5) * fg * 0.75, s.p[2]] })), { detail: 1, glow: t.color('#7ee8ff').mul(1.4), jitter: F * 0.03 });
+        kit.balls(spots.map((s) => ({ ...s, p: [s.p[0], (kit.rand() - 0.5) * fg * 0.75, s.p[2]] })), { detail: 1, glow: t.color('#7ee8ff', 1.4), jitter: F * 0.03 });
       });
       const flow = kit.carriers([[gx, -0.12 * F, gz, F * 4, 0.16 * F, w * 1.6]], 40, { size: F * 0.13, color: '#7ee8ff' });
       const wiped = kind === 'eprom' ? 'Ultraviolet light has freed the electrons.' : 'The electrons have been pulled out.';

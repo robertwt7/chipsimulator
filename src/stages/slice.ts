@@ -157,7 +157,7 @@ export const makeSlice = (slot: Slot): StageDef => {
       `The transistor again, cut through the middle into a slice four atoms deep. Each dot is one atom, in the right place for its material: neat rows are crystals, and the scattered layers are glasses with no order at all. Tint shows the layer: silicon is blue in the ${thing} and green in the source and drain. Turn the cut around to see the gate from its end.`,
     facts: [['Slice', 'about 0.8 nm thick'], ['Silicon atoms', 'about 50 per nm³'], ['Gate insulator', 'about 2.5 nm']],
     parts,
-    build(kit) {
+    *build(kit) {
       const charge = t.uniform(1);
       const make = (rects: Rect[]) => {
         const atoms = new Atoms(kit.rand);
@@ -183,8 +183,10 @@ export const makeSlice = (slot: Slot): StageDef => {
           },
         });
       const [A1, A2] = [make(along), make(across)];
+      yield* A1.settle();
+      yield* A2.settle();
       const pick = new ElementPicker([A1, A2], () => (cut.value ? A2 : A1));
-      const [S1, S2] = [draw(A1, false), draw(A2, true)];
+      const [S1, S2] = [yield* draw(A1, false), yield* draw(A2, true)];
       S2.visible = false;
 
       const lanes: Box[] = fin ? [[0, 3, 0, REACH * 2 - 4, (top - 8) * 0.9, 0.3]] : g.sheetY.map((y) => [0, y - oy, 0, REACH * 2 - 6, g.thickness - 1.6, 0.3]);

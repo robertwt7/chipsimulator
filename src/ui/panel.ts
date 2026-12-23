@@ -8,6 +8,23 @@ const factList = (facts: Fact[]) =>
 
 const TOUCH = matchMedia('(hover: none)');
 
+/**
+ * One of everything the interface can draw, to sit behind the loading screen. Browsers take up to a fifth of
+ * a second the first time they draw a slider, and that used to stop the zoom.
+ */
+export function sampler(): HTMLElement {
+  const range = h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: 0.5, tabindex: -1 });
+  range.style.setProperty('--fill', '50%');
+  const flip = (on: boolean) => h('div', { class: 'switch', 'aria-checked': String(on) }, h('span', {}, 'On'), h('i', {}));
+  const pick = (on: boolean) => h('label', {}, h('input', { type: 'radio', name: `sample${on}`, checked: on, tabindex: -1 }), h('i', { style: 'background:#8fb8ff' }), h('span', {}, 'Silicon'));
+  return h('div', { class: 'sampler', 'aria-hidden': 'true', inert: true },
+    h('div', { class: 'panel' },
+      h('h1', {}, 'Every atom, 2 µm² × 3'),
+      h('section', { class: 'part' }, h('h2', {}, 'Part'), h('p', { class: 'hint' }, 'Hint'), factList([['Fact', '“1” – 2']]), h('button', { class: 'primary' }, 'Zoom'), h('button', {}, 'Close')),
+      h('section', { class: 'controls' }, h('div', {}, h('label', {}, h('span', {}, 'Volts'), h('output', {}, '0.7 V'), range), h('p', { class: 'readout' }, 'On')), flip(true), flip(false), h('fieldset', { class: 'choice' }, h('legend', {}, 'Element'), h('div', {}, pick(true), pick(false))))),
+    h('div', { class: 'labels' }, h('span', { class: 'caption' }, '3 nm'), h('button', { class: 'tag deep' }, 'Chip'), h('button', { class: 'tag companion' }, 'Hair'), h('button', { class: 'tag' }, 'Part'), h('div', { class: 'peek' }, h('b', {}, 'Chip'), h('small', {}, '3 nm'))));
+}
+
 /** Right-hand text: the stage, the selected part, and any live controls. */
 export class Panel {
   readonly el = h('aside', { class: 'panel', 'aria-live': 'polite' });

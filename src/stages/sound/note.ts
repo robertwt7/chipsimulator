@@ -60,7 +60,7 @@ export function makeNote(slot: Slot, w: number, d: number, next: string): { stag
       };
       const m = new THREE.Matrix4();
       const [wave, out] = [scope(B.wave, '#c79bff'), scope(B.out, '#7dffb0')];
-      const loud = kit.boxes([{ p: [0, 0, 0], s: [B.loud[3] * 0.6, 1, B.loud[5] * 0.86] }], { color: '#ff7a9c', metal: 0.3, rough: 0.4, edge: 0, glow: t.color('#ff7a9c').mul(0.35) });
+      const loud = kit.boxes([{ p: [0, 0, 0], s: [B.loud[3] * 0.6, 1, B.loud[5] * 0.86] }], { color: '#ff7a9c', metal: 0.3, rough: 0.4, edge: 0, glow: t.color('#ff7a9c', 0.35) });
       loud.position.set(B.loud[0], 0, B.loud[2]);
 
       const y = h * 1.6;

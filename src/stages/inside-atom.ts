@@ -37,7 +37,7 @@ export const makeInner = (slot: Slot): StageDef => ({
     { id: 'nucleus', name: 'Nucleus', enter: `${slot.chip}/speck`, boxes: [[0, 0, 0, 1, 1, 1]], note: 'The dot is drawn about 40 times too large, or you could not see it. Keep going in.' },
     { id: 'pair', name: 'Inner electrons', boxes: [[3.4, 2.6, 0, 3, 3, 3]], note: 'The haze is densest where an electron is most likely to be found. It has no edge and no path.' },
   ],
-  build(kit) {
+  *build(kit) {
     const pale = new THREE.Color('#fff2c0');
     const pink = new THREE.Color('#ff7ac8');
     // One cloud per electron, so that one can be knocked out.
@@ -49,7 +49,10 @@ export const makeInner = (slot: Slot): StageDef => ({
       });
       return kit.cloud(pts, 0.09, 0.45);
     };
-    const [stays, goes] = [electron(), electron()];
+    const stays = electron();
+    yield;
+    const goes = electron();
+    yield;
     const outer: { p: Vec3; c: THREE.Color; r: number }[] = [];
     while (outer.length < 1100) {
       let g = 0;
@@ -58,8 +61,9 @@ export const makeInner = (slot: Slot): StageDef => ({
       if (r < 17) outer.push({ p: direction(kit.rand).multiplyScalar(r).toArray() as Vec3, c: pink, r: 1.7 });
     }
     kit.cloud(outer, 0.07, 0.75);
-    kit.balls([{ p: [0, 0, 0], r: 0.15, c: '#ffffff' }], { glow: t.color('#ffb04a').mul(3), detail: 4, shadow: false });
-    const dot = (c: string, r: number) => kit.balls([{ p: [0, 0, 0], r, c }], { glow: t.color(c).mul(2.5), detail: 4, shadow: false });
+    yield;
+    kit.balls([{ p: [0, 0, 0], r: 0.15, c: '#ffffff' }], { glow: t.color('#ffb04a', 3), detail: 4, shadow: false });
+    const dot = (c: string, r: number) => kit.balls([{ p: [0, 0, 0], r, c }], { glow: t.color(c, 2.5), detail: 4, shadow: false });
     const [shot, thrown, falls, ray] = [dot('#7df6ff', 0.3), dot('#fff2c0', 0.3), dot('#ff7ac8', 0.3), dot('#b9ff6b', 0.42)];
 
     const LENGTH = 9;
@@ -124,7 +128,7 @@ export const makeSpeck = (slot: Slot): StageDef => ({
   ],
   build(kit) {
     const R = nucleusRadius(28);
-    const core = kit.balls([{ p: [0, 0, 0], r: R, c: '#ffb072' }], { detail: 4, glow: t.color('#ff9a4a').mul(1.6), shadow: false });
+    const core = kit.balls([{ p: [0, 0, 0], r: R, c: '#ffb072' }], { detail: 4, glow: t.color('#ff9a4a', 1.6), shadow: false });
     const lines = Array.from({ length: 34 }, (_, i) => {
       const y = 1 - (2 * (i + 0.5)) / 34;
       const a = i * 2.39996;
@@ -137,7 +141,7 @@ export const makeSpeck = (slot: Slot): StageDef => ({
     kit.packets(lines.filter((_, i) => i % 2).map((d) => ({ a: at(d, 150), b: at(d, 10), n: 1 })), { size: 2, speed: 40, color: '#8fb4ff', gain: 1.2 });
 
     const rain = kit.balls(Array.from({ length: NEUTRONS }, () => ({ p: [0, 0, 0] as Vec3, r: 1, c: '#cfd8e6' })), { detail: 2, rough: 0.4, shadow: false });
-    const bits = kit.balls(Array.from({ length: 12 }, (_, i) => ({ p: [0, 0, 0] as Vec3, r: 1, c: i % 2 ? '#ffb072' : '#ffe27a' })), { detail: 3, glow: t.color('#ff9a4a').mul(1.4), shadow: false });
+    const bits = kit.balls(Array.from({ length: 12 }, (_, i) => ({ p: [0, 0, 0] as Vec3, r: 1, c: i % 2 ? '#ffb072' : '#ffe27a' })), { detail: 3, glow: t.color('#ff9a4a', 1.4), shadow: false });
     const beam: RangeControl = {
       id: 'beam', kind: 'range', label: 'How well you aim', min: 20, max: 300, step: 10, value: 300, format: (v) => `within ${v} fm`, set: (v) => (beam.value = v),
       readout: () => `${sent.toLocaleString('en-US')} neutrons sent, ${hits} ${hits === 1 ? 'hit' : 'hits'}. ${beam.value === 300 ? 'Aimed this loosely, about 1 in 1,100 hits.' : ''}`,

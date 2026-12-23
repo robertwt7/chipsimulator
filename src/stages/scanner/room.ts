@@ -69,7 +69,7 @@ export const room: StageDef = {
     kit.boxes(panels, { rough: 0.3, metal: 0.1, edge: 0.35 });
     // Status lights, and the hatches where carriers land.
     kit.boxes([0, 1, 2].map((i) => ({ p: [left + 7.85 + i * 0.8, 1.15, front - 0.05] as Vec3, s: [0.5, 0.42, 0.24] as Vec3, c: '#39424f' })), { rough: 0.4, edge: 0.5 });
-    kit.boxes([[left + 5.35, 3.34, 3.7], [left + 1.7, 2.8, 3.2]].map(([x, h, w]) => ({ p: [x, h, front - 0.06] as Vec3, s: [w, 0.05, 0.05] as Vec3 })), { color: '#49b6ff', glow: t.color('#49b6ff').mul(1.1), edge: 0 });
+    kit.boxes([[left + 5.35, 3.34, 3.7], [left + 1.7, 2.8, 3.2]].map(([x, h, w]) => ({ p: [x, h, front - 0.06] as Vec3, s: [w, 0.05, 0.05] as Vec3 })), { color: '#49b6ff', glow: t.color('#49b6ff', 1.1), edge: 0 });
 
     // ---- the table ----
     kit.boxes([{ p: [table.x, HIGH - 0.058, table.z], s: [table.w - 0.004, 0.05, table.d - 0.004], c: '#6d5637' }, ...[-1, 1].flatMap((a) => [-1, 1].map((b): BoxItem => ({ p: [table.x + a * (table.w / 2 - 0.06), HIGH / 2 - 0.04, table.z + b * (table.d / 2 - 0.06)], s: [0.07, HIGH - 0.08, 0.07], c: '#4a3a26' })))], { rough: 0.6, edge: 0.25 });
@@ -96,7 +96,7 @@ export const room: StageDef = {
     });
 
     // ---- lamps ----
-    kit.boxes([-4, 0, 4].map((x) => ({ p: [x, CEILING, 2.4] as Vec3, s: [2.4, 0.05, 0.3] as Vec3 })), { color: '#ffe08a', glow: t.color('#ffd35a').mul(1.2), edge: 0, shadow: false });
+    kit.boxes([-4, 0, 4].map((x) => ({ p: [x, CEILING, 2.4] as Vec3, s: [2.4, 0.05, 0.3] as Vec3 })), { color: '#ffe08a', glow: t.color('#ffd35a', 1.2), edge: 0, shadow: false });
 
     kit.companion(() => {
       const [x, z] = [-0.6, 1.35];

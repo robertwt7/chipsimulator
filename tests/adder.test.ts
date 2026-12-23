@@ -1,3 +1,4 @@
+import { rush, steps } from '../src/engine/build';
 import { expect, it } from 'vitest';
 import { Kit } from '../src/engine/kit';
 import type { RangeControl, ToggleControl } from '../src/engine/types';
@@ -5,7 +6,7 @@ import { registry } from '../src/stages';
 
 it('adds, and takes longer when the carry has further to go', () => {
   const kit = new Kit();
-  const run = registry.get('m1/adder')!.build(kit)!;
+  const run = rush(steps(registry.get('m1/adder')!, kit));
   const [first, second, auto] = run.controls as [RangeControl, RangeControl, ToggleControl];
   auto.set(false);
   const settle = (a: number, b: number) => {

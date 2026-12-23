@@ -188,7 +188,7 @@ export function makeInside(slot: Slot, sheet: Sheet, w: number, d: number, next:
       };
       const hops = page.flow.flatMap((f, i) => f.slice(1).map((id, q) => ({ a: top(f[q], i ? 1 : -1), b: top(id, i ? 1 : -1), n: 7 })));
       kit.packets(hops, { size: S * 0.007, speed: S * 0.14, color: '#fff0b8' });
-      kit.rods(hops.map(({ a, b }) => ({ a, b, r: S * 0.0007 })), { color: '#ffe8a8', glow: t.color('#ffe8a8').mul(0.25) });
+      kit.rods(hops.map(({ a, b }) => ({ a, b, r: S * 0.0007 })), { color: '#ffe8a8', glow: t.color('#ffe8a8', 0.25) });
       if (picture) return { controls: picture.controls, update: (dt) => picture.update(dt) };
     },
   };

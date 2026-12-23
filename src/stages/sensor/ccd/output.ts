@@ -108,7 +108,7 @@ export function makeOutput(slot: { chip: string; parent: string; anchor: Vec3 },
 
       const place = Array.from({ length: BALLS }, () => new THREE.Vector4(0, 0, 0, 0));
       const w = t.uniformArray(place, 'vec4').element(t.int(t.instanceIndex));
-      const dots = kit.balls(place.map(() => ({ p: [0, 0, 0] as Vec3, r: 1, c: '#7fd4ff' })), { detail: 2, shadow: false, rough: 0.4, glow: t.color('#6fd0ff').mul(1.1) });
+      const dots = kit.balls(place.map(() => ({ p: [0, 0, 0] as Vec3, r: 1, c: '#7fd4ff' })), { detail: 2, shadow: false, rough: 0.4, glow: t.color('#6fd0ff', 1.1) });
       dots.frustumCulled = false;
       (dots.material as { positionNode?: unknown }).positionNode = t.positionGeometry.mul(w.w).add(w.xyz);
       const R = P * 0.027;

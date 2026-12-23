@@ -146,7 +146,7 @@ export const makeRim = (slot: Slot, wired: boolean, across: number): StageDef =>
       const bolts = Array.from({ length: 4 }, () => {
         const pts: Vec3[] = [];
         for (let i = 0; i <= 7; i++) pts.push([PAD + (i === 7 ? 0 : (kit.rand() - 0.5) * 26), top[1] + ((7 - i) / 7) * 110, i === 7 ? 0 : (kit.rand() - 0.5) * 26]);
-        return kit.rods(pts.slice(1).map((b, i) => ({ a: pts[i], b, r: 1.3 })), { color: '#fff2c0', glow: t.color('#ffe9a8').mul(2.4), shadow: false });
+        return kit.rods(pts.slice(1).map((b, i) => ({ a: pts[i], b, r: 1.3 })), { color: '#fff2c0', glow: t.color('#ffe9a8', 2.4), shadow: false });
       });
 
       let [clock, bit] = [9, 0];

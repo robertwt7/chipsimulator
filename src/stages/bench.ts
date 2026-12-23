@@ -67,7 +67,7 @@ export const bench: StageDef = {
 
     drawWaferChip(kit, [0, 0.4, 0]);
 
-    kit.mesh(new THREE.TorusGeometry(150, 0.35, 8, 256).rotateX(-Math.PI / 2), { color: '#ffd24a', glow: t.color('#ffd24a').mul(0.5), shadow: false }, [0, 0.2, 0]);
+    kit.mesh(new THREE.TorusGeometry(150, 0.35, 8, 256).rotateX(-Math.PI / 2), { color: '#ffd24a', glow: t.color('#ffd24a', 0.5), shadow: false }, [0, 0.2, 0]);
 
     const board = kit.boxes(CHIPS.map((c) => ({ p: [c.at[0], BOARD / 2, c.at[1]] as Vec3, s: [c.pkg[0], BOARD, c.pkg[1]] as Vec3, c: c.board })), { rough: 0.6, edge: 0.3 });
     board.receiveShadow = true;

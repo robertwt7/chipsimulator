@@ -178,12 +178,12 @@ export const makeFloors = (slot: Slot): StageDef => {
       const f = t.fract(along.div(W * 1.6).sub(kit.time.mul(seed.mul(0.3).add(0.2))).add(seed.mul(17)));
       kit.boxes(metal, { metal: 0.92, rough: 0.3, edge: 0.15, glow: t.color('#ffce6b').mul(t.smoothstep(0.88, 1, f)).mul(1.8) });
       kit.boxes(plugs, { metal: 0.85, rough: 0.35, edge: 0 });
-      kit.boxes(gates, { metal: 0.4, rough: 0.4, edge: 0.2, glow: t.color('#c060ff').mul(0.5) });
+      kit.boxes(gates, { metal: 0.4, rough: 0.4, edge: 0.2, glow: t.color('#c060ff', 0.5) });
       kit.boxes(solid, { metal: 0.35, rough: 0.45, edge: 0.4 });
       kit.boxes(glass, { color: INK.glass, opacity: 0.13, edge: 0.5 });
       // Threads that tie each layer on the left to the same layer on the right.
       const z = W / 2;
-      kit.rods(rows.flatMap((r) => (r.f.kind === 'via' ? [] : [{ a: [xt + W / 2, (r.true0 + r.true1) / 2, z] as Vec3, b: [xe - wide / 2, (r.even0 + r.even1) / 2, wide / 2] as Vec3, r: T * 0.0011, c: r.f.color }])), { rough: 0.6, glow: t.color('#ffffff').mul(0.08) });
+      kit.rods(rows.flatMap((r) => (r.f.kind === 'via' ? [] : [{ a: [xt + W / 2, (r.true0 + r.true1) / 2, z] as Vec3, b: [xe - wide / 2, (r.even0 + r.even1) / 2, wide / 2] as Vec3, r: T * 0.0011, c: r.f.color }])), { rough: 0.6, glow: t.color('#ffffff', 0.08) });
       const [lo, hi] = [rows[base].even1, back ? rows[1].even0 : rows[n - 1].even0];
       kit.packets(Array.from({ length: 16 }, () => {
         const [x, zz] = [xe + (kit.rand() - 0.5) * wide * 0.9, wide * (0.51 + kit.rand() * 0.015)];

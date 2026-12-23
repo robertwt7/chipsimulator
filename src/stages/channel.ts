@@ -37,7 +37,7 @@ export const makeChannel = (slot: Slot): StageDef => {
     { id: 'tin', name: 'Gate metal', boxes: [[0, T / 2 + IL + HK + 0.55, 0, X, 1.1, Z]], note: 'Titanium nitride. Small changes in this layer set the voltage at which the transistor turns on.' },
     { id: 'dna', name: 'DNA strand', companion: true, boxes: [[5.1, 0, 0, 2.1, 10, 2.1]], note: 'Exactly 2 nm wide. We now build at the scale living things do.' },
   ],
-  build(kit) {
+  *build(kit) {
     type Ball = { p: Vec3; r: number; c: string };
     // Flat sprites lit like spheres: thousands of real ones would cost two million triangles.
     const draw = (list: Ball[], jitter: number) => {
@@ -50,23 +50,25 @@ export const makeChannel = (slot: Slot): StageDef => {
       kit.atoms(at, tint, { jitter });
     };
     draw(siliconSites(X, T, Z, fin ? 'fin' : 'sheet').map(({ p, b }) => ({ p, r: 0.105, c: b ? '#6fa2ff' : '#8fb8ff' })), 0.008);
+    yield;
 
     // Amorphous layers: random packing with a minimum gap (dart throwing).
     const pack = (y0: number, h: number, count: number, gap: number, pick: () => { r: number; c: string }): Ball[] => {
       const out: Ball[] = [];
-      const cells = new Map<string, Vec3[]>();
+      const cells = new Map<number, Vec3[]>();
+      const key = (i: number, j: number, k: number) => ((i + 512) * 1024 + j + 512) * 1024 + k + 512;
       const cellOf = (v: number) => Math.floor(v / gap);
       for (let tries = 0; out.length < count && tries < count * 25; tries++) {
         const p: Vec3 = [(kit.rand() - 0.5) * X, y0 + kit.rand() * h, (kit.rand() - 0.5) * Z];
         const [i, j, k] = p.map(cellOf);
         let free = true;
         for (let n = 0; n < 27 && free; n++) {
-          const near = cells.get(`${i + (n % 3) - 1},${j + (Math.floor(n / 3) % 3) - 1},${k + Math.floor(n / 9) - 1}`);
+          const near = cells.get(key(i + (n % 3) - 1, j + (Math.floor(n / 3) % 3) - 1, k + Math.floor(n / 9) - 1));
           free = !near?.some((q) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2 <= gap * gap);
         }
         if (!free) continue;
-        const key = `${i},${j},${k}`;
-        cells.set(key, [...(cells.get(key) ?? []), p]);
+        const own = key(i, j, k);
+        cells.set(own, [...(cells.get(own) ?? []), p]);
         out.push({ p, ...pick() });
       }
       return out;
@@ -78,13 +80,17 @@ export const makeChannel = (slot: Slot): StageDef => {
     for (const s of [1, -1]) {
       const at = (d: number, h: number) => (s > 0 ? T / 2 + d : -T / 2 - d - h);
       amorphous.push(...pack(at(0.08, IL - 0.1), IL - 0.1, 480, 0.17, glass));
+      yield;
       amorphous.push(...pack(at(IL, HK), HK, 1200, 0.17, hafnia));
+      yield;
       const a = 0.212; // half the TiN lattice constant
       for (let i = 0; i * a < X; i++)
         for (let j = 0; j < 5; j++)
           for (let k = 0; k * a < Z; k++) metal.push({ p: [i * a - X / 2 + a / 2, at(IL + HK + 0.12, 4 * a) + j * a, k * a - Z / 2 + a / 2], r: (i + j + k) % 2 ? 0.1 : 0.07, c: (i + j + k) % 2 ? '#c9a5e8' : '#7566c0' });
     }
+    yield;
     draw(amorphous, 0.008);
+    yield;
     draw(metal, 0.006);
     kit.dimension([-X / 2 - 0.7, -node.nm / 2, Z / 2], [-X / 2 - 0.7, node.nm / 2, Z / 2], 0.035);
     kit.companion(() => dna(kit, [5.1, 0, 0], 10, 'y'));

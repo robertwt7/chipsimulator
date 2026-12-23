@@ -67,7 +67,7 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
     { id: 'l1d', name: 'Data cache', boxes: [b.l1d], note: 'The closest memory. A trip out to DRAM would cost hundreds of ticks.' },
     { id: 'hair', name: 'Human hair', companion: true, boxes: [[0, 40, d / 2 + 150, w * 1.18, 80, 80]], note: `About 80 µm thick. About ${(0.005027 * slot.node.density).toFixed(1)} million transistors of this process would fit on its cut end.` },
   ],
-  build(kit) {
+  *build(kit) {
     const m = { metal: 0.65, rough: 0.38 };
     const add = (keys: (keyof typeof b)[], color: string, freqs: number[]) => {
       const seed = t.attribute('aSeed', 'float');
@@ -79,19 +79,24 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
     kit.boxes([{ p: [0, 1, 0], s: [w, 2, d] }], { color: '#1a2f42', rough: 0.6, edge: 0 });
     add(['predict'], '#e8876a', [0.045, 0.16, 0.6, 2.4]);
     add(['l1i', 'l1d'], '#6d7ff0', [0.035, 0.2, 0.9, 4]);
+    yield;
     add(['decode', 'rename'], '#e3b04e', [0.04, 0.15, 0.55, 2.2]);
     add(['rob', 'sched'], '#58b7c9', [0.05, 0.17, 0.6, 2.4]);
+    yield;
     add(['int'], '#ffb03a', [0.045, 0.16, 0.6, 2, 6.7]);
     add(['simd'], '#e0628a', [0.045, 0.15, 0.55, 2.2]);
+    yield;
     add(['lsu', 'mmu'], '#6fc08a', [0.05, 0.16, 0.6, 2.2]);
 
+    yield;
     const paths: Vec3[][] = [
       [top('predict'), top('l1i'), top('decode'), top('rob', 0, 200), top('rename'), top('sched'), top('int'), top('lsu', 0, -400), top('l1d', 0, -250)],
       [top('l1i', 90), top('decode', 90), top('rename', 60), top('sched', -90), top('simd'), top('lsu', 0, 460), top('mmu'), top('l1d', 0, 100)],
       [top('l1d', -80), top('lsu'), top('sched', 90), top('int', 120)],
     ];
     kit.packets(paths.flatMap((p) => p.slice(1).map((q, i) => ({ a: p[i], b: q, n: 7 }))), { size: 17, speed: 330, color: '#fff0b8' });
-    kit.rods(paths.flatMap((p) => p.slice(1).map((q, i) => ({ a: p[i], b: q, r: 1.6 }))), { color: '#ffe8a8', glow: t.color('#ffe8a8').mul(0.25) });
+    kit.rods(paths.flatMap((p) => p.slice(1).map((q, i) => ({ a: p[i], b: q, r: 1.6 }))), { color: '#ffe8a8', glow: t.color('#ffe8a8', 0.25) });
+    yield;
     kit.companion(() => {
       kit.mesh(new THREE.CylinderGeometry(40, 40, w * 1.18, 32, 80).rotateZ(Math.PI / 2), {
         color: '#7a4a2c', rough: 0.55,
@@ -100,6 +105,7 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
       }, [0, 40, d / 2 + 150]);
     });
 
+    yield;
     // The clock: a tree in which every end is the same distance from the middle.
     const DEEP = 5;
     const wide = Math.min(cx, cz);
@@ -126,6 +132,7 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
       const since = tick.sub(DEEP * 0.22);
       kit.boxes(ends.map(([px, pz]) => ({ p: [px, 74, pz] as Vec3, s: [9 * wide + 2, 14, 9 * wide + 2] as Vec3 })), { color: '#8dffb0', metal: 0.3, rough: 0.4, edge: 0.2, shadow: false, glow: t.color('#8dffb0').mul(t.exp(t.max(since, 0).mul(-2.6))).mul(t.step(0, since)).mul(1.8) });
     });
+    yield;
     tree.visible = false;
     const pulse: ToggleControl = {
       id: 'clock', kind: 'toggle', label: 'Show the clock', value: false,
@@ -133,9 +140,10 @@ export const makeCore = (slot: Slot, w: number, d: number): StageDef => {
       readout: () => (pulse.value ? `Every branch splits evenly, so a tick reaches all ${(4 ** DEEP).toLocaleString('en-US')} ends drawn here at the same moment. Real chips get it right to within about 10 trillionths of a second.` : 'One signal keeps the whole core in step.'),
     };
 
+    yield;
     // One short program, acted out by the core.
     const r = 34 * Math.min(cx, cz) + 6;
-    const balls = PROGRAM.map(({ color }) => kit.group(() => kit.balls([{ p: [0, 0, 0], r, c: color }], { detail: 5, rough: 0.3, glow: t.color(color).mul(0.55) })));
+    const balls = PROGRAM.map(({ color }) => kit.group(() => kit.balls([{ p: [0, 0, 0], r, c: color }], { detail: 5, rough: 0.3, glow: t.color(color, 0.55) })));
     const spot = (i: number, at: Place): Vec3 => {
       // Two columns of three, so that all six fit on one block.
       const [q, z] = [(i % 2) - 0.5, Math.floor(i / 2) - 1];

@@ -1,4 +1,5 @@
-import type { Kit } from '../engine/kit';
+import { LITE } from '../engine/device';
+import { nearestFirst, type Kit } from '../engine/kit';
 import { ELEMENTS, type Sym } from './elements';
 import { A } from './shared';
 
@@ -51,16 +52,28 @@ export const MATTER = {
 } satisfies Record<string, Recipe>;
 export type Matter = keyof typeof MATTER;
 
+/** Atoms placed between two frames at the least. */
+const SOME = 4096;
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-/** Fills boxes with the atoms of real materials, then hands them to the kit in one draw. */
+/**
+ * Fills boxes with the atoms of real materials, then hands them to the kit in one draw.
+ * There can be hundreds of thousands, so `fill` and `grain` only take note, and `settle` does the work in steps.
+ */
 export class Atoms {
   count = 0;
   readonly tally: Partial<Record<Sym, number>> = {};
   private at = new Float32Array(1 << 16);
   private tint = new Uint8Array(1 << 16);
 
+  private todo: (() => Generator<void>)[] = [];
+
   constructor(private rand: () => number) {}
+
+  /** Places every atom asked for so far. Counts are right only after this. */
+  *settle(): Generator<void> {
+    for (const job of this.todo.splice(0)) yield* job();
+  }
 
   /** The element's place in the table rides along in the whole part of the radius. */
   private put(x: number, y: number, z: number, s: Sym, c: number[]) {
@@ -84,7 +97,13 @@ export class Atoms {
   }
 
   /** Crystals share one origin, so neighbouring boxes of the same material join without a seam. */
-  fill(kind: Matter, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): this {
+  fill(...where: [kind: Matter, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number]): this {
+    this.todo.push(() => this.pour(...where));
+    return this;
+  }
+  private *pour(kind: Matter, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Generator<void> {
+    let rest = this.count;
+    const due = () => this.count - rest > SOME && ((rest = this.count), true);
     const m: Recipe = MATTER[kind];
     const tone = (s: Sym) => {
       const own = rgb(ELEMENTS[s].color);
@@ -96,7 +115,7 @@ export class Atoms {
       const look = m.sites.map(([, , , s]) => ({ s, c: tone(s) }));
       const alt = m.swap && { s: m.swap[0], p: m.swap[1], c: tone(m.swap[0]) };
       for (let i = Math.floor(x0 / a) - 1; i * a < x1; i++)
-        for (let j = Math.floor(y0 / b) - 1; j * b < y1; j++)
+        for (let j = Math.floor(y0 / b) - 1; j * b < y1; j++) {
           for (let k = Math.floor(z0 / c) - 1; k * c < z1; k++)
             m.sites.forEach(([u, v, w], q) => {
               const x = (i + u) * a;
@@ -107,7 +126,9 @@ export class Atoms {
               note(l.s);
               this.put(x, y, z, l.s, l.c);
             });
-      return this;
+          if (due()) yield;
+        }
+      return;
     }
     // A grid shaken until no order is left, which costs nothing compared with true random packing.
     const total = m.mix.reduce((t, [, n]) => t + n, 0);
@@ -115,18 +136,23 @@ export class Atoms {
     const steps = [x1 - x0, y1 - y0, z1 - z0].map((d) => Math.max(1, Math.round(d / m.gap)));
     const [dx, dy, dz] = [(x1 - x0) / steps[0], (y1 - y0) / steps[1], (z1 - z0) / steps[2]];
     for (let i = 0; i < steps[0]; i++)
-      for (let j = 0; j < steps[1]; j++)
+      for (let j = 0; j < steps[1]; j++) {
         for (let k = 0; k < steps[2]; k++) {
           let q = this.rand();
           const l = look.find((e) => (q -= e.n) < 0) ?? look[0];
           note(l.s);
           this.put(x0 + (i + 0.5 + (this.rand() - 0.5) * 0.7) * dx, y0 + (j + 0.5 + (this.rand() - 0.5) * 0.7) * dy, z0 + (k + 0.5 + (this.rand() - 0.5) * 0.7) * dz, l.s, l.c);
         }
-    return this;
+        if (due()) yield;
+      }
   }
 
   /** One crystal grain, turned by `angle` about the line of sight. */
-  grain(kind: Matter, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, angle: number): this {
+  grain(...where: [kind: Matter, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, angle: number]): this {
+    this.todo.push(() => this.turn(...where));
+    return this;
+  }
+  private *turn(kind: Matter, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, angle: number): Generator<void> {
     const m = MATTER[kind] as Recipe & { cell: [number, number, number] };
     const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
     const reach = Math.hypot(x1 - x0, y1 - y0) / 2;
@@ -153,10 +179,13 @@ export class Atoms {
             this.put(x, y, z, l.s, l.c);
           }
         }
-    return this;
+    yield;
   }
 
-  addTo(kit: Kit, o: Parameters<Kit['atoms']>[2] & { weights: unknown }) {
-    return kit.atoms(this.at.slice(0, this.count * 4), this.tint.slice(0, this.count * 4), o);
+  *addTo(kit: Kit, o: Parameters<Kit['atoms']>[2] & { weights: unknown }): Generator<void, ReturnType<Kit['atoms']>> {
+    yield* this.settle();
+    let [at, tint]: [Float32Array, Uint8Array] = [this.at.slice(0, this.count * 4), this.tint.slice(0, this.count * 4)];
+    if (LITE) [at, tint] = yield* nearestFirst(at, tint);
+    return kit.atoms(at, tint, { ...o, sorted: true });
   }
 }

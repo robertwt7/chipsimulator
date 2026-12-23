@@ -73,7 +73,7 @@ export function makeRows(slot: { chip: string; parent: string; anchor: Vec3 }, s
       const line = t.floor(n.div(WIDE));
       const which = t.vertexStage(t.mod(n, 2).add(t.mod(line, 2)));
       const inRow = t.vertexStage(t.step(line, HIGH - 0.5));
-      const tint = mono ? t.color('#ffe9c4').mul(0.9) : t.mix(t.vec3(1, 0.93, 0.8).mul(0.9), t.select(which.lessThan(0.5), t.vec3(1.5, 0.24, 0.15), t.select(which.lessThan(1.5), t.vec3(0.24, 1.25, 0.33), t.vec3(0.2, 0.5, 1.6))), inRow);
+      const tint = mono ? t.color('#ffe9c4', 0.9) : t.mix(t.vec3(1, 0.93, 0.8).mul(0.9), t.select(which.lessThan(0.5), t.vec3(1.5, 0.24, 0.15), t.select(which.lessThan(1.5), t.vec3(0.24, 1.25, 0.33), t.vec3(0.2, 0.5, 1.6))), inRow);
       const cells = Array.from({ length: WIDE * (HIGH + 1) }, (_, i) => cell(i, lanes ? -0.26 : 0, open, h, tones[mono ? 0 : filterOf(i % WIDE, Math.floor(i / WIDE))]));
       // Green carries the light being caught, red the charge on the move.
       kit.boxes(cells, { metal: 0.15, rough: 0.4, edge: 0.15, shade: (b) => b.mul(0.45), glow: tint.mul(lanes ? t.max(live.y, live.x.mul(t.oneMinus(inRow))) : live.x) });

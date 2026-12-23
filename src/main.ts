@@ -7,7 +7,7 @@ import { HOME, registry } from './stages';
 import { h } from './ui/dom';
 import { Footer } from './ui/footer';
 import { Labels } from './ui/labels';
-import { Panel } from './ui/panel';
+import { Panel, sampler } from './ui/panel';
 import { Ruler } from './ui/ruler';
 
 const app = document.getElementById('app')!;
@@ -18,6 +18,8 @@ const params = new URLSearchParams(location.search);
 
 
 async function start() {
+  const sample = sampler();
+  app.prepend(sample);
   const engine = new Engine(registry, HOME, params.has('webgl'), params.has('offscreen'));
 
   const enter = (p: Part) => {
@@ -58,16 +60,17 @@ async function start() {
   layout();
 
   let lastHash = '';
-  engine.onChange = () => {
-    panel.render();
-    const id = engine.current.def.id;
-    if (id !== lastHash) {
-      lastHash = id;
-      history.replaceState(null, '', `#/${id}`);
-      document.title = `${engine.current.def.title} | Chip Descent`;
-    }
+  /** Changing the title can take a browser a tenth of a second, so both wait until the zoom has come to rest. */
+  const name = () => {
+    const { id, title } = engine.current.def;
+    if (id === lastHash || engine.flying || engine.held) return;
+    lastHash = id;
+    history.replaceState(null, '', `#/${id}`);
+    document.title = `${title} | Chip Descent`;
   };
+  engine.onChange = () => panel.render();
   engine.onFrame = () => {
+    name();
     point();
     ruler.update();
     panel.update();
@@ -81,6 +84,7 @@ async function start() {
   document.documentElement.dataset.backend = engine.backend;
   (window as unknown as { chip: Engine }).chip = engine; // for the console and scripts/shots.mjs
   (window as unknown as { chipReadyAt: number }).chipReadyAt = performance.now();
+  sample.remove();
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500);
 }

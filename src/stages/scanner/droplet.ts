@@ -21,7 +21,7 @@ const hair = (tall: number): Part => ({ id: 'hair', name: 'Human hair', companio
 const drops: Pick<StageDef, 'unit' | 'build'> = {
   unit: 1e-6,
   build(kit: Kit) {
-    const tin = kit.balls(Array.from({ length: SHOWN }, () => ({ p: [0, 0, 0] as Vec3, r: 1, c: '#d5dbe6' })), { detail: 4, metal: 0.95, rough: 0.12, glow: t.color('#ffb27a').mul(0.12) });
+    const tin = kit.balls(Array.from({ length: SHOWN }, () => ({ p: [0, 0, 0] as Vec3, r: 1, c: '#d5dbe6' })), { detail: 4, metal: 0.95, rough: 0.12, glow: t.color('#ffb27a', 0.12) });
     const heat = t.uniform(0);
     const cloud = kit.balls([{ p: [0, 0, 0], r: 1, c: '#ffffff' }], { detail: 5, shadow: false, glow: t.color('#cdb2ff').mul(heat).mul(3) });
     const halo = kit.balls([{ p: [0, 0, 0], r: 1, c: '#b48cff' }], { detail: 5, shadow: false, opacity: 0.22, glow: t.color('#a47aff').mul(heat).mul(0.8) });
@@ -35,7 +35,7 @@ const drops: Pick<StageDef, 'unit' | 'build'> = {
       const r = Math.sqrt(1 - h * h);
       return { x: Math.cos(i * 2.39996) * r, y: h, z: Math.sin(i * 2.39996) * r, late: kit.rand() * 1.1 };
     });
-    const light = kit.balls(rays.map(() => ({ p: [0, 0, 0] as Vec3, r: 1, c: '#d9c2ff' })), { detail: 2, shadow: false, glow: t.color('#b48cff').mul(2.2) });
+    const light = kit.balls(rays.map(() => ({ p: [0, 0, 0] as Vec3, r: 1, c: '#d9c2ff' })), { detail: 2, shadow: false, glow: t.color('#b48cff', 2.2) });
     // Splashes of tin that miss out.
     const bits = Array.from({ length: 40 }, () => {
       const a = kit.rand() * Math.PI * 2;

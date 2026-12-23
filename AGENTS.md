@@ -57,14 +57,19 @@ Add an entry to `CHIPS` in `src/stages/chips.ts` (die sizes in mm, a place on it
 
 ## Loading
 
-Only the opening stage compiles before the page appears. The engine keeps about 40 built scenes and frees the oldest. `Engine.warm()` then compiles the aimed route one stage at a time with `compileAsync`, and a stage stays hidden until it is ready. Keep `build` functions under about 50 ms, since they run on the main thread mid-session.
+Only the opening stage compiles before the page appears. The engine keeps about 40 built scenes and frees the oldest. `Engine.warm()` then prepares the aimed route one stage at a time, and a stage stays hidden until it is ready. All of it happens while someone may be zooming, so nothing may take longer than a frame:
+
+- **Building**: a heavy `build` is a generator (`*build(kit)`) that says `yield` every few milliseconds of work. `spread()` in `src/engine/build.ts` runs a few milliseconds of it per frame. `Atoms` only takes notes until `yield* atoms.settle()`. Tests use `rush()`.
+- **Compiling**: shaders with the same text are compiled once and shared. So numbers and colours that differ between objects must be settings, not text: `t.color(c, strength)`, not `t.color(c).mul(strength)`. A route needs about 60 programs that way, and 145 without.
+- **Rehearsing**: drivers finish a shader when it is first drawn, and shadows are not compiled ahead at all. `compile()` therefore draws each new object once, faded out, one per frame.
+- **The interface**: the first slider a browser draws can cost 170 ms, so `sampler()` in `panel.ts` draws one of each control behind the loading screen. The page title and address change only when the zoom has come to rest.
 
 ## Phones
 
 `LITE` in `src/engine/device.ts` is true on touch screens (`?lite` and `?full` force it). `kit.ts` then swaps the full material for `simpleLight()`, worked out per corner, and each material does its own tone curve through `direct()`, so the picture goes straight to the screen: no shadows, bloom, reflections or second pass. Thousands of boxes draw only the three sides that face the camera, and atoms are sorted nearest first.
 
 - The canvas ends where the panel begins (`cover` in `setInset`).
-- `warm()` prepares only what is in view, then the next stages once nobody has touched the screen for a moment. Preparing a scene blocks the thread that follows the fingers.
+- `warm()` prepares what is in view and the stage below it, then a few more once nobody has touched the screen for a moment.
 - A finger on a label moves the picture. Taps look for labels in `input.ts`.
 - Never ask the graphics chip anything in a frame (`getParameter`, `readPixels`). The page stops until it answers, worst of all in Safari.
 - Software rendering charges per instance and says little about phones. Slow the processor in the browser's tools instead, and count late frames while pinching.

@@ -35,7 +35,7 @@ const makeAtom = (slot: Slot): StageDef => {
     { id: 'core', name: 'Inner electrons', boxes: [[0, 0, 0, 90, 90, 90]], note: 'Ten electrons held so tightly that they take no part in chemistry or current.' },
     { id: 'nucleus', name: 'Toward the nucleus', enter: `${slot.chip}/inner`, boxes: [[0, 0, 0, 24, 24, 24]], note: 'The dot is drawn enormously oversized. At true scale it would be far smaller than a pixel, yet it holds 99.97% of the mass. Go in to find it.' },
   ],
-  build(kit) {
+  *build(kit) {
     const pts: { p: Vec3; c: THREE.Color; r: number }[] = [];
     const dir = () => {
       const z = kit.rand() * 2 - 1;
@@ -56,7 +56,9 @@ const makeAtom = (slot: Slot): StageDef => {
     shell(1500, 1, 13.7, '#fff2c0', 4);
     shell(7000, 2, 9.9, '#ff7ac8', 8);
     // These crowd into a small space, so they need less light each, or zooming in ends in a white glare.
+    yield;
     kit.cloud(pts.splice(0), 0.05, 0.15);
+    yield;
     // Outer electrons. Four full sp3 lobes would sum to a plain sphere; in the
     // crystal they pile up between neighbouring atoms, so sample that instead.
     const warm = new THREE.Color('#5fb8ff');
@@ -69,11 +71,13 @@ const makeAtom = (slot: Slot): StageDef => {
         const gauss = kit.rand() + kit.rand() + kit.rand() - 1.5;
         const rad = loose ? radius(3, 4.3) * 0.9 : 117 + gauss * 90;
         pts.push({ p: d.multiplyScalar(rad).toArray() as Vec3, c: warm.clone().lerp(cool, kit.rand()), r: loose ? 9 : 10 });
+        if (i % 1000 === 0) yield;
       }
     const cloud = kit.cloud(pts, 0.17, 0.19);
-    kit.balls([{ p: [0, 0, 0], r: 2, c: '#ffffff' }], { glow: t.color('#ffb04a').mul(2), detail: 4, shadow: false });
+    yield;
+    kit.balls([{ p: [0, 0, 0], r: 2, c: '#ffffff' }], { glow: t.color('#ffb04a', 2), detail: 4, shadow: false });
     // Stubs toward the four neighbours, so the crystal is still implied.
-    kit.rods(DIRS.map((d) => ({ a: d.clone().multiplyScalar(190).toArray() as Vec3, b: d.clone().multiplyScalar(235).toArray() as Vec3, r: 1.4 })), { color: '#cfe0ff', glow: t.color('#cfe0ff').mul(0.4) });
+    kit.rods(DIRS.map((d) => ({ a: d.clone().multiplyScalar(190).toArray() as Vec3, b: d.clone().multiplyScalar(235).toArray() as Vec3, r: 1.4 })), { color: '#cfe0ff', glow: t.color('#cfe0ff', 0.4) });
     kit.balls(DIRS.map((d) => ({ p: d.clone().multiplyScalar(235).toArray() as Vec3, r: 9, c: '#5f98ff' })), { detail: 4, metal: 0.3, rough: 0.3 });
     return {
       update(_dt, time) {

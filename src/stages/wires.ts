@@ -136,7 +136,7 @@ export const makeWires = (slot: Slot): StageDef => {
     const flap = made.X * 3.4;
     kit.boxes([{ p: [sx, -20 * K, mz], s: [flap, 40 * K, flap] }], { color: '#4d4a78', metal: 0.4, rough: 0.5 });
     kit.boxes([{ p: [sx, sy / 2, mz], s: [made.X * 2, sy, -made.back], c: STACK[0].c }, { p: [sx, sy + made.V / 2, mz], s: [made.X * 2, made.V, -made.back], c: '#a9cfe2' }], { metal: 0.3, rough: 0.4, edge: 0.3 });
-    kit.boxes([-1, 0, 1].map((i) => ({ p: [sx + i * made.P, sy + made.V + made.T / 2, mz] as Vec3, s: [made.w, made.T, -made.back] as Vec3, c: STACK[0].c })), { metal: 0.95, rough: 0.27, edge: 0.18, glow: t.color(STACK[0].c).mul(0.15) });
+    kit.boxes([-1, 0, 1].map((i) => ({ p: [sx + i * made.P, sy + made.V + made.T / 2, mz] as Vec3, s: [made.w, made.T, -made.back] as Vec3, c: STACK[0].c })), { metal: 0.95, rough: 0.27, edge: 0.18, glow: t.color(STACK[0].c, 0.15) });
 
     thing.draw(kit);
   },

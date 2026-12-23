@@ -34,12 +34,13 @@ export const makeDopants = (slot: Slot): StageDef => ({
     { id: 'emitter', name: 'Emitter', boxes: [[0, Y / 2, 0, X * 2, Y, DEEP]], note: 'Each phosphorus atom gives up one electron, which wanders off through the crystal. So many are free here that the silicon conducts almost like a metal.' },
     { id: 'boron', name: 'One boron atom', boxes: [[...BORON, 0.9, 0.9, 0.9]], note: 'One electron short, so it borrows one from its neighbours. The gap that leaves moves about as if it were a positive charge. It is called a hole.' },
   ],
-  build(kit) {
+  *build(kit) {
     const atoms = new Atoms(kit.rand);
     atoms.fill('emitter', -X, X, 0, Y, -DEEP / 2, DEEP / 2);
     atoms.fill('base', -X, X, -Y, 0, -DEEP / 2, DEEP / 2);
+    yield* atoms.settle();
     const pick = new ElementPicker([atoms]);
-    atoms.addTo(kit, { jitter: 0.012, weights: pick.weights });
+    yield* atoms.addTo(kit, { jitter: 0.012, weights: pick.weights });
     kit.balls([{ p: [BORON[0], BORON[1], DEEP / 2 + 0.05], r: 0.24, c: '#ff5a4a' }], { detail: 4, rough: 0.3 });
     // Electrons on their way across, spread as far apart as the drawing allows.
     kit.packets(Array.from({ length: 36 }, () => {

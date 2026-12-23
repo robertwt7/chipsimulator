@@ -83,10 +83,11 @@ export const makeLogic = (slot: Slot): StageDef => {
     ...(tower ? [{ id: 'floors', name: 'Every layer', enter: `${slot.chip}/floors`, boxes: [[tower.at[0], tower.at[1], tower.at[2], tower.side, tower.T, tower.side]] as Box[], note: 'A core sample through the whole thickness of the chip, wiring and all. Go in to see each layer.' }] : []),
     thing.part,
   ],
-  build(kit) {
+  *build(kit) {
     kit.boxes([{ p: [0, -0.02 * K, 0], s: [HALF * 2, 0.03 * K, HALF * 2] }], { color: '#141a3c', rough: 0.7, edge: 0 });
     const cells: BoxItem[] = [];
-    for (let r = 0, z = -HALF; z < HALF; z += ROW, r++)
+    for (let r = 0, z = -HALF; z < HALF; z += ROW, r++) {
+      if (r % 16 === 0) yield;
       for (let x = -HALF; x < HALF; ) {
         let q = kit.rand();
         const k = KINDS.find((d) => (q -= d.p) < 0) ?? KINDS[0];
@@ -99,32 +100,40 @@ export const makeLogic = (slot: Slot): StageDef => {
         const h = (0.05 + kit.rand() * 0.05) * K;
         cells.push({ p: [cx, h / 2, z], s: [w * 0.93, h, ROW * 0.86], c: k.c });
       }
+    }
+    yield;
     const seed = t.attribute('aSeed', 'float');
     const beat = kit.time.mul(0.9).add(seed.mul(0.3));
     const fires = t.step(0.86, hash21(t.vec2(seed.mul(313), t.floor(beat))));
     const flash = perBox(t.exp(t.fract(beat).mul(-5)).mul(fires));
     kit.boxes(cells, { metal: 0.35, rough: 0.45, edge: 0.12, glow: t.color('#ffd98a').mul(flash).mul(1.7) });
 
+    yield;
     const adds: BoxItem[] = Array.from({ length: 40 }, (_, i) => ({ p: [add[0] + ((i % 5) - 2) * (sum.W / 5), 0.05 * K, add[2] + (Math.floor(i / 5) - 3.5) * sum.R], s: [(sum.W / 5) * 0.92, 0.1 * K, sum.R * 0.84] }));
     kit.boxes(adds, { color: '#ffb03a', metal: 0.4, rough: 0.4, edge: 0.12, glow: t.color('#ffd98a').mul(flash).mul(0.6) });
 
+    yield;
     if (flop) {
       const steps: BoxItem[] = Array.from({ length: 4 }, (_, i) => ({ p: [flop.at[0], 0.05 * K, flop.at[2] + (i - 1.5) * flop.R], s: [flop.W * 0.97, 0.1 * K, flop.R * 0.84] }));
       kit.boxes(steps, { color: '#a98cf0', metal: 0.4, rough: 0.4, edge: 0.3, glow: t.color('#b49aff').mul(t.step(0.5, t.fract(kit.time.mul(0.33)))).mul(0.35) });
     }
 
+    yield;
     const bits: BoxItem[] = [];
     for (let x = SRAM.x0, i = 0; x < SRAM.x1; x += bitW, i++)
       for (let z = SRAM.z0; z < SRAM.z1; z += bitD) if (i % 33 !== 32) bits.push({ p: [x + bitW / 2, 0.05 * K, z + bitD / 2], s: [bitW * 0.84, 0.09 * K, bitD * 0.88], c: '#4b3fb5' });
+    yield;
     const read = t.oneMinus(t.smoothstep(0, 0.25 * K, t.abs(t.positionLocal.z.sub(t.fract(kit.time.mul(0.21)).mul(9 * K).sub(10 * K)))));
     kit.boxes(bits, { metal: 0.4, rough: 0.4, edge: 0.12, glow: t.color('#b7a4ff').mul(read).mul(1.3) });
+    yield;
     const aluminium = node.flat?.metal === 'aluminium';
     const rails: BoxItem[] = [];
     for (let x = -20; x <= 20; x += 4) if (Math.abs(x) > 1) rails.push({ p: [x * K, 0.13 * K, 0], s: [0.09 * K, 0.03 * K, HALF * 2], c: aluminium ? '#cfd4dc' : '#e0a060' });
     kit.boxes(rails, { metal: 0.95, rough: 0.3, edge: 0.1 });
 
+    yield;
     // A stub of the wiring that the next stage shows in full.
-    kit.boxes([0, 1, 2, 3, 4].map((k) => ({ p: [-k * 0.09 * K, (0.16 + k * 0.17) * K, -k * 0.09 * K], s: [(1.6 - k * 0.2) * K, 0.09 * K, (1.6 - k * 0.2) * K], c: k % 2 ? '#e9a24c' : '#d8745c' })), { metal: 0.95, rough: 0.3, glow: t.color('#ff9a3c').mul(0.25) });
+    kit.boxes([0, 1, 2, 3, 4].map((k) => ({ p: [-k * 0.09 * K, (0.16 + k * 0.17) * K, -k * 0.09 * K], s: [(1.6 - k * 0.2) * K, 0.09 * K, (1.6 - k * 0.2) * K], c: k % 2 ? '#e9a24c' : '#d8745c' })), { metal: 0.95, rough: 0.3, glow: t.color('#ff9a3c', 0.25) });
 
     if (tower) {
       const band = t.sin(t.positionLocal.y.mul(26 / tower.T)).mul(0.12).add(0.88);

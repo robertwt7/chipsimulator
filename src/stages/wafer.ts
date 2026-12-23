@@ -70,7 +70,7 @@ export const wafer: StageDef = {
     const plain = { color: '#9aa3b8', metal: 0.85, rough: 0.18, shade: (b: any) => t.mix(b, iridescence(t.positionLocal.x.mul(0.0016)), 0.1) };
     const slices = Array.from({ length: SLICES }, () => kit.group(() => kit.mesh(new THREE.CylinderGeometry(RADIUS, RADIUS, THICK, 96), plain)));
     const block = kit.group(() => kit.mesh(new THREE.CylinderGeometry(RADIUS, RADIUS, 1, 96), { color: '#8a93a6', metal: 0.8, rough: 0.35 }));
-    const wires = kit.group(() => kit.rods(Array.from({ length: SLICES }, (_, i) => ({ a: [-230, i * 9, 0] as Vec3, b: [230, i * 9, 0] as Vec3, r: 0.5 })), { color: '#ffd98a', glow: t.color('#ffd98a').mul(0.5) }));
+    const wires = kit.group(() => kit.rods(Array.from({ length: SLICES }, (_, i) => ({ a: [-230, i * 9, 0] as Vec3, b: [230, i * 9, 0] as Vec3, r: 0.5 })), { color: '#ffd98a', glow: t.color('#ffd98a', 0.5) }));
 
     // ---- polishing ----
     const pad = kit.group(() =>
@@ -97,7 +97,7 @@ export const wafer: StageDef = {
     });
     const beam = kit.group(() => {
       // The slit of light, narrowing from the lens to the wafer.
-      kit.mesh(new THREE.CylinderGeometry(24, 13, 170, 4, 1, true).rotateY(Math.PI / 4).scale(1.41, 1, 0.16), { color: '#c08cff', opacity: 0.4, glow: t.color('#a860ff').mul(0.9), shadow: false }, [0, 85, 0]);
+      kit.mesh(new THREE.CylinderGeometry(24, 13, 170, 4, 1, true).rotateY(Math.PI / 4).scale(1.41, 1, 0.16), { color: '#c08cff', opacity: 0.4, glow: t.color('#a860ff', 0.9), shadow: false }, [0, 85, 0]);
       kit.mesh(new THREE.CylinderGeometry(46, 40, 60, 48), { color: '#c7ccd6', metal: 0.7, rough: 0.35 }, [0, 200, 0]);
     });
     const probe = kit.group(() => {

@@ -59,14 +59,14 @@ export const makeLattice = (slot: Slot): StageDef => {
     const edges: { a: Vec3; b: Vec3; r: number }[] = [];
     for (const u of [-H, H])
       for (const v of [-H, H]) edges.push({ a: [-H, u, v], b: [H, u, v], r: 0.0025 }, { a: [u, -H, v], b: [u, H, v], r: 0.0025 }, { a: [u, v, -H], b: [u, v, H], r: 0.0025 });
-    kit.rods(edges.map((e) => ({ ...e, a: o(e.a), b: o(e.b) })), { color: '#ffd24a', glow: t.color('#ffd24a').mul(0.5) });
+    kit.rods(edges.map((e) => ({ ...e, a: o(e.a), b: o(e.b) })), { color: '#ffd24a', glow: t.color('#ffd24a', 0.5) });
     kit.dimension(...EDGE, 0.004);
 
     const site = SITE;
     const doped = t.uniform(0);
     kit.balls([{ p: site, r: 0.06, c: '#ffffff' }], { detail: 6, shade: () => t.mix(t.color('#5f98ff'), t.color('#ff8a2a'), doped), glow: t.color('#ff7a1a').mul(doped).mul(0.8) });
     // The spare electron wanders widely; its real orbit spans several unit cells.
-    const free = kit.balls([{ p: [0, 0, 0], r: 0.022, c: '#7df6ff' }], { detail: 4, glow: t.color('#5ef2ff').mul(3), shadow: false });
+    const free = kit.balls([{ p: [0, 0, 0], r: 0.022, c: '#7df6ff' }], { detail: 4, glow: t.color('#5ef2ff', 3), shadow: false });
 
     const dope: ToggleControl = {
       id: 'dope', kind: 'toggle', label: 'Swap in phosphorus', value: false,

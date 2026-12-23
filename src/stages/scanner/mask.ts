@@ -70,7 +70,7 @@ export const mask: StageDef = {
     });
     // The edge of the area that can be used.
     const rim = (x: number, w: number, d: number, h: number): { a: Vec3; b: Vec3; r: number }[] => [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]].map(([a, b, c, e]) => ({ a: [x + (a * w) / 2, h, (b * d) / 2], b: [x + (c * w) / 2, h, (e * d) / 2], r: 0.25 }));
-    kit.rods([...rim(MX, MW + 2, MD + 2, UP), ...rim(WX, W + 1.5, D + 1.5, -0.6)], { color: '#ffd24a', glow: t.color('#ffd24a').mul(0.5) });
+    kit.rods([...rim(MX, MW + 2, MD + 2, UP), ...rim(WX, W + 1.5, D + 1.5, -0.6)], { color: '#ffd24a', glow: t.color('#ffd24a', 0.5) });
     // Marks for lining one layer up with the next.
     kit.boxes([-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [{ p: [MX + a * 64, 0.2, b * 70] as Vec3, s: [7, 0.3, 1] as Vec3 }, { p: [MX + a * 64, 0.2, b * 70] as Vec3, s: [1, 0.3, 7] as Vec3 }])), { color: '#cfd6ea', metal: 0.8, rough: 0.2, edge: 0 });
     kit.companion(() => {

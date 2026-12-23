@@ -65,6 +65,8 @@ export interface StageRuntime {
   hides?: (part: Part) => boolean;
 }
 
+export type Building = Generator<void, StageRuntime | void>;
+
 /** Everything about a stage that needs no GPU. Tests read this directly. */
 export interface StageDef {
   id: string;
@@ -105,5 +107,6 @@ export interface StageDef {
   finder?: boolean;
   /** Plain text standing in the scene. */
   captions?: { text: string; at: Vec3 }[];
-  build: (kit: Kit) => StageRuntime | void;
+  /** A scene with a lot in it is a generator, and stops at each `yield` so that a frame can be drawn. */
+  build: (kit: Kit) => StageRuntime | void | Building;
 }

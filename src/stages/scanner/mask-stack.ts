@@ -147,7 +147,7 @@ export const mirrorAtoms: StageDef = {
     { id: 'si', name: 'Silicon', boxes: [[0, -CAP_D - PERIOD + PAIR[4].d - PAIR[4].d / 2 - PAIR[0].d / 2 - MID, 0, AX * 2, PAIR[4].d + PAIR[0].d, AZ * 2]], note: 'The same element as the chip, but not a crystal. It lets this light through better than almost any other solid.' },
     { id: 'pair', name: 'One pair', boxes: [[-AX - 1.2, -CAP_D - PERIOD / 2 - MID, AZ, 0.8, PERIOD, 0.8]], note: 'About 7 nanometres, half a wave of the light.' },
   ],
-  build(kit) {
+  *build(kit) {
     const atoms = new Atoms(kit.rand);
     let y = 0;
     for (const f of [{ of: 'cap' as Stuff, d: CAP_D }, ...PAIR, ...PAIR]) {
@@ -158,8 +158,9 @@ export const mirrorAtoms: StageDef = {
     }
     // A wave of light sinking through: atoms brighten as it passes.
     const at = kit.time.mul(2.4);
+    yield* atoms.settle();
     const pick = new ElementPicker([atoms], undefined, { Si: 'Lets this light through better than almost any other solid.' });
-    atoms.addTo(kit, { jitter: 0.012, weights: pick.weights, shade: (c, centre) => c.add(t.color('#a877ff').mul(t.pow(t.cos(centre.y.mul((2 * Math.PI) / LIGHT).add(at)), 2)).mul(t.smoothstep(LOW * 0.75, -LOW * 0.6, centre.y)).mul(0.2)) });
+    yield* atoms.addTo(kit, { jitter: 0.012, weights: pick.weights, shade: (c, centre) => c.add(t.color('#a877ff').mul(t.pow(t.cos(centre.y.mul((2 * Math.PI) / LIGHT).add(at)), 2)).mul(t.smoothstep(LOW * 0.75, -LOW * 0.6, centre.y)).mul(0.2)) });
     kit.dimension([-AX - 1.2, -CAP_D - MID, AZ], [-AX - 1.2, -CAP_D - PERIOD - MID, AZ], 0.07);
     return { controls: [pick.control], update: (dt) => pick.update(dt) };
   },

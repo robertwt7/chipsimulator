@@ -121,7 +121,7 @@ export function makeWiredPackage(chip: Chip, anchor: Vec3): StageDef {
             shelves.push({ p: [to[0] + nx * 0.25, to[1] - 0.02, to[2] + nz * 0.25], s: side < 2 ? [0.24, 0.05, 0.7] : [0.7, 0.05, 0.24] });
             far.push(to);
           }
-        kit.rods(arcs, { ...gold, glow: t.color('#ffcf5a').mul(0.12) });
+        kit.rods(arcs, { ...gold, glow: t.color('#ffcf5a', 0.12) });
         kit.boxes(shelves, { ...(ceramic || wired === 'balls' ? gold : tin), edge: 0 });
       });
 

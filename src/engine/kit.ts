@@ -1,11 +1,22 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
+import { rush } from './build';
 import { LITE } from './device';
 import type { Box, Vec3 } from './types';
 
 // The published TSL types reject many valid node expressions, so nodes are untyped here.
 type N = any;
-const t = TSL as any;
+const base = TSL as any;
+/**
+ * A number the shader reads instead of having it written into its text. Shaders with the same text are
+ * compiled once and shared, and compiling is what freezes the picture when a new scene comes into view.
+ */
+const num = (v: number): N => base.uniform(v);
+/** The shader language, with colours as settings for the same reason. `strength` above 1 makes one glow. */
+const t = {
+  ...base,
+  color: (c: THREE.ColorRepresentation, strength = 1): N => base.uniform(new THREE.Color(c).multiplyScalar(strength)),
+};
 
 /** Uniforms shared by every material. The engine writes them once per frame. */
 export const globals = {
@@ -64,7 +75,7 @@ export const iridescence = (phase: N = 0): N => {
 };
 
 /** Irregular rectangles inside rows, the texture of placed logic seen from far away. */
-const macro = (p: N, f: number): N => {
+const macro = (p: N, f: N): N => {
   const q = p.mul(f);
   const row = t.floor(q.y);
   const x = q.x.mul(hash11(row.add(3.7)).mul(0.7).add(0.35)).add(hash11(row).mul(40));
@@ -75,9 +86,10 @@ const macro = (p: N, f: number): N => {
 export const dieShade = (freqs: number[], irid = 0.22) => (base: N): N => {
   const p = t.positionLocal.xz;
   let v: N = t.float(0.6);
-  freqs.forEach((f, i) => (v = v.add(macro(p, f).mul(i === 0 ? 0.3 : 0.42))));
-  const rainbow = iridescence(macro(p, freqs[0]).mul(0.5));
-  return base.mul(v).add(rainbow.mul(irid).mul(v));
+  const sizes = freqs.map(num);
+  sizes.forEach((f, i) => (v = v.add(macro(p, f).mul(i === 0 ? 0.3 : 0.42))));
+  const rainbow = iridescence(macro(p, sizes[0]).mul(0.5));
+  return base.mul(v).add(rainbow.mul(num(irid)).mul(v));
 };
 
 const ign = () => {
@@ -100,17 +112,59 @@ export function direct<T extends THREE.Material>(mat: T): T {
 }
 
 /** Light for phones, worked out at the corners of a shape instead of at every pixel: two lamps, sky and ground, and a soft reflection. */
-function simpleLight(m: N, metal: number, rough: number, n: N = t.normalView) {
+function simpleLight(m: N, metal: N, rough: N, n: N = t.normalView) {
   const dir = (x: number, y: number, z: number) => t.normalize(t.cameraViewMatrix.mul(t.vec4(x, y, z, 0)).xyz);
   const above = dir(0, 1, 0);
   const lamp = dir(-7, 13, 5);
   const back = t.reflect(t.positionViewDirection.negate(), n);
   const sky = t.dot(n, above).mul(0.5).add(0.5);
   const diffuse = t.vec3(1, 0.95, 0.86).mul(t.saturate(t.dot(n, lamp)).mul(0.68)).add(t.vec3(0.62, 0.72, 1).mul(t.saturate(t.dot(n, dir(9, 5, -8))).mul(0.34))).add(sky.mul(0.28).add(0.15));
-  const glint = t.pow(t.saturate(t.dot(back, lamp)), 4 + (1 - rough) * 40).mul(1.3 - rough);
+  const glint = t.pow(t.saturate(t.dot(back, lamp)), t.oneMinus(rough).mul(40).add(4)).mul(t.float(1.3).sub(rough));
   const gloss = t.smoothstep(-0.35, 0.9, t.dot(back, above)).mul(0.55).add(0.12).add(glint);
   const [d, s] = [t.vertexStage(diffuse), t.vertexStage(gloss)];
-  m.setupOutgoingLight = () => t.diffuseColor.xyz.mul(d.mul(1 - metal * 0.75)).add(t.mix(t.vec3(0.04), t.diffuseColor.xyz, metal).mul(s));
+  m.setupOutgoingLight = () => t.diffuseColor.xyz.mul(d.mul(t.oneMinus(metal.mul(0.75)))).add(t.mix(t.vec3(0.04), t.diffuseColor.xyz, metal).mul(s));
+}
+
+const spheres = new Map<number, THREE.IcosahedronGeometry>();
+/** A ball of radius 1. Copying one is much faster than working it out again. */
+function sphere(detail: number): THREE.BufferGeometry {
+  let g = spheres.get(detail);
+  if (!g) {
+    spheres.set(detail, (g = new THREE.IcosahedronGeometry(1, detail)));
+    g.deleteAttribute('uv');
+  }
+  return new THREE.BufferGeometry().copy(g);
+}
+
+const inks = new Map<THREE.ColorRepresentation, number[]>();
+/** A colour's red, green and blue. Working them out from text is slow, and thousands of boxes share a few colours. */
+function ink(c: THREE.ColorRepresentation): number[] {
+  let v = inks.get(c);
+  if (!v) inks.set(c, (v = new THREE.Color(c).toArray()));
+  return v;
+}
+
+/** Many copies of one shape, each `size` large at `p`. Writes the numbers directly: going through matrices takes several times as long. */
+function copies<T>(geo: THREE.BufferGeometry, mat: THREE.Material, items: T[], put: (item: T) => { p: Vec3; s: Vec3 }, tint?: (item: T) => THREE.ColorRepresentation) {
+  const mesh = new THREE.InstancedMesh(geo, mat, 0);
+  const at = new Float32Array(items.length * 16);
+  const colors = tint && new Float32Array(items.length * 3);
+  items.forEach((item, i) => {
+    const { p, s } = put(item);
+    const k = i * 16;
+    at[k] = s[0];
+    at[k + 5] = s[1];
+    at[k + 10] = s[2];
+    at[k + 12] = p[0];
+    at[k + 13] = p[1];
+    at[k + 14] = p[2];
+    at[k + 15] = 1;
+    if (colors) colors.set(ink(tint(item)), i * 3);
+  });
+  mesh.instanceMatrix = new THREE.InstancedBufferAttribute(at, 16);
+  if (colors) mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+  mesh.count = items.length;
+  return mesh;
 }
 
 /** The three sides of a box that meet at its +x, +y, +z corner. */
@@ -125,16 +179,33 @@ function halfBox(): THREE.BufferGeometry {
  * Sorts atoms so the ones a visitor usually sees first are drawn first. Those behind are then skipped
  * before their colour is worked out. Views start from above and in front.
  */
-function nearestFirst(at: Float32Array, tint: Uint8Array): [Float32Array, Uint8Array] {
+export function* nearestFirst(at: Float32Array, tint: Uint8Array): Generator<void, [Float32Array, Uint8Array]> {
   const n = at.length / 4;
+  const SOME = 16384;
   const depth = new Float32Array(n);
-  for (let i = 0; i < n; i++) depth[i] = at[i * 4] * 0.4 + at[i * 4 + 1] * 0.6 + at[i * 4 + 2] * 0.7;
-  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => depth[b] - depth[a]);
+  let [lo, hi] = [Infinity, -Infinity];
+  for (let i = 0; i < n; i++) {
+    const d = (depth[i] = -(at[i * 4] * 0.4 + at[i * 4 + 1] * 0.6 + at[i * 4 + 2] * 0.7));
+    if (d < lo) lo = d;
+    if (d > hi) hi = d;
+    if (i % SOME === 0) yield;
+  }
+  // Rough order is enough, so deal them into slots: a real sort of this many atoms freezes a phone.
+  const SLOTS = 1024;
+  const slot = (d: number) => Math.min(SLOTS - 1, Math.floor(((d - lo) / (hi - lo || 1)) * SLOTS));
+  const next = new Uint32Array(SLOTS + 1);
+  for (let i = 0; i < n; i++) next[slot(depth[i]) + 1]++;
+  yield;
+  for (let i = 1; i <= SLOTS; i++) next[i] += next[i - 1];
   const [p, c] = [new Float32Array(at.length), new Uint8Array(tint.length)];
-  order.forEach((from, to) => {
-    p.set(at.subarray(from * 4, from * 4 + 4), to * 4);
-    c.set(tint.subarray(from * 4, from * 4 + 4), to * 4);
-  });
+  for (let i = 0; i < n; i++) {
+    const to = next[slot(depth[i])]++ * 4;
+    for (let k = 0; k < 4; k++) {
+      p[to + k] = at[i * 4 + k];
+      c[to + k] = tint[i * 4 + k];
+    }
+    if (i % SOME === 0) yield;
+  }
   return [p, c];
 }
 
@@ -203,14 +274,14 @@ export class Kit {
   material(o: SurfaceOpts = {}): THREE.MeshStandardNodeMaterial {
     const [metal, rough] = [o.metal ?? 0.1, o.rough ?? 0.55];
     const m = (LITE ? direct(new THREE.MeshBasicNodeMaterial()) : new THREE.MeshStandardNodeMaterial({ metalness: metal, roughness: rough })) as N;
-    if (LITE) simpleLight(m, metal, rough);
+    if (LITE) simpleLight(m, num(metal), num(rough));
     const base = t.color(o.color ?? '#ffffff');
     m.colorNode = o.shade ? o.shade(base) : base;
     if (o.glow) m.emissiveNode = o.glow;
     if (o.opacity !== undefined && o.opacity < 1) {
       m.transparent = true;
       m.depthWrite = false;
-      m.opacityNode = this.fade.mul(o.opacity);
+      m.opacityNode = this.fade.mul(num(o.opacity));
     } else {
       // Anything between the camera and the subject dissolves as we fly through it.
       const near = t.smoothstep(globals.camDist.mul(0.22), globals.camDist.mul(0.5), t.positionView.z.negate());
@@ -240,13 +311,16 @@ export class Kit {
     const dim = new Float32Array(items.length * 3);
     const seed = new Float32Array(items.length);
     items.forEach((b, i) => {
-      dim.set(b.s, i * 3);
+      dim[i * 3] = b.s[0];
+      dim[i * 3 + 1] = b.s[1];
+      dim[i * 3 + 2] = b.s[2];
       seed[i] = this.rand();
     });
     geo.setAttribute('aDim', new THREE.InstancedBufferAttribute(dim, 3));
     geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));
 
     const edge = o.edge ?? 0.35;
+    const bright = num(edge * 2);
     const inner = o.shade ?? ((b: N) => b);
     const shade = (base: N) => {
       const c = inner(base);
@@ -255,7 +329,7 @@ export class Kit {
       const mid = d.x.add(d.y).add(d.z).sub(t.max(d.x, t.max(d.y, d.z))).sub(t.min(d.x, t.min(d.y, d.z)));
       const w = t.fwidth(mid);
       const line = t.oneMinus(t.smoothstep(w.mul(0.4), w.mul(1.6), mid));
-      return c.add(c.add(0.08).mul(line).mul(edge * 2));
+      return c.add(c.add(0.08).mul(line).mul(bright));
     };
     const mat = this.material({ ...o, shade }) as N;
     if (half) {
@@ -265,17 +339,9 @@ export class Kit {
       const toward = t.step(0, eye.sub(centre)).mul(2).sub(1);
       mat.positionNode = centre.add(t.positionGeometry.mul(size).mul(toward));
       mat.side = THREE.DoubleSide; // mirrored sides are wound the other way
-      simpleLight(mat, o.metal ?? 0.1, o.rough ?? 0.55, t.normalize(t.modelViewMatrix.mul(t.vec4(t.normalGeometry.mul(toward), 0)).xyz));
+      simpleLight(mat, num(o.metal ?? 0.1), num(o.rough ?? 0.55), t.normalize(t.modelViewMatrix.mul(t.vec4(t.normalGeometry.mul(toward), 0)).xyz));
     }
-    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
-    const m = new THREE.Matrix4();
-    const col = new THREE.Color();
-    const tinted = items.some((b) => b.c !== undefined);
-    items.forEach((b, i) => {
-      m.makeScale(...b.s).setPosition(...b.p);
-      mesh.setMatrixAt(i, m);
-      if (tinted) mesh.setColorAt(i, col.set(b.c ?? '#ffffff'));
-    });
+    const mesh = copies(geo, mat, items, (b) => b, items.some((b) => b.c !== undefined) ? (b) => b.c ?? '#ffffff' : undefined);
     mesh.castShadow = !LITE && (o.shadow ?? true) && !(o.opacity && o.opacity < 1);
     mesh.receiveShadow = true;
     return this.add(mesh);
@@ -313,8 +379,7 @@ export class Kit {
   balls(items: { p: Vec3; r: number; c: THREE.ColorRepresentation }[], o: SurfaceOpts & { detail?: number; jitter?: number } = {}) {
     // The more balls, the smaller each one is, and the fewer corners a phone needs to draw for it.
     const round = items.length > 400 ? 1 : items.length > 60 ? 2 : 3;
-    const geo = new THREE.IcosahedronGeometry(1, LITE ? Math.min(o.detail ?? 3, round) : o.detail ?? 3);
-    geo.deleteAttribute('uv');
+    const geo = sphere(LITE ? Math.min(o.detail ?? 3, round) : o.detail ?? 3);
     const seed = new Float32Array(items.length).map(() => this.rand());
     geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));
     const mat = this.material({ rough: 0.35, ...o }) as N;
@@ -322,17 +387,10 @@ export class Kit {
       const s = t.attribute('aSeed', 'float').mul(6.2832);
       const w = this.time.mul(9);
       mat.positionNode = t.positionLocal.add(
-        t.vec3(t.sin(w.add(s)), t.sin(w.mul(1.13).add(s.mul(3))), t.sin(w.mul(0.91).add(s.mul(7)))).mul(o.jitter),
+        t.vec3(t.sin(w.add(s)), t.sin(w.mul(1.13).add(s.mul(3))), t.sin(w.mul(0.91).add(s.mul(7)))).mul(num(o.jitter)),
       );
     }
-    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
-    const m = new THREE.Matrix4();
-    const col = new THREE.Color();
-    items.forEach((b, i) => {
-      m.makeScale(b.r, b.r, b.r).setPosition(...b.p);
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, col.set(b.c));
-    });
+    const mesh = copies(geo, mat, items, ({ p, r }) => ({ p, s: [r, r, r] }), (b) => b.c);
     mesh.castShadow = !LITE && (o.shadow ?? true);
     mesh.receiveShadow = true;
     return this.add(mesh);
@@ -389,13 +447,13 @@ export class Kit {
     const p = t.attribute('aPhase', 'vec2');
     const k = t.fract(p.x.add(this.time.mul(p.y)));
     const at = t.mix(t.attribute('aFrom', 'vec3'), t.attribute('aTo', 'vec3'), k);
-    const pos = t.positionGeometry.mul(this.dots.mul(o.size)).add(o.place ? o.place(at) : at);
+    const pos = t.positionGeometry.mul(this.dots.mul(num(o.size))).add(o.place ? o.place(at) : at);
     return this.glowInstances(
       new THREE.IcosahedronGeometry(0.5, LITE ? 0 : 1),
       ph.length / 2,
       { aFrom: [new Float32Array(from), 3], aTo: [new Float32Array(to), 3], aPhase: [new Float32Array(ph), 2] },
       pos,
-      t.color(o.color).mul(o.gain ?? 3),
+      t.color(o.color, o.gain ?? 3),
     );
   }
 
@@ -417,16 +475,16 @@ export class Kit {
       }
     const rnd = t.attribute('aRnd', 'vec3');
     const k = t.fract(rnd.x.add(phase.mul(rnd.z))).sub(0.5);
-    const x = t.attribute('aSpan', 'float').mul(k).mul(o.reverse ? -1 : 1);
-    const wobble = t.sin(k.mul(40).add(rnd.y.mul(30))).mul(o.size * 0.5);
+    const x = t.attribute('aSpan', 'float').mul(k).mul(num(o.reverse ? -1 : 1));
+    const wobble = t.sin(k.mul(40).add(rnd.y.mul(30))).mul(num(o.size * 0.5));
     const alive = t.step(rnd.y, density);
-    const pos = t.positionGeometry.mul(o.size).mul(alive).add(t.attribute('aCentre', 'vec3')).add(t.vec3(x, wobble, wobble));
+    const pos = t.positionGeometry.mul(num(o.size)).mul(alive).add(t.attribute('aCentre', 'vec3')).add(t.vec3(x, wobble, wobble));
     this.glowInstances(
       new THREE.IcosahedronGeometry(0.5, LITE ? 0 : 2),
       s.length,
       { aCentre: [new Float32Array(c), 3], aSpan: [new Float32Array(s), 1], aRnd: [new Float32Array(r), 3] },
       pos,
-      t.color(o.color).mul(2.6),
+      t.color(o.color, 2.6),
     );
     return { density, phase };
   }
@@ -439,14 +497,14 @@ export class Kit {
   /**
    * With `weights`, the whole part of each radius says which weight the atom follows: 1 is as normal, 0 is small and dark.
    */
-  atoms(at: Float32Array, tint: Uint8Array, o: { jitter?: number; shade?: (c: N, centre: N, seed: N) => N; weights?: N } = {}): THREE.Sprite {
-    if (LITE) [at, tint] = nearestFirst(at, tint);
+  atoms(at: Float32Array, tint: Uint8Array, o: { jitter?: number; shade?: (c: N, centre: N, seed: N) => N; weights?: N; sorted?: boolean } = {}): THREE.Sprite {
+    if (LITE && !o.sorted) [at, tint] = rush(nearestFirst(at, tint));
     const a = t.instancedBufferAttribute(new THREE.InstancedBufferAttribute(at, 4));
     const c = t.instancedBufferAttribute(new THREE.InstancedBufferAttribute(tint, 4, true));
     const mat = direct(new THREE.SpriteNodeMaterial({ transparent: false, depthWrite: true })) as N;
     const s = c.w.mul(6.2832);
     const w = this.time.mul(9);
-    const shake = t.vec3(t.sin(w.add(s)), t.sin(w.mul(1.13).add(s.mul(3))), t.sin(w.mul(0.91).add(s.mul(7)))).mul(o.jitter ?? 0);
+    const shake = t.vec3(t.sin(w.add(s)), t.sin(w.mul(1.13).add(s.mul(3))), t.sin(w.mul(0.91).add(s.mul(7)))).mul(num(o.jitter ?? 0));
     mat.positionNode = a.xyz.add(shake);
     const weight = o.weights && t.vertexStage(o.weights.element(t.int(a.w)));
     mat.scaleNode = t.vec2(weight ? t.fract(a.w).mul(weight.mul(0.8).add(1.2)) : a.w.mul(2));
@@ -486,8 +544,8 @@ export class Kit {
     mat.colorNode = cAttr.xyz;
     const d = t.length(t.uv().sub(0.5)).mul(2);
     const size = t.length(t.modelWorldMatrix.element(t.int(0)).xyz).mul(cAttr.w);
-    const sparse = t.pow(t.min(t.float(thin).div(size), 1), 1.5);
-    mat.opacityNode = t.pow(t.saturate(t.oneMinus(d)), 2).mul(alpha).mul(this.fade).mul(sparse);
+    const sparse = t.pow(t.min(num(thin).div(size), 1), 1.5);
+    mat.opacityNode = t.pow(t.saturate(t.oneMinus(d)), 2).mul(num(alpha)).mul(this.fade).mul(sparse);
     const s = new THREE.Sprite(mat) as N;
     s.count = points.length;
     geo.dispose();
@@ -504,7 +562,7 @@ export class Kit {
       r,
     });
     // Without the glow around it, a bar this bright would turn white.
-    this.rods([{ a, b, r }, cap(a), cap(b)], { color, glow: t.color(color).mul(LITE ? 0.55 : 1.6) });
+    this.rods([{ a, b, r }, cap(a), cap(b)], { color, glow: t.color(color, LITE ? 0.55 : 1.6) });
   }
 }
 

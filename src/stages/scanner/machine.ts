@@ -54,8 +54,8 @@ export const machine: StageDef = {
     const dish = bowl();
     dish.scale(1e-3, 1e-3, 1e-3);
     kit.mesh(dish, { color: '#9aa3b8', metal: 0.9, rough: 0.16, shade: (b) => t.mix(b, iridescence(t.length(t.positionLocal.yz).mul(3)), 0.35) }, in3(PLASMA));
-    kit.balls([{ p: in3(PLASMA), r: 0.035, c: '#ffffff' }], { glow: t.color('#d9c2ff').mul(4), shadow: false, detail: 4 });
-    kit.rods([{ a: [-3.75, PLASMA[1], 0], b: in3(PLASMA), r: 0.016 }], { color: '#ff5a3c', glow: t.color('#ff4a2a').mul(1.6) });
+    kit.balls([{ p: in3(PLASMA), r: 0.035, c: '#ffffff' }], { glow: t.color('#d9c2ff', 4), shadow: false, detail: 4 });
+    kit.rods([{ a: [-3.75, PLASMA[1], 0], b: in3(PLASMA), r: 0.016 }], { color: '#ff5a3c', glow: t.color('#ff4a2a', 1.6) });
     kit.mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 24, 1, true).rotateZ(Math.PI / 2), { color: '#a0a6b4', opacity: 0.3, metal: 0.5 }, [-3.4, PLASMA[1], 0]);
 
     // ---- light ----
@@ -66,7 +66,7 @@ export const machine: StageDef = {
       kit.rods([{ a: in3(PATH[i - 1].at), b: in3(s.at), r: 0.012 + 0.012 * (s.wide || 0.1) }], { color: '#2a2240', glow: t.color(VIOLET).mul(shine) });
     });
     // From the collector to the narrow point: a cone.
-    kit.mesh(new THREE.CylinderGeometry(0.004, 0.3, 1.02, 40, 1, true).rotateZ(-Math.PI / 2), { color: VIOLET, opacity: 0.16, glow: t.color(VIOLET).mul(0.35), shadow: false }, [PATH[0].at[0] - 0.51, PLASMA[1], 0]);
+    kit.mesh(new THREE.CylinderGeometry(0.004, 0.3, 1.02, 40, 1, true).rotateZ(-Math.PI / 2), { color: VIOLET, opacity: 0.16, glow: t.color(VIOLET, 0.35), shadow: false }, [PATH[0].at[0] - 0.51, PLASMA[1], 0]);
     kit.packets(stops.slice(2).map((b, i) => ({ a: in3(stops[i + 1]), b: in3(b), n: Math.max(2, Math.round(Math.hypot(b[0] - stops[i + 1][0], b[1] - stops[i + 1][1]) * 5)) })), { size: 0.04, speed: 1.1, color: '#e2d2ff', gain: 2 });
 
     // ---- mirrors ----
@@ -97,7 +97,7 @@ export const machine: StageDef = {
       return { all, chips, shown: -1 };
     });
     kit.boxes([{ p: [2.35, 1.0, -0.1], s: [0.3, 0.3, 0.3], c: '#6a708a' }], { metal: 0.5, rough: 0.4, edge: 0.4 });
-    kit.rods([{ a: [2.35, 0.86, 0], b: [2.35, 0.5, 0], r: 0.004 }], { color: '#4ade80', glow: t.color('#4ade80').mul(1.2) });
+    kit.rods([{ a: [2.35, 0.86, 0], b: [2.35, 0.5, 0], r: 0.004 }], { color: '#4ade80', glow: t.color('#4ade80', 1.2) });
 
     const fast: ToggleControl = {
       id: 'fast', kind: 'toggle', label: 'Real speed', value: false, set: (v) => (fast.value = v),

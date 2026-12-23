@@ -1,3 +1,4 @@
+import { rush, steps } from '../src/engine/build';
 import { describe, expect, it } from 'vitest';
 import { ALL, CATALOGUE, doorOf, entry, shapeOf } from '../src/catalogue';
 import { Kit } from '../src/engine/kit';
@@ -68,7 +69,7 @@ it('builds every kind of scene and runs it', () => {
       done.add(key);
       const kit = new Kit();
       expect(() => {
-        const run = s.build(kit);
+        const run = rush(steps(s, kit));
         for (const time of [0, 0.1, 5]) run?.update?.(0.1, time);
         for (const c of run?.controls ?? []) {
           if (c.kind === 'range') [c.min, c.max].forEach((v) => c.set(v));

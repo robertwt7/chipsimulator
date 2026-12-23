@@ -70,7 +70,7 @@ export const makeFlatTransistor = (slot: Slot): StageDef => {
       kit.boxes(strips((h) => -iso * h, (h) => (grown ? d.iso * 0.45 * h : 0)), { color: INK.glass, rough: 0.25, metal: 0.05, edge: 0.12 });
       if (!buried) kit.boxes(strips(() => floor, (h) => -iso * h), { color: INK.body, metal: 0.4, rough: 0.5, edge: 0 });
 
-      kit.boxes([span(-L, L, 0, d.oxide, -d.deep, 0)], { color: f.highK ? '#ffcf5a' : '#d8f0ff', rough: 0.1, edge: 0, glow: t.color(f.highK ? '#ffcf5a' : '#cfeaff').mul(0.25) });
+      kit.boxes([span(-L, L, 0, d.oxide, -d.deep, 0)], { color: f.highK ? '#ffcf5a' : '#d8f0ff', rough: 0.1, edge: 0, glow: t.color(f.highK ? '#ffcf5a' : '#cfeaff', 0.25) });
       kit.boxes([gate], { color: f.highK ? INK.metalGate : INK.gate, metal: f.highK ? 0.8 : 0.35, rough: 0.42, edge: 0.3, glow: t.color(f.highK ? '#a95bff' : '#ff5a2c').mul(charge).mul(0.4) });
       if (f.silicide) {
         const h = d.junction * 0.12;
@@ -88,7 +88,7 @@ export const makeFlatTransistor = (slot: Slot): StageDef => {
       kit.boxes([contact(1), contact(-1)], { color: plugColor, metal: 0.9, rough: 0.35, edge: 0.2 });
       const strap = Math.max(d.plug * 1.5, G * 0.3);
       kit.boxes([1, -1].map((s) => span(s * (G / 2 + strap * 0.15) - strap / 2, s * (G / 2 + strap * 0.15) + strap / 2, d.m0, d.m1, -d.deep, -d.deep * 0.04)), { color: metal, metal: 0.95, rough: 0.28, edge: 0.2 });
-      if (node.gateLength >= 1000) kit.boxes([span(-node.gateLength * 0.05, node.gateLength * 0.05, d.gate, d.gate * 1.06, -d.deep * 0.3 - node.gateLength * 0.1, -d.deep * 0.3)], { color: '#ffd24a', glow: t.color('#ffd24a').mul(1.2) });
+      if (node.gateLength >= 1000) kit.boxes([span(-node.gateLength * 0.05, node.gateLength * 0.05, d.gate, d.gate * 1.06, -d.deep * 0.3 - node.gateLength * 0.1, -d.deep * 0.3)], { color: '#ffd24a', glow: t.color('#ffd24a', 1.2) });
       thing.draw(kit);
 
       const color = holes ? '#ffb27a' : '#66f0ff';

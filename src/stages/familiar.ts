@@ -42,7 +42,7 @@ const THINGS: Record<'dna' | 'virus' | 'bacterium' | 'redcell' | 'hair', Thing> 
   bacterium: {
     id: 'bacterium', name: 'Gut bacterium', note: 'E. coli, about 2 µm long and 1 µm wide.', size: [2e-6, 1e-6, 1e-6],
     draw(kit, at, u) {
-      kit.mesh(new THREE.CapsuleGeometry(0.5e-6 * u, 1e-6 * u, 12, 32).rotateZ(Math.PI / 2), { color: '#8fc45a', rough: 0.55, glow: t.color('#8fc45a').mul(0.06) }, at);
+      kit.mesh(new THREE.CapsuleGeometry(0.5e-6 * u, 1e-6 * u, 12, 32).rotateZ(Math.PI / 2), { color: '#8fc45a', rough: 0.55, glow: t.color('#8fc45a', 0.06) }, at);
     },
   },
   redcell: {
@@ -58,7 +58,7 @@ const THINGS: Record<'dna' | 'virus' | 'bacterium' | 'redcell' | 'hair', Thing> 
         const y = 0.5 * Math.sqrt(Math.max(0, 1 - q)) * (0.81 + 7.83 * q - 4.39 * q * q) * 0.72;
         prof.push(new THREE.Vector2(Math.max(r, 1e-4) * s, (a < Math.PI / 2 ? -y : y) * s));
       }
-      kit.mesh(new THREE.LatheGeometry(prof, 64), { color: '#c8202f', rough: 0.4, glow: t.color('#c8202f').mul(0.08) }, at);
+      kit.mesh(new THREE.LatheGeometry(prof, 64), { color: '#c8202f', rough: 0.4, glow: t.color('#c8202f', 0.08) }, at);
     },
   },
   hair: {

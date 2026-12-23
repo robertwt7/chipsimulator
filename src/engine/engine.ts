@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { pass, uniform, mix as tmix, screenUV, fog as tfog, positionView, smoothstep as tsmooth } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { nextFrame, rush, spread, steps } from './build';
 import { LITE } from './device';
 import { direct, globals, graded, Kit } from './kit';
 import { pickPart } from './pick';
@@ -16,6 +17,8 @@ const MAX_RATE = 1.5; // decades per second while flying
 const MAX_PIXELS = 2560 * 1440;
 /** Scenes kept in memory. One route needs about a dozen. */
 const MAX_BUILT = LITE ? 12 : 40;
+/** Milliseconds of each frame that go into building the next scene. */
+const WORK = LITE ? 4 : 5;
 /** Seconds without a touch before a phone prepares scenes further along. */
 const REST = 1.2;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,6 +26,8 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 interface Built {
   kit: Kit;
   runtime: StageRuntime;
+  /** What is left to build. */
+  work: Generator<void, void>;
   /** Shaders are compiled, so showing it will not stall a frame. */
   ready: boolean;
   /** 0..1 since it became ready, so a late arrival dissolves in. */
@@ -129,8 +134,9 @@ export class Engine {
     // Only the opening view has to be ready. The rest compiles in the background.
     onProgress(0.3);
     const first = this.build(this.path[currentIndex(this.path, this.width)].def);
+    rush(first.work);
     if (this.offscreen) first.ready = true;
-    else await this.compile(first);
+    else await this.compile(first, false);
     onProgress(1);
     this.last = performance.now();
     if (!this.offscreen) r.setAnimationLoop((now: number) => this.frame(now));
@@ -441,21 +447,24 @@ export class Engine {
     this.onChange();
   }
 
+  /** Starts a scene. The caller has to do its `work`, all at once or spread over frames. */
   private build(def: StageDef): Built {
     const key = modelOf(def);
     let b = this.built.get(key);
     if (!b) {
       const kit = new Kit();
-      let runtime: StageRuntime = {};
-      try {
-        runtime = def.build(kit) ?? {};
-      } catch (e) {
-        // Keep what was drawn. Trying again every frame would stop the rest of the route from loading.
-        console.error(`Stage ${def.id} failed to build`, e);
-      }
+      const made: Built = { kit, runtime: {}, work: undefined!, ready: this.offscreen, shown: this.offscreen ? 1 : 0 };
+      made.work = (function* () {
+        try {
+          made.runtime = yield* steps(def, kit);
+        } catch (e) {
+          // Keep what was drawn. Trying again every frame would stop the rest of the route from loading.
+          console.error(`Stage ${def.id} failed to build`, e);
+        }
+      })();
       kit.root.visible = false;
       this.scene.add(kit.root);
-      b = { kit, runtime, ready: this.offscreen, shown: this.offscreen ? 1 : 0 };
+      b = made;
       this.built.set(key, b);
       this.evict();
     }
@@ -477,16 +486,51 @@ export class Engine {
     }
   }
 
-  /** Compiles off the main thread. The object list is gathered before the first await. */
-  private async compile(b: Built) {
+  /** Compiles off the main thread, then draws every object once where nobody can see it. */
+  private async compile(b: Built, rehearse = true) {
     const others = this.scene.children.filter((c) => c.visible && (c as THREE.Group).isGroup && c !== b.kit.root);
     others.forEach((c) => (c.visible = false));
+    // What a switch can bring in later is prepared too. The list is gathered before the first await.
+    const hidden: THREE.Object3D[] = [];
+    const things: THREE.Object3D[] = [];
+    b.kit.root.traverse((o) => {
+      if (!o.visible && o !== b.kit.root) hidden.push(o);
+      if ((o as THREE.Mesh).material) things.push(o);
+    });
+    hidden.forEach((o) => (o.visible = true));
     b.kit.root.visible = true;
     const done = this.scenePass ? (this.scenePass as any).compileAsync(this.renderer) : this.renderer.compileAsync(this.scene, this.camera);
     b.kit.root.visible = false;
+    hidden.forEach((o) => (o.visible = false));
     others.forEach((c) => (c.visible = true));
     await done;
+    // Graphics drivers leave part of the work for the first time something is drawn, and shadows are not compiled
+    // above at all. A whole scene of that is a freeze. One object in each frame is not.
+    if (rehearse)
+      for (const o of things) {
+        this.rehearsal = { b, o };
+        await nextFrame();
+      }
+    this.rehearsal = undefined;
     b.ready = true;
+  }
+  private rehearsal?: { b: Built; o: THREE.Object3D };
+
+  /** Shows one object of a coming scene, faded out completely and very small. Returns how to put things back. */
+  private rehearse(): () => void {
+    if (!this.rehearsal) return () => {};
+    const { b, o } = this.rehearsal;
+    const { root, fade } = b.kit;
+    const was: [THREE.Object3D, boolean][] = [];
+    root.traverse((c) => {
+      was.push([c, c.visible]);
+      if ((c as THREE.Mesh).material) c.visible = c === o;
+      else c.visible = true;
+    });
+    fade.value = 0;
+    root.scale.setScalar(1e-6);
+    root.position.set(0, 0, 0);
+    return () => was.forEach(([c, v]) => (c.visible = v));
   }
 
   /** Prepares one stage of the current route at a time: where we are, then deeper, then above. */
@@ -498,14 +542,17 @@ export class Engine {
     let next = order.find(todo);
     if (LITE) {
       // Preparing a scene takes time from the same thread that follows the fingers. So a phone does what is in
-      // view at once, then the next one down and up when nobody is touching it, and leaves the rest for later.
+      // view and the one below it, then a few more when nobody is touching it.
       const idle = !this.held && !this.flying && this.last - this.touched > REST * 1000;
-      next = this.path.find((s, i) => todo(s) && visibility(this.path, i, this.width) > 0.001) ?? (idle ? [this.path[here + 1], this.path[here - 1], this.path[here + 2]].find((s) => s && todo(s)) : undefined);
+      next = this.path.find((s, i) => todo(s) && visibility(this.path, i, this.width) > 0.001) ?? [this.path[here + 1], ...(idle ? [this.path[here + 2], this.path[here - 1], this.path[here + 3]] : [])].find((s) => s && todo(s));
     }
     if (!next) return;
     this.warming = true;
     try {
-      await this.compile(this.build(next.def));
+      const b = this.build(next.def);
+      await spread(b.work, WORK);
+      await nextFrame();
+      await this.compile(b);
     } finally {
       this.warming = false;
     }
@@ -583,6 +630,7 @@ export class Engine {
       const v = visibility(this.path, k, w);
       const b = this.offscreen && v > 0.001 ? this.build(s.def) : this.built.get(modelOf(s.def));
       if (!b?.ready || v <= 0.001) return;
+      if (this.offscreen) rush(b.work);
       live.add(b);
       b.shown = Math.min(1, b.shown + dt * 2.5);
       const { kit, runtime } = b;
@@ -605,8 +653,10 @@ export class Engine {
       this.onChange();
     }
     this.drawOutline();
+    const restore = this.rehearse();
     if (this.pipeline) this.pipeline.render();
     else this.renderer.render(this.scene, this.camera);
+    restore();
     this.onFrame();
   }
 

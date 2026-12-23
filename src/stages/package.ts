@@ -98,7 +98,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
     story: `What you can hold in your hand is mostly packaging. The silicon is one thin slab in the middle. Everything around it feeds in power, carries signals out and takes heat away. Slide to put it together or pull it apart. The layers are at true thickness and the order is right, but the details are typical of this kind of package, not traced from this one.`,
     facts: [['Package', `about ${w} × ${d} mm`], ...(chip.dies.length > 1 ? [['Pieces of silicon', String(chip.dies.length)] as [string, string]] : [])],
     parts,
-    build(kit) {
+    *build(kit) {
       const groups = {} as Record<Layer, THREE.Group>;
       const layer = (k: Layer, fn: () => void) => (groups[k] = kit.group(fn));
       const traces = (scale: number, color: string) => (b: any) => {
@@ -137,8 +137,10 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
             kit.boxes(([[0, -b, a * 2 + t0, t0], [0, b, a * 2 + t0, t0], [-a, 0, t0, b * 2 - t0], [a, 0, t0, b * 2 - t0]] as number[][]).map(([x, z, sx, sz]) => ({ p: [x, -0.1, z] as Vec3, s: [sx, 0.9, sz] as Vec3 })), { color: '#c9b27c', metal: 0.9, rough: 0.35, edge: 0.2 });
           }
         });
+      yield;
       if (cover === 'lid') layer('tim', () => kit.boxes(chip.dies.map((x) => ({ p: [x.x, 0.1, x.z] as Vec3, s: [x.w, 0.2, x.d] as Vec3 })), { color: '#dfe4ee', metal: 0.95, rough: 0.42 }));
 
+      yield;
       layer('die', () => {
         const compute = chip.dies.filter((x) => !memory.includes(x));
         kit.boxes(compute.map((x) => ({ p: [x.x, -DIE / 2, x.z] as Vec3, s: [x.w, DIE, x.d] as Vec3, c: x.tint })), { metal: 0.85, rough: 0.28, edge: 0.4, shade: dieShade([0.5, 1.8, 5], 0.45), glow: t.color('#ffb45a').mul(t.sin(kit.time.mul(1.3).add(t.attribute('aSeed', 'float').mul(9))).mul(0.5).add(0.5)).mul(0.07) });
@@ -150,6 +152,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
         } else if (memory.length) kit.boxes(memory.map((m) => ({ p: [m.x, -DIE / 2 + 0.1, m.z] as Vec3, s: [m.w, DIE + 0.2, m.d] as Vec3 })), { color: '#262a33', rough: 0.7 });
       });
 
+      yield;
       layer('bumps', () => {
         const at: Vec3[] = [];
         const step = Math.max(0.13, S / 260);
@@ -158,6 +161,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
         dots(kit, at, step * 0.33, 0, '#e4e8f0');
       });
 
+      yield;
       if (bridge)
         layer('bridge', () => {
           kit.boxes([{ p: [0, Y.bridge - BRIDGE / 2, 0], s: [w * 0.86, BRIDGE, d * 0.86] }], { color: '#3c4a78', metal: 0.7, rough: 0.35, shade: traces(1.6, '#e8a860'), edge: 0.5 });
@@ -173,6 +177,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
           kit.packets(routes, { size: S * 0.007, speed: S * 0.12, color: '#ffd98a' });
         });
 
+      yield;
       const fans: ((e: number) => void)[] = [];
       const films = (top: number, k: Layer) =>
         layer(k, () => {
@@ -183,6 +188,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
           }
         });
       films(Y.upper, 'upper');
+      yield;
       layer('core', () => {
         kit.boxes([{ p: [0, Y.core - CORE / 2, 0], s: [w, CORE, d] }], {
           color: '#b9a662', rough: 0.7, edge: 0.4,
@@ -195,7 +201,9 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
           },
         });
       });
+      yield;
       films(Y.lower, 'lower');
+      yield;
       layer('contacts', () => {
         const at: Vec3[] = [];
         const keep = Math.max(pitch, S / 60);
@@ -203,6 +211,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
         if (mount === 'balls') dots(kit, at, keep * 0.32, 0, '#d8dde6');
         else kit.boxes(at.map((p) => ({ p, s: [keep * 0.62, tall, keep * 0.8] as Vec3 })), { color: '#f0c860', metal: 0.95, rough: 0.25, edge: 0 });
       });
+      yield;
       layer('board', () => {
         kit.boxes([{ p: [0, Y.board - 0.8, 0], s: [w * 1.24, 1.6, d * 1.24] }], { color: '#173a52', rough: 0.55, metal: 0.2, shade: traces(small ? 2.4 : 1, '#4f93ad'), edge: 0.4 });
         const bits: BoxItem[] = [];
@@ -217,6 +226,7 @@ export function makePackage(chip: Chip, anchor: Vec3): StageDef {
         kit.boxes(bits, { rough: 0.5, edge: 0.3 });
       });
 
+      yield;
       // Power and signals climbing from the board to the die, whatever the spacing.
       const reach = t.uniform(0);
       const columns = Array.from({ length: 60 }, () => {

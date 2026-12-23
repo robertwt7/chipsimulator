@@ -49,12 +49,12 @@ export const source: StageDef = {
     kit.mesh(new THREE.ConeGeometry(14, 34, 24).rotateX(Math.PI), { color: '#c9ced8', metal: 0.8, rough: 0.25 }, [0, FALL, 0]);
     kit.mesh(new THREE.CylinderGeometry(44, 32, 60, 32, 1, true), { color: '#6a708a', metal: 0.6, rough: 0.35 }, [0, -FALL - 30, 0]);
     // The laser comes through a hole in the middle of the mirror.
-    kit.rods([{ a: [-420, 0, 0], b: [0, 0, 0], r: 5 }], { color: '#7a1a10', glow: t.color('#ff4a2a').mul(1.5) });
+    kit.rods([{ a: [-420, 0, 0], b: [0, 0, 0], r: 5 }], { color: '#7a1a10', glow: t.color('#ff4a2a', 1.5) });
     kit.packets([{ a: [-420, 0, 0], b: [0, 0, 0], n: 5 }], { size: 13, speed: 420, color: '#ff8a5a', gain: 2 });
     // Drops, drawn far larger than they are.
     kit.packets([{ a: [0, FALL - 16, 0], b: [0, 6, 0], n: 13 }], { size: 6, speed: 95, color: '#dfe6f2', gain: 0.8 });
     kit.packets([{ a: [0, -6, 0], b: [0, -FALL, 0], n: 7 }], { size: 3.5, speed: 95, color: '#dfe6f2', gain: 0.45 });
-    kit.balls([{ p: [0, 0, 0], r: 11, c: '#ffffff' }], { glow: t.color('#d9c2ff').mul(4), shadow: false, detail: 4 });
+    kit.balls([{ p: [0, 0, 0], r: 11, c: '#ffffff' }], { glow: t.color('#d9c2ff', 4), shadow: false, detail: 4 });
     // Light goes out to the mirror, and from there to the narrow point.
     const far = (NARROW[0] - PLASMA[0]) * 1000;
     const rays: { out: Vec3; end: Vec3 }[] = [];
@@ -66,6 +66,6 @@ export const source: StageDef = {
       }
     kit.packets(rays.map((r) => ({ a: [0, 0, 0] as Vec3, b: r.out, n: 2 })), { size: 6, speed: 260, color: '#b48cff', gain: 2 });
     kit.packets(rays.map((r) => ({ a: r.out, b: r.end, n: 7 })), { size: 6, speed: 260, color: '#b48cff', gain: 2 });
-    kit.rods(rays.filter((_, i) => i % 2 === 0).map((r) => ({ a: r.out, b: r.end, r: 0.8 })), { color: '#2a2240', glow: t.color('#b48cff').mul(0.4) });
+    kit.rods(rays.filter((_, i) => i % 2 === 0).map((r) => ({ a: r.out, b: r.end, r: 0.8 })), { color: '#2a2240', glow: t.color('#b48cff', 0.4) });
   },
 };

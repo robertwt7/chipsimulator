@@ -58,7 +58,7 @@ export const makeFlatSlice = (slot: Slot): StageDef => {
     story: `${ox ? 'The edge of the gate' : 'The middle of the transistor'}, cut into a slice four atoms deep. Each dot is one atom, in the right place for its material. The neat rows below are the silicon crystal, and the jumble above is glass.${inView ? '' : ` The glass is ${len(f.oxide)} thick on this process, so the gate itself is far out of view above.`} Atoms of a 1971 chip and a new one are the same size. Only the number of them in each part has changed.`,
     facts: [['Slice', 'about 0.8 nm thick'], ['Silicon atoms', 'about 50 per nm³'], ['Atoms along this gate', `about ${(+((node.gateLength / D) * 2).toPrecision(2)).toLocaleString('en-US')}`]],
     parts,
-    build(kit) {
+    *build(kit) {
       const charge = t.uniform(1);
       const atoms = new Atoms(kit.rand);
       const [z0, z1] = [-DEEP / 2, DEEP / 2];
@@ -102,8 +102,9 @@ export const makeFlatSlice = (slot: Slot): StageDef => {
       }
       both('sin', right, wall, 0, HIGH);
       both('sio2', wall, REACH, 0, HIGH);
+      yield* atoms.settle();
       const pick = new ElementPicker([atoms]);
-      atoms.addTo(kit, {
+      yield* atoms.addTo(kit, {
         weights: pick.weights,
         jitter: 0.012,
         shade: (c, p) => {
