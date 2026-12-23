@@ -102,5 +102,11 @@
  {"name": "Wafer Scale Engine 3", "maker": "Cerebras", "year": 2024, "kind": "ai", "nm": 5, "tr": 4000000000000, "mm2": 46225, "src": "Cerebras"},
  {"name": "LPU", "maker": "Groq", "year": 2020, "kind": "ai", "nm": 14, "mm2": 725, "src": "Groq"},
  {"name": "Ascend 310", "maker": "HiSilicon", "year": 2018, "kind": "ai", "nm": 12, "mm2": 120, "guess": "a", "src": "HiSilicon"},
- {"name": "Ascend 910", "maker": "HiSilicon", "year": 2018, "kind": "ai", "nm": 7, "mm2": 456, "src": "HiSilicon"}
+ {"name": "Ascend 910", "maker": "HiSilicon", "year": 2018, "kind": "ai", "nm": 7, "mm2": 456, "src": "HiSilicon"},
+ {"name": "CCD201", "maker": "Fairchild", "year": 1974, "kind": "sensor", "px": [100, 100], "um": 40.6, "uy": 30.5, "path": "interline", "phases": 2, "mono": true, "use": "the first digital camera", "src": "Charge-coupled_device"},
+ {"name": "CCD211", "maker": "Fairchild", "year": 1975, "kind": "sensor", "px": [190, 244], "um": 30, "uy": 18, "path": "interline", "phases": 2, "mono": true, "src": "Fairchild CCD data book, 1981"},
+ {"name": "CCD221", "maker": "Fairchild", "year": 1976, "kind": "sensor", "px": [380, 488], "um": 30, "uy": 18, "path": "interline", "phases": 2, "mono": true, "src": "Fairchild CCD data book, 1981"},
+ {"name": "800 × 800 CCD", "maker": "Texas Instruments", "year": 1982, "kind": "sensor", "px": [800, 800], "um": 15.25, "path": "pixels", "phases": 3, "mono": true, "lit": "back", "src": "NASA NTRS 19820049044"},
+ {"name": "KAF-3200ME", "maker": "Kodak", "year": 2002, "kind": "sensor", "px": [2184, 1472], "um": 6.8, "path": "pixels", "phases": 2, "mono": true, "src": "Kodak data sheet, 2002"},
+ {"name": "KAF-10500", "maker": "Kodak", "year": 2006, "kind": "sensor", "px": [3936, 2630], "um": 6.8, "path": "pixels", "phases": 2, "use": "Leica M8", "src": "Leica_M8"}
 ]

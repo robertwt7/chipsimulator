@@ -8,12 +8,21 @@ import { develop, filterOf, READ_NOISE, readRow, type RGB, scene, screenOf } fro
 export interface Sensor {
   /** Pixels across and down. */
   px: [number, number];
-  /** Width of one pixel, µm. */
+  /** Width of one pixel, µm, and its other side if it is not square. */
   um: number;
+  uy?: number;
   /** Pixels in a row that share one colour. */
   bin: number;
   /** Which side of the silicon the light comes in from, and whether a second chip lies beneath. */
   lit: 'front' | 'back' | 'stacked';
+  /** Set for a CCD: its charge travels through the pixels themselves, or through covered lanes between them. */
+  path?: 'pixels' | 'interline';
+  /** Sets of gates that push the charge along a CCD. */
+  phases?: 2 | 3;
+  /** No colour filters. */
+  mono?: boolean;
+  /** Published width of the strips beside and in front of the pixels, mm. */
+  edge?: [number, number];
 }
 export const FILTER = ['#c8372f', '#3f9a45', '#2f5fc4'];
 /** Seconds to read all the rows, and turns of the propeller meanwhile. */

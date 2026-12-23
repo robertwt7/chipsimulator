@@ -72,7 +72,7 @@ const gridOn = (W: number, D: number) => (u0: number, v0: number, u1: number, v1
 };
 
 /** Width of the strip of circuits around the pixels, mm. Not published, so a guess. */
-export const sensorEdge = (s: Sensor) => Math.min(0.5, (s.px[0] * s.um) / 3500);
+export const sensorEdge = (s: Sensor): [number, number] => s.edge ?? [Math.min(0.5, (s.px[0] * s.um) / 3500), Math.min(0.5, (s.px[0] * s.um) / 3500)];
 
 const CORE = 'The fastest cores, used when you are waiting for something. Each tries to do eight or more things on every tick of its clock.';
 const PLAIN = 'A complete processor. It reads instructions from memory and carries them out one after another, or a few at a time.';
@@ -303,16 +303,28 @@ export function layout(chip: Chip): Layout {
 
   if (p.kind === 'sensor') {
     const m = sensorEdge(p);
-    const [u, v] = [m / w, m / d];
+    const [u, v] = [m[0] / w, m[1] / d];
     const stacked = p.lit === 'stacked';
+    const pixels: Block = { id: 'pixels', kind: 'pixels', name: 'Pixels', note: `${p.px[0].toLocaleString('en-US')} across and ${p.px[1].toLocaleString('en-US')} down, each ${p.um} µm wide. This is what the lens of the camera throws its image on.`, boxes: at(u, v, 1 - u, 1 - v) };
+    const pads: Block = { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: [...at(u * 0.06, 0, u * 0.34, 1, 1, 14), ...at(1 - u * 0.34, 0, 1 - u * 0.06, 1, 1, 14)] };
+    if (p.path) return {
+      door: 'pixels',
+      inner: 'sensor',
+      blocks: [
+        pixels,
+        { id: 'rows', kind: 'small', name: 'Gate wires', note: 'Bring the clock signals to both ends of every row. They push the whole picture forward, one row at a time.', boxes: [...at(u * 0.4, v, u * 0.9, 1 - v, 1, 12), ...at(1 - u * 0.9, v, 1 - u * 0.4, 1 - v, 1, 12)] },
+        { id: 'cols', kind: 'ai', name: 'Output line', note: 'Takes one row after another and carries it to the corner on the right, where the charge of each pixel is measured.', boxes: at(u, 1 - v * 0.9, 1 - u, 1 - v * 0.3, 24, 1) },
+        pads,
+      ],
+    };
     return {
       door: 'pixels',
       inner: 'sensor',
       blocks: [
-        { id: 'pixels', kind: 'pixels', name: 'Pixels', note: `${p.px[0].toLocaleString('en-US')} across and ${p.px[1].toLocaleString('en-US')} down, each ${p.um} µm wide. This is what the lens of the camera throws its image on.`, boxes: at(u, v, 1 - u, 1 - v) },
+        pixels,
         { id: 'rows', kind: 'small', name: 'Row drivers', note: 'Pick one row at a time, to be read and emptied.', boxes: at(u * 0.4, v, u * 0.9, 1 - v, 1, 12) },
         { id: 'cols', kind: 'ai', name: stacked ? 'Links to the second chip' : 'Column counters', note: stacked ? 'Copper contacts down to a second chip, which lies hidden underneath. It holds the counters and the circuits that tidy up the picture.' : 'One for each column. They turn the voltage from a pixel into a number.', boxes: [...at(u, v * 0.4, 1 - u, v * 0.9, 24, 1), ...at(u, 1 - v * 0.9, 1 - u, 1 - v * 0.4, 24, 1)] },
-        { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: [...at(u * 0.06, 0, u * 0.34, 1, 1, 14), ...at(1 - u * 0.34, 0, 1 - u * 0.06, 1, 1, 14)] },
+        pads,
       ],
     };
   }

@@ -41,6 +41,12 @@ export interface Entry {
   um?: number;
   bin?: number;
   lit?: Sensor['lit'];
+  /** The other side of a pixel that is not square, µm. For CCDs: how the charge travels, sets of gates, no colour filters. And the die, if published, mm. */
+  uy?: number;
+  path?: Sensor['path'];
+  phases?: 2 | 3;
+  mono?: boolean;
+  die?: [number, number];
   cap?: string;
   mem?: string;
   /** Products sold with this silicon inside. */
@@ -104,11 +110,13 @@ export interface Shape {
   d: number;
   pieces: number;
 }
-const sensorOf = (e: Entry): Sensor => ({ px: e.px!, um: e.um!, bin: e.bin ?? 1, lit: e.lit! });
+const sensorOf = (e: Entry): Sensor => ({ px: e.px!, um: e.um!, bin: e.bin ?? 1, lit: e.lit!, uy: e.uy, path: e.path, phases: e.phases, mono: e.mono, edge: e.die && [(e.die[0] - (e.px![0] * e.um!) / 1000) / 2, (e.die[1] - (e.px![1] * (e.uy ?? e.um!)) / 1000) / 2] });
+/** Height of a pixel, µm. */
+const tallOf = (e: Entry) => e.uy ?? e.um!;
 export function shapeOf(e: Entry): Shape {
   if (e.kind === 'sensor') {
-    const m = 2 * sensorEdge(sensorOf(e));
-    return { w: +((e.px![0] * e.um!) / 1000 + m).toFixed(3), d: +((e.px![1] * e.um!) / 1000 + m).toFixed(3), pieces: 1 };
+    const m = sensorEdge(sensorOf(e));
+    return { w: +((e.px![0] * e.um!) / 1000 + 2 * m[0]).toFixed(3), d: +((e.px![1] * tallOf(e)) / 1000 + 2 * m[1]).toFixed(3), pieces: 1 };
   }
   const pieces = e.mm2 > RETICLE ? Math.ceil(e.mm2 / 800) : 1;
   const one = e.mm2 / pieces;
@@ -153,6 +161,8 @@ function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
 function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: string; package: Package } {
   const S = Math.max(w, d);
   const era = e.year;
+  // CCDs came in ceramic, with pins in two rows and a window.
+  if (e.path && S > 3) return { pkg: [Math.max(14, w + 8), Math.max(14, d + 6)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'dip', ceramic: true, glass: true } };
   if (e.kind === 'sensor') return { pkg: [w + Math.max(1.2, w * 0.18), d + Math.max(1.2, d * 0.18)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'balls', ceramic: S > 9, glass: true } };
   const own = e.kind === 'sound' || e.kind === 'support';
   // Later ones were soldered flat to the board.
@@ -217,7 +227,8 @@ function facts(e: Entry, s: Shape): Fact[] {
   if (e.kind === 'sensor') {
     const [x, y] = e.px!;
     out.pop();
-    out.push(['Pixels', `${((x * y) / 1e6).toPrecision(3).replace(/\.0+$/, '')} million (${x.toLocaleString('en-US')} × ${y.toLocaleString('en-US')})`], ['Pixel size', `${e.um} µm`], ['Area that catches light', `${+((x * e.um!) / 1000).toPrecision(3)} × ${+((y * e.um!) / 1000).toPrecision(3)} mm`]);
+    out.push(['Pixels', `${((x * y) / 1e6).toPrecision(3).replace(/\.0+$/, '')} million (${x.toLocaleString('en-US')} × ${y.toLocaleString('en-US')})`], ['Pixel size', e.uy ? `${e.um} × ${e.uy} µm` : `${e.um} µm`], ['Area that catches light', `${+((x * e.um!) / 1000).toPrecision(3)} × ${+((y * tallOf(e)) / 1000).toPrecision(3)} mm`]);
+    if (e.die) out.push(['Die', `${e.die[0]} × ${e.die[1]} mm`]);
   }
   if (e.tr) out.push(['Transistors', count(e.tr)]);
   if (e.cap) out.push(['Capacity', e.cap]);
@@ -235,7 +246,7 @@ function honesty(e: Entry, s: Shape): string {
   const out: string[] = [];
   if (e.kind === 'sensor') {
     if (s.w * s.d > RETICLE) out.push('It is larger than a machine can print in one go, so it was printed in several pieces that join up.');
-    return [...out, `The area that catches light is worked out from its pixels. We found neither the process nor the size of the strip around it, so those are typical ones, with ${node.label} transistors.${e.maker === 'Samsung' && e.lit === 'stacked' ? ' We take it to be stacked on a second chip, as sensors like it usually are.' : ''}`].join(' ');
+    return [...out, `${e.path ? 'It is a CCD, the kind that came before the sensors in phones. ' : ''}The area that catches light is worked out from its pixels. ${e.die ? 'We did not find the process, so it is drawn' : 'We found neither the process nor the size of the strip around it, so those are typical ones,'} with ${node.label} transistors.${e.maker === 'Samsung' && e.lit === 'stacked' ? ' We take it to be stacked on a second chip, as sensors like it usually are.' : ''}`].join(' ');
   }
   if (g.includes('n')) out.push(`We could not find which process it was made on, so everything below the surface is a generic ${node.label} chip, which was usual for its year.`);
   if (g.includes('t')) out.push('Its size is not published. We worked it out from its transistor count and the density of similar chips.');

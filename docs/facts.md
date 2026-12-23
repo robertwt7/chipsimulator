@@ -419,3 +419,25 @@ The 8253, 8259, Z80 SIO and 16550A each act out their job. The layouts are ours,
 | Letters waiting in a Z80 SIO | 3, drawn but not stated | Early versions of its successor held [3 bytes](https://en.wikipedia.org/wiki/Zilog_SCC). We assume the same |
 | Lines into an 8259 | 8, or up to 64 with chips chained | [Intel 8259](https://en.wikipedia.org/wiki/Intel_8259) |
 | Who used which line | clock, keyboard, spare, serial 2, serial 1, hard disk, floppy disk, printer | [PC interrupt lines](https://en.wikipedia.org/wiki/Interrupt_request_(PC_architecture)). The hard disk on line 5 is how the PC XT had it |
+
+## CCDs
+
+13 records. Kodak's come from the table in [Kodak DCS](https://en.wikipedia.org/wiki/Kodak_DCS), with the year of the first camera that used each one. The rest were read by hand and are in `scripts/catalogue/extra.json`.
+
+| Figure | Value | Source |
+|---|---|---|
+| KAF-1300 | 1986, 1,280 × 1,024 pixels of 16 µm | [IEEE Chip Hall of Fame](https://spectrum.ieee.org/chip-hall-of-fame-kodak-kaf1300-image-sensor) for the year, Kodak DCS for the pixels |
+| KAF-16801 die | 38.60 × 37.76 mm | [Data sheet](https://www.onsemi.com/pdf/datasheet/kaf-16801-d.pdf) |
+| KAF-3200ME | 2,184 × 1,472 pixels of 6.8 µm | [Data sheet of May 2002](https://vepp2k.inp.nsk.su/~inest/YankeeRobotics/KAF-3200ME.pdf). We use its year |
+| KAF-10500 | 2006, 3,936 × 2,630 pixels of 6.8 µm | [Leica M8](https://en.wikipedia.org/wiki/Leica_M8) |
+| CCD201 pixel | 40.6 × 30.5 µm | A grid of 100 by 100 on 0.12 × 0.16 inch gives 1.2 × 1.6 thousandths of an inch, or 1.92 square mils. The same text says 1.9. It is an article reprinted in the [Fairchild data book of 1981](http://bitsavers.informatik.uni-stuttgart.de/components/fairchild/_dataBooks/1981_Fairchild_CCD_and_Image_Processing.pdf), which does not name the chip. We assume the longer side lies across |
+| CCD201 in the first digital camera | Steven Sasson at Kodak, 1975 | [Charge-coupled device](https://en.wikipedia.org/wiki/Charge-coupled_device) |
+| CCD211 and CCD221 | 190 × 244 and 380 × 488 pixels, 30 µm across and 18 µm down | The same data book. Years: [list of early types](https://www.tvcameramuseum.org/earlyccd/ccd-list.html) and [Hoagland 1976](https://www.imagesensors.org/Past%20Workshops/Marvin%20White%20Collection/1976%20Papers/1976%2022%20Hoagland%20INCOMPLETE.pdf) |
+| Share of those pixels that is open | 0.42 as drawn | 12 of 30 µm in the data book, 14 of 30 in Hoagland |
+| Texas Instruments 800 × 800 | 1982, 12.2 mm square, three layers of gates | [NASA](https://ntrs.nasa.gov/citations/19820049044). 12.2 mm ÷ 800 = 15.25 µm |
+| Charge left behind on each move | less than 0.001% | Data sheets of the [KAF-0402](https://www.onsemi.com/pdf/datasheet/kaf-0402-d.pdf) and KAF-1603: transfer efficiency above 0.99999 |
+| Moves for the farthest charge | pixels across + pixels down | The arithmetic of rows, then line |
+| Volts for one electron | 10 to 31 millionths | Data sheets: 10 (KAF-0402), 13 (KAF-16801), 20 (KAF-3200), 31 (KAF-16200) |
+| Two sets of gates with a built-in step | Kodak, Fairchild | "True two-phase" and "2-phase" in the data sheets |
+
+That the Texas Instruments chip is driven by three sets of gates is our reading of "three-level polysilicon gate". The depths, the spacing of the gates, the process and the strips around the pixels are typical. The floor in "From charge to voltage" is a drawing of the potential, not to scale, and the page says so. How the electrons run over it is tested in `tests/ccd.test.ts`.

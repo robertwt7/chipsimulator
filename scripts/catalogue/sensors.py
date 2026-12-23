@@ -39,9 +39,19 @@ for g in page(W):
         b = 4 if re.search(r'tetra.?2|hexadeca', c[ic], re.I) else 3 if re.search('nona', c[ic], re.I) else 2 if re.search('tetra', c[ic], re.I) else 1
         put('Samsung ' + name, 'Samsung', y, 'sensor', W, px=px, um=float(um[0]), bin=b, lit='front' if 'FSI' in c[ik] else 'stacked' if px[0] * px[1] > 1e7 else 'back', use=products(c[-1]))
 
+# ---- Kodak's CCDs, by the camera each one was first used in ----
+W = 'Kodak DCS'
+for g in page('Kodak_DCS'):
+    if len(g) < 20: continue
+    for r in g[2:]:
+        c = [x[0] for x in r]
+        m = re.match(r'KAF-\w+', c[5])
+        if m: put(m[0], 'Kodak', year(c[2]), 'sensor', W, px=pixels(c[6]), um=float(c[8]), path='pixels', phases=2, use=clean('Kodak ' + re.sub(r'\(.*|/.*', '', c[3])))
+
 def finish_sensor(r):
-    """The process is not published. Smaller pixels need finer transistors, so guess it from their size."""
-    r['nm'] = next(n for u, n in ((0.75, 45), (1.05, 65), (1.7, 90), (2.6, 130), (4, 180), (99, 350)) if r['um'] <= u)
+    """The process is not published. Smaller pixels need finer transistors, so guess it from their size, or from the year for CCDs."""
+    if r.get('path'): r.setdefault('lit', 'front')
+    r['nm'] = (5000 if r['year'] < 1985 else 2000 if r['year'] < 2000 else 1000) if r.get('path') else next(n for u, n in ((0.75, 45), (1.05, 65), (1.7, 90), (2.6, 130), (4, 180), (99, 350)) if r['um'] <= u)
     r['guess'] = 'n'
-    r['mm2'] = float('%.3g' % (r['px'][0] * r['px'][1] * r['um'] ** 2 / 1e6))
+    r['mm2'] = float('%.3g' % (r['px'][0] * r['px'][1] * r['um'] * r.get('uy', r['um']) / 1e6))
     r['bin'] = r.get('bin', 1)

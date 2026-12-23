@@ -47,7 +47,7 @@ export function showcase(): string[] {
   const seen = new Set<string>();
   return CATALOGUE.filter((e) => {
     const c = toChip(e);
-    const traits = [c.node, `${c.plan.kind}${'old' in c.plan && c.plan.old ? '-old' : ''}${'simple' in c.plan && c.plan.simple ? '-simple' : ''}${'role' in c.plan ? c.plan.role : ''}${('work' in c.plan && c.plan.work) || ''}${'cell' in c.plan ? c.plan.cell : ''}${'lit' in c.plan ? c.plan.lit : ''}${'circuit' in c.plan ? c.plan.circuit : ''}`, c.package.wired ? `${c.package.wired}${c.package.ceramic}` : c.package.cover];
+    const traits = [c.node, `${c.plan.kind}${'old' in c.plan && c.plan.old ? '-old' : ''}${'simple' in c.plan && c.plan.simple ? '-simple' : ''}${'role' in c.plan ? c.plan.role : ''}${('work' in c.plan && c.plan.work) || ''}${'cell' in c.plan ? c.plan.cell : ''}${c.plan.kind === 'sensor' ? `${c.plan.lit}${c.plan.path ?? ''}${c.plan.phases ?? ''}${c.plan.mono ?? ''}` : ''}${'circuit' in c.plan ? c.plan.circuit : ''}`, c.package.wired ? `${c.package.wired}${c.package.ceramic}${c.package.glass}` : c.package.cover];
     const fresh = traits.filter((k) => !seen.has(k));
     fresh.forEach((k) => seen.add(k));
     return fresh.length > 0;

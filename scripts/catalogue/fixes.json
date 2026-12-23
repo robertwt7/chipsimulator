@@ -107,5 +107,11 @@
   "kind": "mcu",
   "big": 2,
   "flash": false
+ },
+ "kodak-kaf-1300": {
+  "year": 1986
+ },
+ "kodak-kaf-16801ce": {
+  "die": [38.6, 37.76]
  }
 }

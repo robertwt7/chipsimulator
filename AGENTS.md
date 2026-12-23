@@ -42,7 +42,7 @@ To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records re
 - `matrix/` reads digits on the AI chips. `systolic.ts` is the grid of multipliers beat by beat, with no drawing code, and `scripts/digits/train.mjs` made its weights. The first TPU has its published floorplan (`tpu` in `floorplan.ts`).
 - `chores/` shows support chips at work: a timer that beeps, a serial port and an interrupt controller. `work.ts` has the logic, with no drawing code, and `Work` in `floorplan.ts` picks the page.
 - `lamps.ts` lays out and lights the rows of small blocks these pages share.
-- `sensor/` is the route for camera chips. `light.ts` has the physics and the colour mosaic, with no drawing code. `pixels.ts` takes pictures row by row, and `pixel.ts` drops packets of light into a few pixels cut open. `scripts/catalogue/sensors.py` reads the lists.
+- `sensor/` is the route for camera chips. `light.ts` has the physics and the colour mosaic, with no drawing code. `pixels.ts` takes pictures row by row, and `pixel.ts` drops packets of light into a few pixels cut open. `scripts/catalogue/sensors.py` reads the lists. `ccd/` replaces both pages for CCDs, with the charge moved in `charge.ts`; `Sensor.path` picks it.
 - `sound/` is one voice of the SID. `voice.ts` has the arithmetic, `note.ts` draws it and `speaker.ts` plays it. The sound stops by itself when the stage stops updating, so nothing has to switch it off.
 - `bipolar/` is the whole route for chips made of bipolar transistors (`Entry.circuit`). `circuits.ts` places the parts, routes the wires and simulates the circuit, with no drawing code.
 - `matter.ts` fills boxes with atoms, and `element-picker.ts` lights up one element at a time. A new element needs a line in `ELEMENTS` and one in `ROLE`.
