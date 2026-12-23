@@ -15,10 +15,11 @@ import { makeFlatFab } from './flat/fab';
 import { flatLattice, flatSliceOrigin, makeFlatSlice } from './flat/slice';
 import { makeFlatTransistor } from './flat/transistor';
 import { H } from './floorplan';
+import { hasFloors, makeFloors } from './floors';
 import { gpuCoreDoor, makeGpuCore } from './gpu-core';
 import { makeInside } from './inside';
 import { atomSite, makeLattice } from './lattice';
-import { bitDoor, logicSize, makeLogic } from './logic';
+import { bitDoor, floorsDoor, logicSize, makeLogic } from './logic';
 import { memoryDoor, memoryRoute } from './memory';
 import { besideRoute } from './memory/stack';
 import { makeNanosheet } from './nanosheet';
@@ -37,7 +38,7 @@ export const entryFor = (view: number, node: Node): Exclude<Entry, 'core'> => (v
 export function descend(chip: string, parent: string, anchor: Vec3, node: Node, from: Exclude<Entry, 'core'> = 'logic'): StageDef[] {
   const at = (key: string) => `${chip}/${key}`;
   const slot = (above: string, where: Vec3) => ({ chip, node, parent: above, anchor: where });
-  const top = from === 'logic' ? [makeLogic(slot(parent, anchor)), makeBit(slot(at('logic'), bitDoor(node))), makeWires(slot(at('logic'), [0, 0, 0]))] : [makeWires(slot(parent, anchor))];
+  const top = from === 'logic' ? [makeLogic(slot(parent, anchor)), makeBit(slot(at('logic'), bitDoor(node))), ...(hasFloors(node) ? [makeFloors(slot(at('logic'), floorsDoor(node)))] : []), makeWires(slot(at('logic'), [0, 0, 0]))] : [makeWires(slot(parent, anchor))];
   const here = slot(at('wires'), wiresDoor(node));
 
   if (node.kind === 'planar') {

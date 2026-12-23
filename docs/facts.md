@@ -52,6 +52,19 @@ Transistor density for 90 nm and below comes from [Wikipedia's table](https://en
 
 **Representative, not checked against a source:** everything for 180 and 500 nm, 800 nm, 1 µm, 6 µm and 10 µm; the row heights of all flat processes; the 4004's 100 nm oxide and 15 V supply; SRAM cells for Intel 22 nm (0.092), 10 nm (0.042) and Samsung 3 nm; the depth of the source and drain; the number of steps in each build animation. Heights in stages marked "stretched" are multiplied as stated there.
 
+## Every layer
+
+`src/stages/floors.ts`, one core sample per process.
+
+| Claim | Source or arithmetic |
+| --- | --- |
+| Pitches of the modern stack: 30, 50, 45, 50, 45, 60, 60, 84, 84 nm, then 280 nm, 1.08 µm and 4 µm at the top | Intel 4, from [AnandTech](https://www.anandtech.com/show/17448). [WikiChip](https://fuse.wikichip.org/news/6720/a-look-at-intel-4-process-technology/3) counts 18 floors. The six floors between 84 and 280 nm are interpolated |
+| 18A: 15 floors in front, 6 behind, a carrier wafer left in place | [SemiAnalysis](https://newsletter.semianalysis.com/p/intel-panther-lake-teardown), which also puts the first back floor at about the row height. Its other back pitches are representative |
+| Solder bump about 75 µm | Representative, as in the package stage |
+| Wafers start more than half a millimetre thick | 0.775 mm at 300 mm across, about 0.525 mm at 100 mm: [Wikipedia](https://en.wikipedia.org/wiki/Wafer_(electronics)) |
+
+**Representative:** wires as thick as their spacing and plugs 0.9 of that (0.6 for spacings over 900 nm); the seal and pad; pitches at processes other than Intel 4, which stretch the lower five by tightest metal / 30 and the rest by half as much; fewer floors for processes with metal wider than 45 nm. Flat processes use the stacks in the table above.
+
 ## Memory cells
 
 Stages in `src/stages/memory/`, for the memory chips in the catalogue. `f` is the chip's smallest feature.

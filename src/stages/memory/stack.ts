@@ -61,7 +61,7 @@ function makeMemoryStack(chip: Chip, m: Die, inside: string): StageDef {
             banks.push({ p: [x0 + ((c + 0.5) / cols - 0.5) * w * 0.94, tops[i] + 0.004, z], s: [(w * 0.94 * 0.93) / cols, 0.012, d * 0.19] });
           }
           const awake = t.vertexStage(t.sin(kit.time.mul(1.9).add(t.attribute('aSeed', 'float').mul(40))).mul(0.5).add(0.5).pow(9));
-          kit.boxes(banks, { color: '#6a72d8', metal: 0.6, rough: 0.38, edge: 0.3, shade: dieShade([4, 16, 60], 0.14), glow: t.color('#ffd98a').mul(awake).mul(0.5) });
+          kit.boxes(banks, { color: '#6a72d8', metal: 0.6, rough: 0.38, edge: 0.3, shade: dieShade([4, 16, 60], 0.14), glow: t.color('#ffd98a').mul(awake).mul(0.18) });
           if (hbm) {
             const posts: BoxItem[] = [];
             for (let q = 0; q < 56; q++) for (const z of [-0.03, 0, 0.03]) posts.push({ p: [((q + 0.5) / 56 - 0.5) * w * 0.88, tops[i] + 0.008, z * d], s: [w * 0.007, 0.03, w * 0.007] });

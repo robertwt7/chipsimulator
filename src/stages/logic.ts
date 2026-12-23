@@ -1,8 +1,9 @@
 import { hash21, perBox, tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
-import type { StageDef } from '../engine/types';
+import type { Box, StageDef } from '../engine/types';
 import { bitShape, bitSpot } from './bit';
 import { familiar } from './familiar';
+import { floorsShape, hasFloors } from './floors';
 import type { Node, Slot } from './nodes';
 
 /** Older, taller rows need a wider view. 1 is a modern process, 30 µm across. */
@@ -18,6 +19,14 @@ export const bitDoor = (node: Node) => {
   const { x0, z0 } = sramAt(node);
   // Midway between two of the rails that cross the array.
   return bitSpot(node, [x0, z0], [6 * scaleOf(node), -5.5 * scaleOf(node)]);
+};
+/** Middle of the core sample that shows every layer. */
+export const floorsDoor = (node: Node): [number, number, number] => {
+  const { T, below } = floorsShape(node);
+  const K = scaleOf(node);
+  // Old stacks are low next to their gates, and would hide behind the hair at the front.
+  const [x, z] = K > 1.5 ? [-7, -6] : [-9.5, 1.5];
+  return [x * K, T / 2000 - below / 1000, z * K];
 };
 const KINDS: { c: string; w: [number, number]; p: number }[] = [
   { c: '#1f5fb0', w: [3, 6], p: 0.46 }, // simple gates
@@ -38,6 +47,8 @@ export const makeLogic = (slot: Slot): StageDef => {
   if (K === 1) thing.part.facts = [['Transistors beneath it', `about ${(Math.round((44.2 * node.density) / 100) * 100).toLocaleString('en-US')}`]];
   const dense = node.density >= 1;
   const CPP = node.gatePitch / 1000;
+  const shape = hasFloors(node) ? floorsShape(node) : null;
+  const tower = shape && { at: floorsDoor(node), T: shape.T / 1000, side: shape.side / 1000 };
   return {
   id: `${slot.chip}/logic`,
   parent: slot.parent,
@@ -57,6 +68,7 @@ export const makeLogic = (slot: Slot): StageDef => {
   parts: [
     { id: 'spot', name: 'Wiring', enter: `${slot.chip}/wires`, boxes: [[0, 0.5 * K, 0, 1.7 * K, 0.85 * K, 1.7 * K]], note: 'Go here to put the metal back and see how these gates are joined together.' },
     { id: 'sram', name: 'SRAM array', enter: `${slot.chip}/bit`, boxes: [[7 * K, 0.06 * K, -5.5 * K, 8 * K, 0.12 * K, 9 * K]], note: 'Memory built from ordinary transistors, six per bit. It shrinks far more slowly than logic does, so newer chips spend more of their area on it. Go in to see how six transistors can remember.', facts: [['One bit', `about ${node.sram} µm²`]] },
+    ...(tower ? [{ id: 'floors', name: 'Every layer', enter: `${slot.chip}/floors`, boxes: [[tower.at[0], tower.at[1], tower.at[2], tower.side, tower.T, tower.side]] as Box[], note: 'A core sample through the whole thickness of the chip, wiring and all. Go in to see each layer.' }] : []),
     thing.part,
   ],
   build(kit) {
@@ -92,6 +104,11 @@ export const makeLogic = (slot: Slot): StageDef => {
     // A stub of the wiring that the next stage shows in full.
     kit.boxes([0, 1, 2, 3, 4].map((k) => ({ p: [-k * 0.09 * K, (0.16 + k * 0.17) * K, -k * 0.09 * K], s: [(1.6 - k * 0.2) * K, 0.09 * K, (1.6 - k * 0.2) * K], c: k % 2 ? '#e9a24c' : '#d8745c' })), { metal: 0.95, rough: 0.3, glow: t.color('#ff9a3c').mul(0.25) });
 
+    if (tower) {
+      const band = t.sin(t.positionLocal.y.mul(26 / tower.T)).mul(0.12).add(0.88);
+      const up = t.smoothstep(0, tower.T, t.positionLocal.y.sub(tower.at[1] - tower.T / 2));
+      kit.boxes([{ p: tower.at, s: [tower.side, tower.T, tower.side] }], { color: '#ffffff', metal: 0.8, rough: 0.35, edge: 0.4, shade: () => t.mix(t.color('#b8584a'), t.color('#f3cf78'), up).mul(band) });
+    }
     thing.draw(kit);
   },
 };
