@@ -1,7 +1,7 @@
-import { describeCurrent, relativeCurrent, VDD } from '../engine/fet';
 import { tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
-import type { Box, RangeControl, StageDef, ToggleControl } from '../engine/types';
+import type { Box, StageDef } from '../engine/types';
+import { gateControl } from './gate-control';
 import type { Slot } from './nodes';
 import { dna, FIN_H, finBoxes, NS } from './shared';
 
@@ -34,7 +34,7 @@ export const makeFinfet = (slot: Slot): StageDef => {
   return {
     id: `${slot.chip}/transistor`,
     parent: slot.parent,
-    title: `One ${node.nm} nm transistor`,
+    title: `One ${node.label} transistor`,
     short: 'Transistor',
     unit: 1e-9,
     size: (118 * node.gatePitch) / 48,
@@ -44,12 +44,12 @@ export const makeFinfet = (slot: Slot): StageDef => {
     yaw: 0.42,
     pitch: 0.4,
     backdrop: ['#2f2c86', '#080722'],
-    mainChild: `${slot.chip}/channel`,
+    mainChild: `${slot.chip}/slice`,
     story: `This kind is called a FinFET. The silicon stands up as thin fins, and the gate folds over each one to grip it on three sides. It powered nearly every leading chip from the mid-2010s until 2 nm. The weak spot is the foot of the fin, which the gate cannot reach, so the newest chips cut the fin into sheets and wrap them completely. Nothing here is ${node.nm} nm long: that is the name of a generation.`,
     facts: [['Gate length', `about ${node.gateLength} nm`], ['Fin', `about ${node.body} nm wide, 50 nm tall`], ['Fin to fin', `about ${node.finPitch} nm`], ['Pitch to the next gate', `about ${node.gatePitch} nm`]],
     parts: [
       { id: 'gate', name: 'Gate', toggles: 'pulse', boxes: [asBox(gate)], note: 'Metal draped over the fins. Its voltage decides whether electrons can pass. Click to make it switch by itself.' },
-      { id: 'fin', name: 'Silicon fin', enter: `${slot.chip}/channel`, boxes: [front], note: 'The channel. Making it thin and tall lets the gate control it from both sides and the top.', facts: [['Width', `about ${node.body} nm`], ['Silicon atomic layers', `about ${Math.round(node.body / 0.1358)}`]] },
+      { id: 'fin', name: 'Silicon fin', enter: `${slot.chip}/slice`, boxes: [front], note: 'The channel. Making it thin and tall lets the gate control it from both sides and the top.', facts: [['Width', `about ${node.body} nm`], ['Silicon atomic layers', `about ${Math.round(node.body / 0.1358)}`]] },
       { id: 'highk', name: 'Gate insulator', boxes: [[0, 13.5, zf + half + 1.7, node.gateLength, 21, 1.8]], note: 'Hafnium oxide over a whisper of glass. It must block current but pass the electric field.' },
       { id: 'foot', name: 'Foot of the fin', boxes: [[0, 1.4, zf, node.gateLength, 2.8, node.body + 5]], note: 'Below this line the gate has no grip, and a little current leaks past even when the switch is off. Closing this gap is why the industry moved to nanosheets.' },
       { id: 'source', name: 'Source', boxes: [[-(SP + END) / 2, 27, 0, END - SP, 48, zEpi * 2]], note: 'Silicon packed with phosphorus, which gives it spare electrons. They start here.' },
@@ -77,24 +77,12 @@ export const makeFinfet = (slot: Slot): StageDef => {
       const flow = kit.carriers(finBoxes(node, -END + 5, END - 5, 0).map(([x, y, z, sx, sy]) => [x, y, z, sx, sy - 6, 3.6]), 190, { size: 1.2, color: '#66f0ff' });
       kit.companion(() => dna(kit, [0, 1.5, zEpi + 14], 76, 'x'));
 
-      let live = VDD;
-      const volts: RangeControl = {
-        id: 'vg', kind: 'range', label: 'Gate voltage', min: 0, max: VDD, step: 0.01, value: VDD,
-        format: (v) => `${v.toFixed(2)} V`,
-        set: (v) => {
-          volts.value = v;
-          pulse.value = false;
-        },
-        readout: () => describeCurrent(live, 'both fins'),
-      };
-      const pulse: ToggleControl = { id: 'pulse', kind: 'toggle', label: 'Switch by itself', value: false, set: (v) => (pulse.value = v) };
+      const gateVolts = gateControl('both fins', node.volts);
       return {
-        controls: [volts, pulse],
+        controls: gateVolts.controls,
         update(dt, time) {
-          const want = pulse.value ? (Math.sin(time * 1.8) > 0 ? VDD : 0) : volts.value;
-          live += (want - live) * Math.min(1, dt * 8);
-          const i = relativeCurrent(live);
-          charge.value = live / VDD;
+          const { charge: q, current: i } = gateVolts.step(dt, time);
+          charge.value = q;
           flow.density.value = Math.sqrt(i);
           flow.phase.value += dt * (0.25 + 0.55 * Math.sqrt(i));
         },

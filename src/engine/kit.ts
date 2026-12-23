@@ -188,6 +188,34 @@ export class Kit {
     return this.add(mesh);
   }
 
+  /**
+   * Boxes that come and go along a timeline. Each grows out of one face between
+   * `from` and `from + 1`, and retreats to it (or to another) from `until` on.
+   * `swap` makes it appear or vanish at once, so a whole block can hand over to its pieces.
+   */
+  timeline(items: (BoxItem & { from: number; until?: number; grow?: Vec3; shrink?: Vec3; swap?: 'in' | 'out' | 'both' })[], o: SurfaceOpts & { step: N }) {
+    const life = new Float32Array(items.length * 4);
+    const pack = ([x, y, z]: Vec3) => x + 1 + (y + 1) * 3 + (z + 1) * 9;
+    items.forEach((b, i) => life.set([b.from, b.until ?? 1e6, pack(b.grow ?? [0, 1, 0]) + (b.swap === 'in' || b.swap === 'both' ? 27 : 0), pack(b.shrink ?? b.grow ?? [0, 1, 0]) + (b.swap === 'out' || b.swap === 'both' ? 27 : 0)], i * 4));
+    const mesh = this.boxes(items, o);
+    mesh.geometry.deleteAttribute('aSeed');
+    mesh.geometry.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 4));
+    const l = t.attribute('aLife', 'vec4');
+    const unpack = (k: N) => t.vec3(t.mod(k, 3), t.mod(t.floor(k.div(3)), 3), t.mod(t.floor(k.div(9)), 3)).sub(1);
+    const pace = (k: N) => t.select(k.greaterThan(26.5), 1000, 1);
+    const ease = (v: N) => t.smoothstep(0, 1, t.saturate(v));
+    const born = ease(o.step.sub(l.x).add(1).mul(pace(l.z)));
+    const gone = ease(o.step.sub(l.y).add(1).mul(pace(l.w)));
+    const size = t.attribute('aDim', 'vec3');
+    const g = t.positionGeometry;
+    // Pull each vertex toward the face it grows from, along the growth axis only.
+    const pull = (axis: N, k: N) => axis.mul(t.dot(g, axis).add(0.5)).mul(size).mul(k);
+    const mat = mesh.material as N;
+    const alive = born.greaterThan(0.001).and(gone.lessThan(0.999));
+    mat.positionNode = t.positionLocal.sub(pull(unpack(l.z), t.oneMinus(born))).sub(pull(unpack(l.w), gone)).mul(t.select(alive, 1, 0));
+    return mesh;
+  }
+
   /** Instanced spheres. `jitter` adds thermal vibration, in stage units. */
   balls(items: { p: Vec3; r: number; c: THREE.ColorRepresentation }[], o: SurfaceOpts & { detail?: number; jitter?: number } = {}) {
     const geo = new THREE.IcosahedronGeometry(1, o.detail ?? 3);
@@ -305,6 +333,37 @@ export class Kit {
       t.color(o.color).mul(2.6),
     );
     return { density, phase };
+  }
+
+  /**
+   * Opaque lit spheres drawn as one quad each, for tens of thousands of atoms.
+   * `at` is x, y, z, radius per atom; `tint` is r, g, b, random (0..255).
+   * `shade` receives the colour, the atom's centre in stage units and its random.
+   */
+  atoms(at: Float32Array, tint: Uint8Array, o: { jitter?: number; shade?: (c: N, centre: N, seed: N) => N } = {}): THREE.Sprite {
+    const a = t.instancedBufferAttribute(new THREE.InstancedBufferAttribute(at, 4));
+    const c = t.instancedBufferAttribute(new THREE.InstancedBufferAttribute(tint, 4, true));
+    const mat = new THREE.SpriteNodeMaterial({ transparent: false, depthWrite: true }) as N;
+    const s = c.w.mul(6.2832);
+    const w = this.time.mul(9);
+    const shake = t.vec3(t.sin(w.add(s)), t.sin(w.mul(1.13).add(s.mul(3))), t.sin(w.mul(0.91).add(s.mul(7)))).mul(o.jitter ?? 0);
+    mat.positionNode = a.xyz.add(shake);
+    mat.scaleNode = t.vec2(a.w.mul(2));
+    const q = t.uv().sub(0.5).mul(2);
+    const r2 = t.dot(q, q);
+    const n = t.vec3(q, t.sqrt(t.max(t.oneMinus(r2), 0.0)));
+    // The same key and rim lights as the scene, worked out by hand: far cheaper than the full material.
+    const dir = (x: number, y: number, z: number) => t.normalize(t.cameraViewMatrix.mul(t.vec4(x, y, z, 0)).xyz);
+    const key = t.saturate(t.dot(n, dir(-7, 13, 5)));
+    const rim = t.saturate(t.dot(n, dir(9, 5, -8)));
+    const up = t.dot(n, dir(0, 1, 0)).mul(0.5).add(0.5);
+    const base = t.mix(c.xyz.mul(c.xyz), c.xyz.mul(c.xyz).mul(c.xyz), 0.2); // sRGB to linear, near enough
+    const lit = base.mul(key.mul(0.95).add(up.mul(0.32)).add(0.14)).add(t.color('#9fb8ff').mul(rim.mul(rim)).mul(base.add(0.05)).mul(0.5)).add(key.pow(28).mul(0.22));
+    mat.colorNode = o.shade ? o.shade(lit, a.xyz, c.w) : lit;
+    mat.maskNode = r2.lessThan(1).and(ign().lessThan(this.fade.mul(1.02)));
+    const sprite = new THREE.Sprite(mat) as N;
+    sprite.count = at.length / 4;
+    return this.add(sprite as THREE.Sprite);
   }
 
   /** Soft additive points: probability clouds. */

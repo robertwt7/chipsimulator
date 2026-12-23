@@ -10,6 +10,7 @@ export class Panel {
   readonly el = h('aside', { class: 'panel', 'aria-live': 'polite' });
   private readouts: [HTMLElement, () => string][] = [];
   private toggles: [HTMLElement, () => boolean][] = [];
+  private sliders: (() => void)[] = [];
   private stageId = '';
 
   constructor(private engine: Engine, private enter: (p: Part) => void, private open: (p: Part) => void) {}
@@ -19,6 +20,7 @@ export class Panel {
     const { def } = current;
     this.readouts = [];
     this.toggles = [];
+    this.sliders = [];
 
     const body: (Node | null)[] = [h('h1', {}, def.title)];
     if (selected) {
@@ -37,13 +39,23 @@ export class Panel {
         ),
       );
     } else {
-      body.push(h('p', { class: 'story' }, def.story), def.facts.length ? factList(def.facts) : null);
+      const cap = this.engine.caption;
+      if (cap) body.push(this.caption(cap));
+      else body.push(h('p', { class: 'story' }, def.story), def.facts.length ? factList(def.facts) : null);
       if (def.menu) body.push(this.menu(def));
     }
     if (this.engine.controls.length) body.push(h('section', { class: 'controls' }, ...this.engine.controls.map((c) => this.control(c))));
     this.el.replaceChildren(...body.filter((n): n is Node => !!n));
     if (this.stageId !== def.id) this.el.scrollTop = 0;
     this.stageId = def.id;
+  }
+
+  /** Text that changes with the stage, such as one step of a process. */
+  private caption(cap: { heading: string; text: string }): Node {
+    const head = h('h2', {}, cap.heading);
+    const text = h('p', {}, cap.text);
+    this.readouts.push([head, () => this.engine.caption?.heading ?? cap.heading], [text, () => this.engine.caption?.text ?? cap.text]);
+    return h('section', { class: 'step' }, head, text);
   }
 
   private menu(def: StageDef): Node {
@@ -75,12 +87,21 @@ export class Panel {
     }
     const val = h('output', {}, c.format(c.value));
     const input = h('input', { type: 'range', min: c.min, max: c.max, step: c.step, value: c.value, 'aria-label': c.label });
-    input.addEventListener('input', () => {
-      c.set(Number(input.value));
+    const show = () => {
       val.textContent = c.format(c.value);
       input.style.setProperty('--fill', `${((c.value - c.min) / (c.max - c.min)) * 100}%`);
+    };
+    input.addEventListener('input', () => {
+      c.set(Number(input.value));
+      show();
     });
-    input.style.setProperty('--fill', `${((c.value - c.min) / (c.max - c.min)) * 100}%`);
+    show();
+    // Stages can move their own sliders, as the self-running ones do.
+    this.sliders.push(() => {
+      if (Number(input.value) === c.value) return;
+      input.value = String(c.value);
+      show();
+    });
     return h('div', {}, h('label', {}, h('span', {}, c.label), val, input), c.readout ? out : null);
   }
 
@@ -89,6 +110,7 @@ export class Panel {
       const s = f();
       if (el.textContent !== s) el.textContent = s;
     }
+    this.sliders.forEach((f) => f());
     for (const [el, f] of this.toggles) el.setAttribute('aria-checked', String(f()));
   }
 }

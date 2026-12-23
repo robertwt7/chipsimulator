@@ -48,6 +48,10 @@ export type Control = RangeControl | ToggleControl;
 export interface StageRuntime {
   controls?: Control[];
   update?: (dt: number, time: number) => void;
+  /** Replaces the stage's story while it applies, such as the current step of a process. */
+  caption?: () => { heading: string; text: string } | null;
+  /** Parts that are not on show in the current state, such as the other of two cuts. */
+  hides?: (part: Part) => boolean;
 }
 
 /** Everything about a stage that needs no GPU. Tests read this directly. */

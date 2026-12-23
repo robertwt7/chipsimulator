@@ -1,6 +1,6 @@
 import type { StageDef, Vec3 } from '../engine/types';
 import type { Slot } from './nodes';
-import { A, dna, siliconSites } from './shared';
+import { A, dna, siliconSites, type Lie } from './shared';
 
 const X = 6.6;
 const Z = 1.95;
@@ -39,7 +39,7 @@ export const makeChannel = (slot: Slot): StageDef => {
   ],
   build(kit) {
     type Ball = { p: Vec3; r: number; c: string };
-    kit.balls(siliconSites(X, T, Z).map(({ p, b }) => ({ p, r: 0.105, c: b ? '#6fa2ff' : '#8fb8ff' })), { detail: 2, metal: 0.25, jitter: 0.008 });
+    kit.balls(siliconSites(X, T, Z, fin ? 'fin' : 'sheet').map(({ p, b }) => ({ p, r: 0.105, c: b ? '#6fa2ff' : '#8fb8ff' })), { detail: 2, metal: 0.25, jitter: 0.008 });
 
     // Amorphous layers: random packing with a minimum gap (dart throwing).
     const pack = (y0: number, h: number, count: number, gap: number, pick: () => { r: number; c: string }): Ball[] => {
@@ -83,4 +83,4 @@ export const makeChannel = (slot: Slot): StageDef => {
 };
 
 /** Offset, in nm, that lands the next stage on a whole unit cell near the front. */
-export const FRONT_CELL: Vec3 = [0, 0, A];
+export const frontCell = (lie: Lie): Vec3 => (lie === 'fin' ? [0, 0, A] : [0, 0, A / Math.SQRT2]);

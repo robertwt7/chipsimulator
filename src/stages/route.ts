@@ -1,17 +1,19 @@
 import type { StageDef, Vec3 } from '../engine/types';
 import { makeAtom } from './atom';
 import { makeCell } from './cell';
-import { FRONT_CELL, makeChannel } from './channel';
+import { frontCell, makeChannel } from './channel';
 import type { Chip } from './chips';
 import { coreDoor, makeCore } from './core';
 import { H, makeDie } from './die';
+import { makeFab } from './fab';
 import { makeFinfet } from './finfet';
 import { gpuCoreDoor, makeGpuCore } from './gpu-core';
-import { ATOM_SITE, makeLattice } from './lattice';
+import { atomSite, makeLattice } from './lattice';
 import { makeLogic } from './logic';
 import { makeNanosheet } from './nanosheet';
 import { NODES, type Node } from './nodes';
-import { FIN_H, NS } from './shared';
+import type { Lie } from './shared';
+import { makeSlice, sliceOrigin } from './slice';
 import { makeWires } from './wires';
 
 /** Everything below a core, for any chip on a given process. */
@@ -19,14 +21,17 @@ export function descend(chip: string, parent: string, anchor: Vec3, node: Node):
   const at = (key: string) => `${chip}/${key}`;
   const slot = (from: string, where: Vec3) => ({ chip, node, parent: from, anchor: where });
   const fin = node.kind === 'finfet';
+  const lie: Lie = fin ? 'fin' : 'sheet';
   return [
     makeLogic(slot(parent, anchor)),
     makeWires(slot(at('logic'), [0, 0, 0])),
     makeCell(slot(at('wires'), [500, 0, 500])),
     (fin ? makeFinfet : makeNanosheet)(slot(at('cell'), [0, 0, -34])),
-    makeChannel(slot(at('transistor'), fin ? [0, FIN_H * 0.6, node.finPitch / 2] : [0, NS.sheetY[1], 12])),
-    makeLattice(slot(at('channel'), FRONT_CELL)),
-    makeAtom(slot(at('lattice'), ATOM_SITE)),
+    makeFab(slot(at('cell'), [0, 0, 34])),
+    makeSlice(slot(at('transistor'), sliceOrigin({ chip, node, parent, anchor }))),
+    makeChannel(slot(at('slice'), [0, 0, 0])),
+    makeLattice(slot(at('channel'), frontCell(lie))),
+    makeAtom(slot(at('lattice'), atomSite(lie))),
   ];
 }
 

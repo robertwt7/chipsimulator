@@ -82,8 +82,8 @@ export const CHIPS: Chip[] = [
   {
     id: 'panther-lake', name: 'Intel Panther Lake', tag: 'Panther Lake', group: '2 nm class', at: [178, 195], pkg: [50, 25], board: GREEN,
     dies: [{ x: -7, z: -2, w: 14.32, d: 8.04, tint: BLUE }, { x: 7.5, z: -2, w: 7.4, d: 7.45, tint: STEEL }, { x: -4, z: 5.8, w: 13, d: 3.83, tint: GOLD }],
-    node: 'n2', plan: { kind: 'cpu', big: 4, small: 12 },
-    note: 'Laptop chip on Intel 18A, Intel’s answer to 2 nm. It feeds power in from the back of the silicon, which leaves the front free for signals. That back wiring is not drawn on this route.',
+    node: 'i18a', plan: { kind: 'cpu', big: 4, small: 12 },
+    note: 'Laptop chip on Intel 18A, Intel’s answer to 2 nm. It feeds power in from the back of the silicon, which leaves the front free for signals.',
     story: 'The largest of several pieces of silicon in the package, holding 16 CPU cores of three kinds. Graphics and input/output are separate dies made on other processes.' + ILLUSTRATION,
     facts: [['Compute die', '14.3 × 8.0 mm'], ['Process', 'Intel 18A'], ['CPU cores', '16']],
   },

@@ -165,6 +165,11 @@ export class Engine {
     return this.path.every((s, i) => visibility(this.path, i, this.width) < 0.001 || !!this.built.get(modelOf(s.def))?.ready);
   }
 
+  /** Nothing is moving, compiling or still dissolving in. */
+  get settled(): boolean {
+    return !this.flying && this.ready && this.path.every((s, i) => visibility(this.path, i, this.width) < 0.001 || this.built.get(modelOf(s.def))!.shown >= 1);
+  }
+
   get backend(): 'WebGPU' | 'WebGL 2' {
     return (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   }
@@ -175,6 +180,11 @@ export class Engine {
     const { width, height } = rt;
     return { width, height, data: (await this.renderer.readRenderTargetPixelsAsync(rt, 0, 0, width, height)) as Uint8Array };
   }
+  /** Moves the current stage's animation on without drawing, for screenshots. */
+  advance(dt: number) {
+    this.time += dt;
+    this.built.get(modelOf(this.current.def))?.runtime.update?.(dt, this.time);
+  }
   get width(): number {
     return 10 ** this.z;
   }
@@ -183,6 +193,9 @@ export class Engine {
   }
   get controls() {
     return this.built.get(modelOf(this.current.def))?.runtime.controls ?? [];
+  }
+  get caption() {
+    return this.built.get(modelOf(this.current.def))?.runtime.caption?.() ?? null;
   }
   get flying(): boolean {
     return this.pending !== null || Math.abs(this.target - this.z) > 0.03;
@@ -289,7 +302,8 @@ export class Engine {
   // ---- parts ------------------------------------------------------------
 
   visibleParts(): Part[] {
-    return this.current.def.parts.filter((p) => this.compare || !p.companion);
+    const hides = this.built.get(modelOf(this.current.def))?.runtime.hides;
+    return this.current.def.parts.filter((p) => (this.compare || !p.companion) && !hides?.(p));
   }
   select(p: Part | null) {
     if (p === this.selected) return;
@@ -416,6 +430,8 @@ export class Engine {
     } finally {
       this.warming = false;
     }
+    // Controls belong to the built stage, so the panel could not show them until now.
+    if (modelOf(this.current.def) === modelOf(next.def)) this.onChange();
   }
 
   private resize() {
