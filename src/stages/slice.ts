@@ -1,6 +1,6 @@
 import { tsl as t } from '../engine/kit';
 import type { Box, Part, StageDef, ToggleControl, Vec3 } from '../engine/types';
-import type { Sym } from './elements';
+import { ElementPicker } from './element-picker';
 import { gateControl } from './gate-control';
 import { Atoms, type Matter } from './matter';
 import type { Slot } from './nodes';
@@ -147,6 +147,8 @@ export const makeSlice = (slot: Slot): StageDef => {
     size: 60,
     model: `slice:${node.id}`,
     anchor: slot.anchor,
+    // Tall fins would push the gate out of view.
+    focus: fin ? [0, (top - oy) * 0.5, 0] : undefined,
     yaw: 0.2,
     pitch: 0.12,
     backdrop: ['#1d3a78', '#050a1e'],
@@ -157,10 +159,14 @@ export const makeSlice = (slot: Slot): StageDef => {
     parts,
     build(kit) {
       const charge = t.uniform(1);
-      const make = (rects: Rect[], turned: boolean) => {
+      const make = (rects: Rect[]) => {
         const atoms = new Atoms(kit.rand);
         for (const [kind, x0, x1, ya, yb] of rects) if (Math.max(x0, -REACH) < Math.min(x1, REACH)) atoms.fill(kind, Math.max(x0, -REACH), Math.min(x1, REACH), ya - oy, yb - oy, -DEEP / 2, DEEP / 2);
-        const sprite = atoms.addTo(kit, {
+        return atoms;
+      };
+      const draw = (atoms: Atoms, turned: boolean) =>
+        atoms.addTo(kit, {
+          weights: pick.weights,
           jitter: 0.012,
           // Electrons crowd close under the gate insulator, so that is where the silicon lights up.
           shade: (c, p) => {
@@ -176,32 +182,27 @@ export const makeSlice = (slot: Slot): StageDef => {
             return c.add(t.color('#3fd8ff').mul(edge).mul(charge).mul(0.55));
           },
         });
-        return { sprite, count: atoms.count, tally: atoms.tally };
-      };
-      const A1 = make(along, false);
-      const A2 = make(across, true);
-      A2.sprite.visible = false;
+      const [A1, A2] = [make(along), make(across)];
+      const pick = new ElementPicker([A1, A2], () => (cut.value ? A2 : A1));
+      const [S1, S2] = [draw(A1, false), draw(A2, true)];
+      S2.visible = false;
 
       const lanes: Box[] = fin ? [[0, 3, 0, REACH * 2 - 4, (top - 8) * 0.9, 0.3]] : g.sheetY.map((y) => [0, y - oy, 0, REACH * 2 - 6, g.thickness - 1.6, 0.3]);
       const flow = kit.carriers(lanes.map(([x, y, , sx, sy, sz]) => [x, y, DEEP / 2 + 0.25, sx, sy, sz]), fin ? 90 : 42, { size: 0.42, color: '#7df6ff' });
       const cut: ToggleControl = {
         id: 'cut', kind: 'toggle', label: 'Cut across the gate', value: false,
         set: (v) => (cut.value = v),
-        readout: () => {
-          const { count, tally } = cut.value ? A2 : A1;
-          const top3 = (Object.entries(tally) as [Sym, number][]).sort((p, q) => q[1] - p[1]).slice(0, 3).map(([s, n]) => `${Math.round((n / count) * 100)}% ${s}`);
-          return `${count.toLocaleString('en-US')} atoms drawn: ${top3.join(', ')} and others.`;
-        },
       };
       const volts = gateControl(fin ? 'the fin' : 'all the sheets', node.volts);
       return {
-        controls: [cut, ...volts.controls],
+        controls: [pick.control, cut, ...volts.controls],
         hides: (p) => (p as Part & { view: string }).view === (cut.value ? 'along' : 'across'),
         update(dt, time) {
           const { charge: q, current } = volts.step(dt, time);
           charge.value = q * q;
-          A1.sprite.visible = !cut.value;
-          A2.sprite.visible = cut.value;
+          pick.update(dt);
+          S1.visible = !cut.value;
+          S2.visible = cut.value;
           flow.density.value = cut.value ? 0 : Math.sqrt(current);
           flow.phase.value += dt * (0.2 + 0.5 * Math.sqrt(current));
         },

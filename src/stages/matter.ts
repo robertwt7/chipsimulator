@@ -2,6 +2,8 @@ import type { Kit } from '../engine/kit';
 import { ELEMENTS, type Sym } from './elements';
 import { A } from './shared';
 
+const PLACE = Object.fromEntries(Object.keys(ELEMENTS).map((s, i) => [s, i])) as Record<Sym, number>;
+
 /** Atomic structure of each material: a crystal with a repeating cell, or a disordered mix. */
 type Recipe =
   | { cell: [number, number, number]; sites: [number, number, number, Sym][]; tint?: string; swap?: [Sym, number] }
@@ -60,7 +62,8 @@ export class Atoms {
 
   constructor(private rand: () => number) {}
 
-  private put(x: number, y: number, z: number, r: number, c: number[]) {
+  /** The element's place in the table rides along in the whole part of the radius. */
+  private put(x: number, y: number, z: number, s: Sym, c: number[]) {
     const i = this.count++ * 4;
     if (i + 4 > this.at.length) {
       const at = new Float32Array(this.at.length * 2);
@@ -73,7 +76,7 @@ export class Atoms {
     this.at[i] = x;
     this.at[i + 1] = y;
     this.at[i + 2] = z;
-    this.at[i + 3] = r;
+    this.at[i + 3] = PLACE[s] + ELEMENTS[s].r;
     this.tint[i] = c[0];
     this.tint[i + 1] = c[1];
     this.tint[i + 2] = c[2];
@@ -90,8 +93,8 @@ export class Atoms {
     const note = (s: Sym) => (this.tally[s] = (this.tally[s] ?? 0) + 1);
     if ('cell' in m) {
       const [a, b, c] = m.cell;
-      const look = m.sites.map(([, , , s]) => ({ s, r: ELEMENTS[s].r, c: tone(s) }));
-      const alt = m.swap && { s: m.swap[0], p: m.swap[1], r: ELEMENTS[m.swap[0]].r, c: tone(m.swap[0]) };
+      const look = m.sites.map(([, , , s]) => ({ s, c: tone(s) }));
+      const alt = m.swap && { s: m.swap[0], p: m.swap[1], c: tone(m.swap[0]) };
       for (let i = Math.floor(x0 / a) - 1; i * a < x1; i++)
         for (let j = Math.floor(y0 / b) - 1; j * b < y1; j++)
           for (let k = Math.floor(z0 / c) - 1; k * c < z1; k++)
@@ -102,13 +105,13 @@ export class Atoms {
               if (x < x0 || x >= x1 || y < y0 || y >= y1 || z < z0 || z >= z1) return;
               const l = alt && this.rand() < alt.p ? alt : look[q];
               note(l.s);
-              this.put(x, y, z, l.r, l.c);
+              this.put(x, y, z, l.s, l.c);
             });
       return this;
     }
     // A grid shaken until no order is left, which costs nothing compared with true random packing.
     const total = m.mix.reduce((t, [, n]) => t + n, 0);
-    const look = m.mix.map(([s, n]) => ({ s, n: n / total, r: ELEMENTS[s].r, c: tone(s) }));
+    const look = m.mix.map(([s, n]) => ({ s, n: n / total, c: tone(s) }));
     const steps = [x1 - x0, y1 - y0, z1 - z0].map((d) => Math.max(1, Math.round(d / m.gap)));
     const [dx, dy, dz] = [(x1 - x0) / steps[0], (y1 - y0) / steps[1], (z1 - z0) / steps[2]];
     for (let i = 0; i < steps[0]; i++)
@@ -117,7 +120,7 @@ export class Atoms {
           let q = this.rand();
           const l = look.find((e) => (q -= e.n) < 0) ?? look[0];
           note(l.s);
-          this.put(x0 + (i + 0.5 + (this.rand() - 0.5) * 0.7) * dx, y0 + (j + 0.5 + (this.rand() - 0.5) * 0.7) * dy, z0 + (k + 0.5 + (this.rand() - 0.5) * 0.7) * dz, l.r, l.c);
+          this.put(x0 + (i + 0.5 + (this.rand() - 0.5) * 0.7) * dx, y0 + (j + 0.5 + (this.rand() - 0.5) * 0.7) * dy, z0 + (k + 0.5 + (this.rand() - 0.5) * 0.7) * dz, l.s, l.c);
         }
     return this;
   }
@@ -130,7 +133,7 @@ export class Atoms {
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const { sites, swap } = m as unknown as typeof MATTER.poly;
     const [a, b, c] = m.cell;
-    const look = (s: Sym) => ({ s, r: ELEMENTS[s].r, c: m.tint && s === 'Si' ? rgb(m.tint) : rgb(ELEMENTS[s].color) });
+    const look = (s: Sym) => ({ s, c: m.tint && s === 'Si' ? rgb(m.tint) : rgb(ELEMENTS[s].color) });
     const own = look('Si');
     const alt = look(swap[0] as Sym);
     for (let i = Math.floor(-reach / a); i * a < reach; i++)
@@ -147,13 +150,13 @@ export class Atoms {
             if (z < z0 || z >= z1) continue;
             const l = this.rand() < (swap[1] as number) ? alt : own;
             this.tally[l.s] = (this.tally[l.s] ?? 0) + 1;
-            this.put(x, y, z, l.r, l.c);
+            this.put(x, y, z, l.s, l.c);
           }
         }
     return this;
   }
 
-  addTo(kit: Kit, o: Parameters<Kit['atoms']>[2] = {}) {
+  addTo(kit: Kit, o: Parameters<Kit['atoms']>[2] & { weights: unknown }) {
     return kit.atoms(this.at.slice(0, this.count * 4), this.tint.slice(0, this.count * 4), o);
   }
 }

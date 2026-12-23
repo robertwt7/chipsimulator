@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { dieShade, tsl as t } from '../../engine/kit';
 import type { BoxItem } from '../../engine/kit';
-import type { Box, RangeControl, StageDef, ToggleControl, Vec3 } from '../../engine/types';
+import type { Box, ChoiceControl, RangeControl, StageDef, ToggleControl, Vec3 } from '../../engine/types';
 import type { Slot } from '../nodes';
 import { Speaker } from './speaker';
 import { COUNTER_BITS, hertz, loudness, noteName, numberFor, PITCH_BITS, pitchOf, shape, stir, TUNE, WAVES } from './voice';
@@ -76,7 +76,7 @@ export function makeNote(slot: Slot, w: number, d: number, next: string): { stag
         set: (v) => { note.value = Math.round(v); tune.value = false; clock = 0; },
         readout: () => { const n = numberFor(hertz(note.value)); return `The program writes ${n.toLocaleString('en-US')}. Added a million times a second, that fills the counter ${pitchOf(n).toFixed(1)} times a second.`; },
       };
-      const kind: RangeControl = { id: 'wave', kind: 'range', label: 'Wave', min: 0, max: 3, step: 1, value: 2, format: (v) => WAVES[Math.round(v)], set: (v) => (kind.value = Math.round(v)) };
+      const kind: ChoiceControl = { id: 'wave', kind: 'choice', label: 'Wave', options: WAVES.map((label) => ({ label })), value: 2, set: (v) => (kind.value = v) };
       const tune: ToggleControl = { id: 'tune', kind: 'toggle', label: 'Play a tune', value: true, set: (v) => { tune.value = v; clock = 0; } };
       const sound: ToggleControl = {
         id: 'sound', kind: 'toggle', label: 'Sound on', value: false,

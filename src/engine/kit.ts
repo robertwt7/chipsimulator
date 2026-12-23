@@ -364,7 +364,10 @@ export class Kit {
    * `at` is x, y, z, radius per atom; `tint` is r, g, b, random (0..255).
    * `shade` receives the colour, the atom's centre in stage units and its random.
    */
-  atoms(at: Float32Array, tint: Uint8Array, o: { jitter?: number; shade?: (c: N, centre: N, seed: N) => N } = {}): THREE.Sprite {
+  /**
+   * With `weights`, the whole part of each radius says which weight the atom follows: 1 is as normal, 0 is small and dark.
+   */
+  atoms(at: Float32Array, tint: Uint8Array, o: { jitter?: number; shade?: (c: N, centre: N, seed: N) => N; weights?: N } = {}): THREE.Sprite {
     const a = t.instancedBufferAttribute(new THREE.InstancedBufferAttribute(at, 4));
     const c = t.instancedBufferAttribute(new THREE.InstancedBufferAttribute(tint, 4, true));
     const mat = new THREE.SpriteNodeMaterial({ transparent: false, depthWrite: true }) as N;
@@ -372,7 +375,8 @@ export class Kit {
     const w = this.time.mul(9);
     const shake = t.vec3(t.sin(w.add(s)), t.sin(w.mul(1.13).add(s.mul(3))), t.sin(w.mul(0.91).add(s.mul(7)))).mul(o.jitter ?? 0);
     mat.positionNode = a.xyz.add(shake);
-    mat.scaleNode = t.vec2(a.w.mul(2));
+    const weight = o.weights && t.vertexStage(o.weights.element(t.int(a.w)));
+    mat.scaleNode = t.vec2(weight ? t.fract(a.w).mul(weight.mul(0.8).add(1.2)) : a.w.mul(2));
     const q = t.uv().sub(0.5).mul(2);
     const r2 = t.dot(q, q);
     const n = t.vec3(q, t.sqrt(t.max(t.oneMinus(r2), 0.0)));
@@ -383,7 +387,8 @@ export class Kit {
     const up = t.dot(n, dir(0, 1, 0)).mul(0.5).add(0.5);
     const base = t.mix(c.xyz.mul(c.xyz), c.xyz.mul(c.xyz).mul(c.xyz), 0.2); // sRGB to linear, near enough
     const lit = base.mul(key.mul(0.95).add(up.mul(0.32)).add(0.14)).add(t.color('#9fb8ff').mul(rim.mul(rim)).mul(base.add(0.05)).mul(0.5)).add(key.pow(28).mul(0.22));
-    mat.colorNode = o.shade ? o.shade(lit, a.xyz, c.w) : lit;
+    const shown = o.shade ? o.shade(lit, a.xyz, c.w) : lit;
+    mat.colorNode = weight ? shown.mul(weight.mul(0.72).add(0.28)) : shown;
     mat.maskNode = r2.lessThan(1).and(ign().lessThan(this.fade.mul(1.02)));
     const sprite = new THREE.Sprite(mat) as N;
     sprite.count = at.length / 4;

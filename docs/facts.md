@@ -319,3 +319,7 @@ Almost none of their die sizes are published there. Those are marked as typical 
 | The tune | "Ode to Joy", Beethoven, 1824. Out of copyright | |
 
 Simplified: the loudness curve is a smooth one with times we chose, the filter is left out, and the arrangement on the silicon is ours.
+
+## Picking out one element
+
+Counts and shares are not quoted from anywhere: the page counts the atoms it drew. They depend on where the slice is cut, and say nothing about a whole chip. What each element is for restates the sections on the transistor, the older processes and the mask.

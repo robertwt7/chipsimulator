@@ -39,6 +39,7 @@ To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records re
 - `bit.ts` is one SRAM bit, found in the memory block of every logic stage. `memory/` holds the cells of memory chips: `Plan.cell` picks the kind, and `array.ts` fills the gap in scale above them. `memory/stack.ts` opens the memory beside a processor, for packages with dies tinted `MEM`.
 - `sound/` is one voice of the SID. `voice.ts` has the arithmetic, `note.ts` draws it and `speaker.ts` plays it. The sound stops by itself when the stage stops updating, so nothing has to switch it off.
 - `bipolar/` is the whole route for chips made of bipolar transistors (`Entry.circuit`). `circuits.ts` places the parts, routes the wires and simulates the circuit, with no drawing code.
+- `matter.ts` fills boxes with atoms, and `element-picker.ts` lights up one element at a time. A new element needs a line in `ELEMENTS` and one in `ROLE`.
 - `atom.ts` ends every route through `atomRoute()`, with the three stages of `inside-atom.ts`. `nuclei.ts` is the table of elements and isotopes.
 - `flat/` holds the stages for processes before FinFETs. `flat.stretch` exaggerates heights, and the page says so.
 

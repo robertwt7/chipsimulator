@@ -1,5 +1,6 @@
 import type { StageDef, Vec3 } from '../../engine/types';
 import type { Slot } from '../nodes';
+import { ElementPicker } from '../element-picker';
 import { Atoms } from '../matter';
 import { A } from '../shared';
 
@@ -37,12 +38,14 @@ export const makeDopants = (slot: Slot): StageDef => ({
     const atoms = new Atoms(kit.rand);
     atoms.fill('emitter', -X, X, 0, Y, -DEEP / 2, DEEP / 2);
     atoms.fill('base', -X, X, -Y, 0, -DEEP / 2, DEEP / 2);
-    atoms.addTo(kit, { jitter: 0.012 });
+    const pick = new ElementPicker([atoms]);
+    atoms.addTo(kit, { jitter: 0.012, weights: pick.weights });
     kit.balls([{ p: [BORON[0], BORON[1], DEEP / 2 + 0.05], r: 0.24, c: '#ff5a4a' }], { detail: 4, rough: 0.3 });
     // Electrons on their way across, spread as far apart as the drawing allows.
     kit.packets(Array.from({ length: 36 }, () => {
       const x = (kit.rand() * 2 - 1) * (X - 1);
       return { a: [x, Y, DEEP / 2 + 0.3] as Vec3, b: [x + (kit.rand() - 0.5) * 5, -Y, DEEP / 2 + 0.3] as Vec3, n: 1 };
     }), { size: 0.42, speed: 5, color: '#7df6ff' });
+    return { controls: [pick.control], update: (dt) => pick.update(dt) };
   },
 });

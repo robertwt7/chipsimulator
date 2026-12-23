@@ -96,6 +96,14 @@ export class Panel {
       this.toggles.push([b, () => c.value]);
       return h('div', {}, b, c.readout ? out : null);
     }
+    if (c.kind === 'choice') {
+      const inputs = c.options.map((_, i) => h('input', { type: 'radio', name: c.id, checked: i === c.value, onchange: () => c.set(i) }) as HTMLInputElement);
+      this.sliders.push(() => inputs.forEach((el, i) => el.checked !== (i === c.value) && (el.checked = i === c.value)));
+      return h('fieldset', { class: 'choice' },
+        h('legend', {}, c.label),
+        h('div', {}, ...c.options.map((o, i) => h('label', {}, inputs[i], o.color ? h('i', { style: `background:${o.color}`, 'aria-hidden': 'true' }) : null, h('span', {}, o.label)))),
+        c.readout ? out : null);
+    }
     const val = h('output', {}, c.format(c.value));
     const input = h('input', { type: 'range', min: c.min, max: c.max, step: c.step, value: c.value, 'aria-label': c.label });
     const show = () => {

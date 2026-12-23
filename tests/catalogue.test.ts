@@ -70,7 +70,10 @@ it('builds every kind of scene and runs it', () => {
       expect(() => {
         const run = s.build(kit);
         for (const time of [0, 0.1, 5]) run?.update?.(0.1, time);
-        for (const c of run?.controls ?? []) if (c.kind === 'range') [c.min, c.max].forEach((v) => c.set(v));
+        for (const c of run?.controls ?? []) {
+          if (c.kind === 'range') [c.min, c.max].forEach((v) => c.set(v));
+          if (c.kind === 'choice') c.options.forEach((_, v) => c.set(v));
+        }
         run?.update?.(0.1, 5.1);
       }, s.id).not.toThrow();
       kit.dispose();

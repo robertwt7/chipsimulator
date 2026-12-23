@@ -3,6 +3,7 @@ import { tsl as t } from '../../engine/kit';
 import type { BoxItem } from '../../engine/kit';
 import type { RangeControl, StageDef } from '../../engine/types';
 import { familiar } from '../familiar';
+import { ElementPicker } from '../element-picker';
 import { Atoms } from '../matter';
 import { BLACK } from './mask-close';
 import { CAP_D, DARK_D, LEAN, LIGHT, PAIR, PAIRS, PERIOD, reflect, stack, type Stuff } from './mirror';
@@ -138,7 +139,7 @@ export const mirrorAtoms: StageDef = {
   backdrop: ['#2e3d78', '#080a18'],
   story:
     'The top of the mirror: the ruthenium lid, then the first layers. A molybdenum layer is only about eight atoms deep, and its atoms stand in rows. The silicon has no order at all, like glass. Where the two meet they react and form a mixed layer about 1 nanometre thick. Fewer mixed atoms would mean a better mirror.',
-  facts: [['One pair', 'about 7 nm'], ['Allowed roughness', 'less than one atom'], ['Atoms drawn', 'about 25,000']],
+  facts: [['One pair', 'about 7 nm'], ['Allowed roughness', 'less than one atom']],
   parts: [
     { id: 'lid', name: 'Ruthenium', boxes: [[0, -CAP_D / 2 - MID, 0, AX * 2, CAP_D, AZ * 2]], note: 'The lid. It touches the vacuum, and the bit of oxygen and hydrogen left in it.' },
     { id: 'mo', name: 'Molybdenum', boxes: [[0, -CAP_D - PAIR[0].d - PAIR[1].d - PAIR[2].d / 2 - MID, 0, AX * 2, PAIR[2].d, AZ * 2]], note: 'A metal, in tiny crystals. It bends this light more than silicon does, and that difference is what makes the surface between them reflect.' },
@@ -157,7 +158,9 @@ export const mirrorAtoms: StageDef = {
     }
     // A wave of light sinking through: atoms brighten as it passes.
     const at = kit.time.mul(2.4);
-    atoms.addTo(kit, { jitter: 0.012, shade: (c, centre) => c.add(t.color('#a877ff').mul(t.pow(t.cos(centre.y.mul((2 * Math.PI) / LIGHT).add(at)), 2)).mul(t.smoothstep(LOW * 0.75, -LOW * 0.6, centre.y)).mul(0.2)) });
+    const pick = new ElementPicker([atoms], undefined, { Si: 'Lets this light through better than almost any other solid.' });
+    atoms.addTo(kit, { jitter: 0.012, weights: pick.weights, shade: (c, centre) => c.add(t.color('#a877ff').mul(t.pow(t.cos(centre.y.mul((2 * Math.PI) / LIGHT).add(at)), 2)).mul(t.smoothstep(LOW * 0.75, -LOW * 0.6, centre.y)).mul(0.2)) });
     kit.dimension([-AX - 1.2, -CAP_D - MID, AZ], [-AX - 1.2, -CAP_D - PERIOD - MID, AZ], 0.07);
+    return { controls: [pick.control], update: (dt) => pick.update(dt) };
   },
 };

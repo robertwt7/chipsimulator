@@ -1,6 +1,6 @@
 import { tsl as t } from '../../engine/kit';
 import type { Box, Part, StageDef, ToggleControl, Vec3 } from '../../engine/types';
-import type { Sym } from '../elements';
+import { ElementPicker } from '../element-picker';
 import { gateControl } from '../gate-control';
 import { Atoms, type Matter } from '../matter';
 import type { Slot } from '../nodes';
@@ -102,7 +102,9 @@ export const makeFlatSlice = (slot: Slot): StageDef => {
       }
       both('sin', right, wall, 0, HIGH);
       both('sio2', wall, REACH, 0, HIGH);
+      const pick = new ElementPicker([atoms]);
       atoms.addTo(kit, {
+        weights: pick.weights,
         jitter: 0.012,
         shade: (c, p) => {
           const lit = t.exp(p.y.add(1).abs().mul(-0.9)).mul(t.step(p.y, 0)).mul(t.step(left - 0.01, p.x)).mul(t.step(p.x, right));
@@ -112,13 +114,13 @@ export const makeFlatSlice = (slot: Slot): StageDef => {
       const flow = kit.carriers([[0, -1.1, DEEP / 2 + 0.25, REACH * 2 - 2, 1.5, 0.3]], 70, { size: 0.42, color: holes ? '#ffc08a' : '#7df6ff' });
       const tell: ToggleControl = {
         id: 'show', kind: 'toggle', label: 'Show the current', value: true, set: (v) => (tell.value = v),
-        readout: () => `${atoms.count.toLocaleString('en-US')} atoms drawn: ${(Object.entries(atoms.tally) as [Sym, number][]).sort((p, q) => q[1] - p[1]).filter(([, n]) => n > atoms.count * 0.005).slice(0, 3).map(([s, n]) => `${Math.round((n / atoms.count) * 100)}% ${s}`).join(', ')}${Object.keys(atoms.tally).length > 3 ? ' and others' : ''}.`,
       };
       const volts = gateControl('the surface', node.volts, holes);
       return {
-        controls: [...volts.controls, tell],
+        controls: [pick.control, ...volts.controls, tell],
         update(dt, time) {
           const { charge: q, current } = volts.step(dt, time);
+          pick.update(dt);
           charge.value = q * q;
           flow.density.value = tell.value ? Math.sqrt(current) : 0;
           flow.phase.value += dt * (0.2 + 0.5 * Math.sqrt(current));

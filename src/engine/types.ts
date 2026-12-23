@@ -43,7 +43,14 @@ export interface ToggleControl extends ControlBase {
   value: boolean;
   set: (v: boolean) => void;
 }
-export type Control = RangeControl | ToggleControl;
+/** One of a few named things. `value` is its place in the list. */
+export interface ChoiceControl extends ControlBase {
+  kind: 'choice';
+  options: { label: string; color?: string }[];
+  value: number;
+  set: (v: number) => void;
+}
+export type Control = RangeControl | ToggleControl | ChoiceControl;
 
 export interface StageRuntime {
   controls?: Control[];
