@@ -51,7 +51,7 @@ button[aria-pressed='true'] { border-color: var(--sodium); color: var(--sodium);
 
 /* panel */
 .panel { position: fixed; right: 0; top: 0; bottom: 0; width: 390px; padding: 34px var(--edge) 96px 56px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink-faint) transparent; background: linear-gradient(270deg, rgb(var(--scrim) / 0.84) 62%, transparent); }
-.panel h1 { font-size: 34px; line-height: 1.04; font-weight: 750; font-stretch: 118%; letter-spacing: -0.015em; text-wrap: balance; margin-bottom: 16px; }
+.panel h1 { font-size: 34px; line-height: 1.04; font-weight: 750; font-stretch: 118%; letter-spacing: -0.015em; text-wrap: balance; margin-bottom: 16px; overflow-wrap: break-word; }
 .panel h2 { font-size: 19px; line-height: 1.2; font-weight: 650; margin-bottom: 8px; color: var(--sodium); }
 .panel p { color: var(--ink); max-width: 46ch; }
 .facts { margin-top: 18px; }

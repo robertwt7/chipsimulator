@@ -174,3 +174,18 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 | Chips that fit | Counted by `wafer-plan.ts`: whole squares inside a 3 mm rim, 0.1 mm apart, on a grid centred on a patch. The rim and the lane are typical values. A 10 mm chip gives fewer than the 640 in Wikipedia's table, which counts by area with an allowance for the edge |
 | Chips that work | 71 flaws at fixed random places: 707 cm² × 0.1 per cm². The rate is an assumption, about right for a mature modern factory. Every flaw is taken to be fatal |
 | Pencil 19 cm × 7 mm | A standard new pencil |
+
+## Chips added by hand
+
+`scripts/catalogue/extra.json` holds 62 records read from Wikipedia articles that have no usable table. `src` names the article. Figures from elsewhere:
+
+| Chip | Figure | Source |
+|---|---|---|
+| Tesla FSD | 260 mm², 6 billion transistors | [Cadence on Hot Chips 31](https://community.cadence.com/cadence_blogs_8/b/breakfast-bytes/posts/hc19-tesla), read as quoted in a search result because the page refuses automated readers |
+| AWS Graviton3 | 5 nm; the die with the cores is about 282 mm². Its memory and PCIe dies are left out | [eeNews Europe](https://www.eenewseurope.com/en/amazons-5nm-graviton3-has-55bn-transistors), [SemiAnalysis](https://newsletter.semianalysis.com/p/amazon-graviton-3-uses-chiplets-and) |
+| AWS Graviton4 | 4 nm, read as quoted in a search result; WikiChip has 5 nm with a question mark. Area is an estimate | [The Next Platform](https://www.nextplatform.com/compute/2026/06/11/aws-tunes-up-graviton5-for-agentic-ai-boosts-bang-for-the-buck-bigtime/5254538) |
+| Inmos T800 | 11.4 × 9.1 mm, 300,000 transistors, 1.5 µm | [transputer.net](https://transputer.net/gallery/gallery.asp) |
+| Inmos T414 | 150,000 transistors, 1.5 µm. Wikipedia's 900,000 would need a die several times larger than any made then. Area worked back from the T800, which is 20% larger | [University of Edinburgh](https://homepages.inf.ed.ac.uk/rni/comp-arch/MessPass/t414.html), [Inmos note 6](https://transputer.net/tn/06/tn06.html) |
+| Microcontroller dies | 10 mm², or 20 before 1990 | Not published. Our own typical values, marked as estimates |
+
+The 555, 741 and 7400 are missing on purpose. They use bipolar transistors, and the site can only draw field-effect ones.

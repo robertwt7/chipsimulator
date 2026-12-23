@@ -93,5 +93,19 @@
  "google-tpu-v5e": {
   "mm2": 325,
   "guess": "a"
+ },
+ "intel-8051": {
+  "kind": "mcu",
+  "big": 1
+ },
+ "raspberry-pi-rp2040": {
+  "kind": "mcu",
+  "big": 2,
+  "flash": false
+ },
+ "raspberry-pi-rp2350": {
+  "kind": "mcu",
+  "big": 2,
+  "flash": false
  }
 }

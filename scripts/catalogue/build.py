@@ -244,6 +244,11 @@ for g in page(W):
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'more.py')).read()) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'more.py')) else None
 
+# ---- chips read by hand from articles without a usable table ----
+for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extra.json'))):
+    f = dict(r)
+    put(f.pop('name'), f.pop('maker'), f.pop('year'), f.pop('kind'), f.pop('src'), **f)
+
 # ---- tidy ----
 DROP = re.compile(r'\bcore$|Cortex-|^RISC-V [EU]\d|RV32-WUJI|^Uniphier$|^Oryon$|SC chip|^Xeon$|^AMD Zen 2 CCD$|^Apple A17$|^Arma PROM$', re.I)
 recs[:] = [r for r in recs if not DROP.search(r['name']) and not BAD.match(r['maker'])]
@@ -312,6 +317,9 @@ for r in out:
         # So does any kind of chip with fewer than three dated neighbours: a process belongs to its year.
         q = [x for x in known if x['kind'] == r['kind'] and abs(x['year'] - r['year']) <= 1]
         if len(q) < 3 or (r['kind'] == 'memory' and r['year'] < 1985): q = [x for x in known if abs(x['year'] - r['year']) <= 1]
+        # Cheap chips stay on old processes for years, so look at their own kind or maker first.
+        own = [x for x in known if -6 <= x['year'] - r['year'] <= (3 if r['kind'] == 'mcu' else 1) and (r['kind'] == 'mcu' == x['kind'] or r['maker'] in ('Allwinner', 'NXP', 'Freescale') and x['maker'] == r['maker'])]
+        if own: q = [min(own, key=lambda x: abs(x['year'] - r['year']))]
         q = [10000] if r['year'] < 1973 else sorted(x['nm'] for x in q or known)
         r['nm'] = q[len(q) // 2]
         r['guess'] = r.get('guess', '') + 'n'
@@ -319,6 +327,11 @@ dense = [r for r in out if r.get('tr') and r.get('mm2') and 'n' not in r.get('gu
 sized = [r for r in out if r.get('mm2')]
 for r in out:
     if r.get('mm2'): continue
+    if r['kind'] == 'mcu':
+        # Makers do not publish these. A few millimetres a side is usual.
+        r['mm2'] = 20 if r['year'] < 1990 else 10
+        r['guess'] = r.get('guess', '') + 'a'
+        continue
     if r.get('tr'):
         q = [x for x in dense if x['kind'] == r['kind'] and 0.8 <= x['nm'] / r['nm'] <= 1.25] or [x for x in dense if 0.75 <= x['nm'] / r['nm'] <= 1.34] or dense
         r['mm2'] = r['tr'] / statistics.median(x['tr'] / x['mm2'] for x in q)

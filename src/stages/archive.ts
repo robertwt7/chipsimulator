@@ -73,7 +73,7 @@ export const archive: StageDef = {
   title: `${(Math.floor(TOTAL / 50) * 50).toLocaleString('en-US')} chips, ${ALL[0].year} to now`,
   short: 'Every chip',
   unit: 1e-3,
-  size: Math.max(1700, deep * 1.42),
+  size: Math.max(1700, deep * 1.5),
   anchor: [0, 0, 0],
   focus: [120, 0, (390 + back) / 2],
   yaw: 0.03,

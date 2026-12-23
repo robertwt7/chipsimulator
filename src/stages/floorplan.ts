@@ -23,6 +23,8 @@ export type Plan =
   | { kind: 'pipeline'; pipes: number }
   | ({ kind: 'memory'; mats: number } & Memory)
   | { kind: 'fpga' }
+  /** A small computer with its program and memory on the same die. */
+  | { kind: 'mcu'; cores: number; flash: boolean; analog: boolean }
   | { kind: 'tiles'; cols: number; rows: number };
 /** `dram3` has three transistors a bit, `dram-flat` a capacitor beside the transistor, and `dram` one standing above it. */
 export type MemoryCell = 'dram3' | 'dram-flat' | 'dram' | 'sram' | 'eprom' | 'nor' | 'nand' | 'vnand' | 'rom' | 'rram';
@@ -228,6 +230,26 @@ export function layout(chip: Chip): Layout {
         { id: 'ctl', kind: 'small', name: T[4], note: T[5], boxes: at(0.5, 0.42, 0.93, 0.8) },
         { id: 'addr', kind: 'media', name: T[6], note: T[7], boxes: at(0.42, 0.07, 0.68, 0.4) },
         { id: 'bus', kind: 'misc', name: T[8], note: T[9], boxes: [...at(0.7, 0.07, 0.93, 0.4), ...at(0.5, 0.82, 0.93, 0.93)] },
+        { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: pads },
+      ],
+    };
+  }
+
+  if (p.kind === 'mcu') {
+    const keeps = p.flash
+      ? { id: 'flash', kind: 'media' as const, name: 'Program memory', note: 'Keeps the program when the power is off, so the chip needs nothing else to start. It often takes more room than the processor.', boxes: at(0.07, 0.07, 0.5, 0.52) }
+      : { id: 'rom', kind: 'media' as const, name: 'Start-up memory', note: 'A short fixed program that fetches the real one from a separate flash chip.', boxes: at(0.07, 0.07, 0.3, 0.26) };
+    return {
+      door: 'core',
+      inner: null,
+      blocks: [
+        { id: 'core', kind: 'big', name: p.cores > 1 ? 'Two processor cores' : 'Processor core', note: 'Simple and slow beside the processor in a computer of its day, but cheap enough to put in anything.', boxes: at(0.07, 0.56, 0.44, 0.93, 1, p.cores) },
+        keeps,
+        { id: 'sram', kind: 'cache', name: 'Working memory', note: 'Holds the numbers in use. Often under a hundred bytes on the first chips, and up to a megabyte or so now.', boxes: p.flash ? at(0.53, 0.07, 0.93, 0.36, 3, 1) : at(0.33, 0.07, 0.93, 0.52, 4, 2) },
+        ...(p.flash ? [] : [{ id: 'radio', kind: 'gpu' as const, name: 'Interfaces', note: 'Links to the flash chip and to whatever else is attached, such as a radio or USB.', boxes: at(0.07, 0.29, 0.3, 0.52) }]),
+        { id: 'timers', kind: 'small', name: 'Timers and ports', note: 'Count time, make pulses to run motors, and talk to other chips, all without troubling the processor.', boxes: p.flash ? at(0.53, 0.4, 0.93, 0.66, 3, 2) : at(0.47, 0.56, 0.93, 0.72, 4, 1) },
+        { id: 'analog', kind: 'ai', ...(p.analog ? { name: 'Analogue part', note: 'Turns a voltage from a knob or a sensor into a number.' } : { name: 'Pin drivers', note: 'Larger transistors that push signals out through the pins, strong enough to light a lamp or close a relay driver.' }), boxes: at(0.47, p.flash ? 0.7 : 0.75, 0.68, 0.93) },
+        { id: 'power', kind: 'misc', name: 'Clock and power', note: 'Makes the steady supply and the clock that everything else runs on, and resets the chip when power arrives.', boxes: at(0.71, p.flash ? 0.7 : 0.75, 0.93, 0.93) },
         { id: 'io', kind: 'io', name: 'Pads', note: PADS, boxes: pads },
       ],
     };
