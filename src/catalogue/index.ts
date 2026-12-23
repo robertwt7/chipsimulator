@@ -1,0 +1,203 @@
+import type { Fact, StageDef, Vec3 } from '../engine/types';
+import type { Chip, Die, Package } from '../stages/chips';
+import type { MemoryCell, Plan } from '../stages/floorplan';
+import { nodeFor, NODES } from '../stages/nodes';
+import { chipRoute } from '../stages/route';
+import data from './data.json';
+
+/** One piece of silicon, as published. Built by scripts/catalogue from Wikipedia's lists. */
+export interface Entry {
+  id: string;
+  name: string;
+  maker: string;
+  year: number;
+  kind: 'cpu' | 'gpu' | 'soc' | 'memory' | 'fpga' | 'ai';
+  nm: number;
+  mm2: number;
+  /** What was not published: n = process, t = area worked out from transistors, a = a typical area. */
+  guess?: string;
+  /** Transistors. */
+  tr?: number;
+  bits?: number;
+  big?: number;
+  small?: number;
+  gpu?: number;
+  /** Repeated blocks on a graphics chip. What the source counts changes with the design. */
+  units?: number;
+  cap?: string;
+  mem?: string;
+  /** Products sold with this silicon inside. */
+  also?: string[];
+  src: string;
+}
+
+/** Chips that already have a hand-made place on the bench. */
+const ON_BENCH: Record<string, string> = {
+  'intel-4004': 'i4004', 'apple-m1': 'm1', 'apple-m5': 'm5', 'apple-a20-pro': 'a20-pro', 'nvidia-gh100-hopper': 'h100', 'nvidia-gb202': 'rtx-5090', 'nvidia-ga102': 'rtx-3080', 'nvidia-gr200-rubin': 'rubin',
+  'samsung-exynos-2600': 'exynos-2600', 'qualcomm-snapdragon-8-elite-gen-5-sm8850-ac': 'snapdragon-gen5', 'qualcomm-snapdragon-8-elite-gen-6-sm8950': 'snapdragon-gen6', 'mediatek-dimensity-9500': 'dimensity-9500', 'cerebras-wafer-scale-engine-3': 'wse-3', 'cerebras-wafer-scale-engine': 'wse-3', 'cerebras-wafer-scale-engine-2': 'wse-3',
+};
+/** Every chip in the source lists, oldest first. */
+export const ALL = data as Entry[];
+/** The ones that are not on the bench. */
+export const CATALOGUE = ALL.filter((e) => !(e.id in ON_BENCH));
+const byId = new Map(CATALOGUE.map((e) => [e.id, e]));
+export const TOTAL = ALL.length;
+/** The stage that opens a chip. */
+export const doorOf = (e: Entry) => {
+  const own = ON_BENCH[e.id] ?? e.id;
+  return own === 'wse-3' || own === 'i4004' ? own : `${own}/package`;
+};
+
+export const count = (n: number) =>
+  n >= 1e12 ? `${+(n / 1e12).toPrecision(3)} trillion` : n >= 1e9 ? `${+(n / 1e9).toPrecision(3)} billion` : n >= 1e6 ? `${+(n / 1e6).toPrecision(3)} million` : n.toLocaleString('en-US');
+const length = (nm: number) => (nm >= 1000 ? `${+(nm / 1000).toPrecision(3)} µm` : `${nm} nm`);
+export const processOf = (e: Entry) => (e.nm === 1.8 ? '18A' : length(e.nm));
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const TINT = { cpu: '#7aa3b8', soc: '#7aa3b8', gpu: '#6d7f9c', memory: '#8d86b8', fpga: '#7fae9a', ai: '#b07a90' };
+export const tintOf = (e: Entry) => (e.year < 1985 && e.kind !== 'memory' ? '#a8a27c' : TINT[e.kind]);
+
+const cellOf = (e: Entry): MemoryCell => {
+  const m = `${e.mem ?? ''} ${e.name}`;
+  if (/NAND|NOR|flash|EPROM|V-?NAND|\dL|TLC|QLC/i.test(m) && !/^PROM/.test(m)) return 'flash';
+  if (/SRAM/.test(m)) return 'sram';
+  if (/ROM/.test(m)) return 'rom';
+  return /DRAM|SDRAM|DDR|HBM/i.test(m) ? 'dram' : 'sram';
+};
+
+/** Largest piece a printing machine can expose at once is 858 mm², so anything bigger is several dies. */
+const RETICLE = 858;
+const EDGE = { memory: 1.6, cpu: 1.12, soc: 1.08, gpu: 1.1, fpga: 1.15, ai: 1.05 };
+
+export interface Shape {
+  /** Size of one die, mm. */
+  w: number;
+  d: number;
+  pieces: number;
+}
+export function shapeOf(e: Entry): Shape {
+  const pieces = e.mm2 > RETICLE ? Math.ceil(e.mm2 / 800) : 1;
+  const one = e.mm2 / pieces;
+  const w = Math.sqrt(one * EDGE[e.kind]);
+  return { w: +w.toFixed(2), d: +(one / w).toFixed(2), pieces };
+}
+
+function planOf(e: Entry, { w, d, pieces }: Shape): Plan {
+  const share = (n: number) => Math.max(1, Math.round(n / pieces));
+  if (e.kind === 'memory') return { kind: 'memory', cell: cellOf(e), mats: clamp(Math.round(w / 1.4), 2, 10) };
+  if (e.kind === 'fpga') return { kind: 'fpga' };
+  if (e.kind === 'ai') return { kind: 'tiles', cols: Math.max(2, Math.round(w / 2.6)), rows: Math.max(2, Math.round(d / 2.6)) };
+  if (e.kind === 'gpu') {
+    if (e.year < 1995 && (e.tr ?? 0) < 1e6) return { kind: 'early', role: 'video' };
+    if (e.year < 2006) return { kind: 'pipeline', pipes: e.units && e.units <= 24 ? e.units : clamp(Math.round((w * d) / 40), 1, 8) };
+    const n = e.units && e.units >= 2 && e.units <= 200 ? e.units : clamp(Math.round((w * d) / 5), 2, 160);
+    // Tiles come in two halves, so rows are even.
+    const rows = Math.max(2, 2 * Math.round(Math.sqrt((n * d) / w / 1.25) / 2));
+    return { kind: 'gpu', cols: Math.max(1, Math.round(n / rows)), rows, old: e.year < 2018 };
+  }
+  if (e.kind === 'soc') {
+    if (e.nm > 180) return { kind: 'early', role: 'radio' };
+    const big = clamp(e.big ?? (e.year < 2011 ? 1 : 4), 1, 12);
+    return { kind: 'soc', big, small: clamp(e.small ?? 0, 0, 12), gpu: e.year < 2007 ? 0 : clamp(e.gpu ?? (e.year < 2014 ? 2 : 4), 1, 20), simple: e.year < 2011 };
+  }
+  if (e.year < 1989 || (e.tr ?? 1e9) < 4e5) return { kind: 'early', role: 'cpu' };
+  const cores = share(e.big ?? 1);
+  if (cores === 1 && e.nm > 100) return { kind: 'classic', l2: e.year >= 1999 };
+  if (cores > 16) return { kind: 'mesh', cores };
+  return { kind: 'cpu', big: cores, small: clamp(share(e.small ?? 0), 0, 24) * (e.small ? 1 : 0), simple: false };
+}
+
+function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: string; package: Package } {
+  const S = Math.max(w, d);
+  const era = e.year;
+  if (e.kind === 'memory' ? era < 1988 : (e.kind === 'cpu' || e.kind === 'gpu') && era < 1984 && S < 11) {
+    const pins = e.kind === 'memory' ? (era < 1980 ? 16 : 24) : (e.bits ?? 8) > 8 ? 40 : (e.bits ?? 8) < 8 ? 24 : 40;
+    return { pkg: [pins * 1.29 + 0.6, Math.max(pins > 24 ? 14.5 : 7.4, d + 4)], board: '#3a3340', package: { cover: 'bare', mount: 'balls', wired: 'dip', ceramic: true } };
+  }
+  if (e.kind === 'memory') return era < 2003 ? { pkg: [Math.max(18, w + 3), Math.max(8, d + 2)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'leads' } } : { pkg: [Math.max(13, w + 1.5), Math.max(9, d + 1.5)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'balls' } };
+  if (e.kind === 'cpu' && era < 1999) {
+    const side = Math.max(34, Math.ceil((S + 18) / 2.54) * 2.54);
+    return { pkg: [side, side], board: '#6b5f6c', package: { cover: 'bare', mount: 'balls', wired: 'pins', ceramic: true } };
+  }
+  if (e.kind === 'soc' && S < 14) {
+    const side = Math.max(12, S + 4);
+    if (era < 2010) return { pkg: [side, side], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'balls' } };
+    return { pkg: [Math.max(12, w + 4), Math.max(12, d + 4)], board: '#1d4a3a', package: { cover: w * d > 45 && e.big && e.gpu !== 0 ? 'memory' : 'bare', mount: 'balls' } };
+  }
+  if (e.kind === 'gpu' && era < 2002) return { pkg: [Math.max(28, S + 14), Math.max(28, S + 14)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'balls' } };
+  const side = Math.max(e.kind === 'cpu' ? 37.5 : 29, S * 1.7);
+  return { pkg: [side, side], board: '#1d4a3a', package: { cover: e.kind === 'cpu' && era >= 2003 ? 'lid' : 'bare', mount: e.kind === 'cpu' ? 'pads' : 'balls' } };
+}
+
+const KIND = { cpu: 'processor', gpu: 'graphics chip', soc: 'system on a chip', memory: 'memory chip', fpga: 'programmable logic chip', ai: 'AI processor' };
+const article = (s: string) => (/^[aeio]/i.test(s) ? 'an' : 'a');
+const WHAT: Record<Entry['kind'], string> = {
+  cpu: 'The part of a computer that follows a program, one instruction after another.',
+  gpu: 'It draws pictures by doing the same work on many pixels at once.',
+  soc: 'Processor, graphics, radio or sound, and much of the rest of a device, all on one piece of silicon.',
+  memory: 'Row upon row of identical cells, each holding a single bit.',
+  fpga: 'Its circuits can be rewired by loading a file, long after it leaves the factory.',
+  ai: 'Built to multiply and add in bulk, which is most of what a neural network needs.',
+};
+
+export const summary = (e: Entry) => `${e.maker} ${KIND[e.kind]}, ${e.year}.`;
+
+function facts(e: Entry, s: Shape): Fact[] {
+  const g = e.guess ?? '';
+  const out: Fact[] = [['Maker', e.maker], ['Year', String(e.year)]];
+  out.push(['Process', g.includes('n') ? `not found, drawn as ${length(e.nm)}` : processOf(e)]);
+  out.push([s.pieces > 1 ? 'Total silicon' : 'Die', g.includes('t') || g.includes('a') ? `not published, drawn as ${+e.mm2.toPrecision(2)} mm²` : `${+e.mm2.toPrecision(4)} mm²`]);
+  if (e.tr) out.push(['Transistors', count(e.tr)]);
+  if (e.cap) out.push(['Capacity', e.cap]);
+  if (e.big) out.push(['CPU cores', e.small ? `${e.big} + ${e.small}` : String(e.big)]);
+  if (e.bits) out.push(['Word size', `${e.bits} bits`]);
+  return out;
+}
+
+/** Says plainly which parts of the picture come from published figures. */
+function honesty(e: Entry, s: Shape): string {
+  const g = e.guess ?? '';
+  const node = NODES[nodeFor(e.nm, e.maker, e.kind === 'memory')];
+  const out: string[] = [];
+  if (g.includes('n')) out.push(`We could not find which process it was made on, so everything below the surface is a generic ${node.label} chip, which was usual for its year.`);
+  if (g.includes('t')) out.push('Its size is not published. We worked it out from its transistor count and the density of similar chips.');
+  if (g.includes('a')) out.push('Its size is not published, so it is drawn at a size typical for its kind and year.');
+  if (s.pieces > 1) out.push(`The published area is more than a machine can print in one piece, so it is drawn as ${s.pieces} equal dies.`);
+  if (!g.includes('n') && node.nm !== e.nm) out.push(`The transistors are drawn from our nearest model, ${node.label}.`);
+  out.push('The floorplan shows the usual parts for a chip of this kind and age. It is not traced from the real one.');
+  return out.join(' ');
+}
+
+export function toChip(e: Entry): Chip {
+  const s = shapeOf(e);
+  const { pkg, board, package: pack } = packageOf(e, s);
+  const cols = Math.ceil(Math.sqrt(s.pieces));
+  const rows = Math.ceil(s.pieces / cols);
+  const dies = Array.from({ length: s.pieces }, (_, i): Die => ({ x: ((i % cols) - (cols - 1) / 2) * (s.w + 0.8), z: (Math.floor(i / cols) - (rows - 1) / 2) * (s.d + 0.8), w: s.w, d: s.d, tint: tintOf(e) })) as [Die, ...Die[]];
+  if (s.pieces > 1) {
+    pkg[0] = Math.max(pkg[0], cols * (s.w + 0.8) * 1.4);
+    pkg[1] = Math.max(pkg[1], rows * (s.d + 0.8) * 1.4);
+  }
+  const also = e.also?.length ? ` Sold as ${e.also.slice(0, 4).join(', ')}${e.also.length > 4 ? ' and others' : ''}.` : '';
+  return {
+    id: e.id, name: e.name.startsWith(e.maker) || e.kind === 'memory' ? e.name : `${e.maker} ${e.name}`.replace(/^(\S+) \1 /, '$1 '), group: '', at: [0, 0], pkg: [+pkg[0].toFixed(1), +pkg[1].toFixed(1)], board, dies,
+    node: nodeFor(e.nm, e.maker, e.kind === 'memory'), plan: planOf(e, s), package: pack, parent: 'archive', transistors: e.guess?.includes('t') || !e.tr ? undefined : e.tr,
+    note: `${article(KIND[e.kind])[0].toUpperCase()}${article(KIND[e.kind]).slice(1)} ${KIND[e.kind]} from ${e.year}.${also}`,
+    story: `${WHAT[e.kind]} ${honesty(e, s)}`,
+    facts: facts(e, s),
+  };
+}
+
+const routes = new Map<string, Map<string, StageDef>>();
+/** The stages of one catalogue chip, made the first time someone asks. */
+export function catalogueRoute(chipId: string, anchorOf: (id: string) => Vec3): Map<string, StageDef> | undefined {
+  const e = byId.get(chipId);
+  if (!e) return undefined;
+  let r = routes.get(chipId);
+  if (!r) {
+    r = new Map(chipRoute(toChip(e), anchorOf(chipId)).map((s) => [s.id, s]));
+    routes.set(chipId, r);
+  }
+  return r;
+}
+export const entry = (id: string) => byId.get(id);

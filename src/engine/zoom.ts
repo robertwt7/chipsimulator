@@ -14,7 +14,8 @@ export interface PlacedStage {
   width: number;
 }
 
-export type Registry = Map<string, StageDef>;
+/** Looks stages up by id. Most are made only when someone asks for them. */
+export type Registry = Pick<Map<string, StageDef>, 'get' | 'has'>;
 
 export const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;

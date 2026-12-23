@@ -1,6 +1,7 @@
 import type { Engine } from '../engine/engine';
 import type { Control, Fact, Part, StageDef } from '../engine/types';
 import { h } from './dom';
+import { Finder } from './finder';
 
 const factList = (facts: Fact[]) =>
   h('dl', { class: 'facts' }, ...facts.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
@@ -12,8 +13,14 @@ export class Panel {
   private toggles: [HTMLElement, () => boolean][] = [];
   private sliders: (() => void)[] = [];
   private stageId = '';
+  private finder: Finder;
 
-  constructor(private engine: Engine, private enter: (p: Part) => void, private open: (p: Part) => void) {}
+  constructor(private engine: Engine, private enter: (p: Part) => void, private open: (p: Part) => void) {
+    this.finder = new Finder((stage) => {
+      engine.stopTour();
+      engine.flyTo(stage);
+    });
+  }
 
   render() {
     const { current, selected } = this.engine;
@@ -44,8 +51,12 @@ export class Panel {
       else body.push(h('p', { class: 'story' }, def.story), def.facts.length ? factList(def.facts) : null);
       if (def.menu) body.push(this.menu(def));
     }
+    if (def.finder) body.push(this.finder.el);
     if (this.engine.controls.length) body.push(h('section', { class: 'controls' }, ...this.engine.controls.map((c) => this.control(c))));
+    // Moving the search box would close the keyboard while someone is typing.
+    const typing = this.finder.el.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     this.el.replaceChildren(...body.filter((n): n is Node => !!n));
+    if (typing?.isConnected) typing.focus({ preventScroll: true });
     if (this.stageId !== def.id) this.el.scrollTop = 0;
     this.stageId = def.id;
   }

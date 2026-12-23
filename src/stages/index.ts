@@ -1,4 +1,7 @@
+import { CATALOGUE, catalogueRoute, toChip } from '../catalogue';
 import type { StageDef, Vec3 } from '../engine/types';
+import type { Registry } from '../engine/zoom';
+import { archive, archiveAnchor } from './archive';
 import { bench } from './bench';
 import { DIE_TOP } from './bench-layout';
 import { CHIPS } from './chips';
@@ -9,12 +12,33 @@ import { WAFER_DOOR, waferCores } from './wafer-cores';
 import { waferDie } from './wafer-die';
 
 const all: StageDef[] = [
+  archive,
   bench,
   ...CHIPS.flatMap((c) => chipRoute(c, [c.at[0], DIE_TOP, c.at[1]] as Vec3)),
   waferDie, waferCores, ...descend('wse-3', waferCores.id, WAFER_DOOR, NODES.n5),
   i4004, ...descend('i4004', 'i4004', [-0.98, 0.012, -0.5], NODES.p10000, 'wires'),
 ];
+const curated = new Map(all.map((s) => [s.id, s]));
+if (curated.size !== all.length) throw new Error('Two stages share an id');
 
-export const ROOT = bench.id;
-export const registry = new Map(all.map((s) => [s.id, s]));
-if (registry.size !== all.length) throw new Error('Two stages share an id');
+/** Everything on the table. */
+export const ROOT = archive.id;
+/** Where a visit starts. */
+export const HOME = bench.id;
+
+const find = (id: string) => curated.get(id) ?? catalogueRoute(id.split('/')[0], archiveAnchor)?.get(id);
+
+/** Catalogue chips get their stages the first time they are looked up. `values` lists only the hand-made ones. */
+export const registry: Registry & { values: () => IterableIterator<StageDef> } = { get: find, has: (id) => !!find(id), values: () => curated.values() };
+
+/** A few catalogue chips that between them use every process, floorplan and package. */
+export function showcase(): string[] {
+  const seen = new Set<string>();
+  return CATALOGUE.filter((e) => {
+    const c = toChip(e);
+    const traits = [c.node, `${c.plan.kind}${'old' in c.plan && c.plan.old ? '-old' : ''}${'simple' in c.plan && c.plan.simple ? '-simple' : ''}${'role' in c.plan ? c.plan.role : ''}${'cell' in c.plan ? c.plan.cell : ''}`, c.package.wired ? `${c.package.wired}${c.package.ceramic}` : c.package.cover];
+    const fresh = traits.filter((k) => !seen.has(k));
+    fresh.forEach((k) => seen.add(k));
+    return fresh.length > 0;
+  }).map((e) => e.id);
+}

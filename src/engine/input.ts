@@ -78,7 +78,7 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     else if (e.key === 'ArrowUp' || e.key === 'PageUp') engine.step(-1);
     else if (e.key === 'ArrowLeft') engine.rotate(-40, 0);
     else if (e.key === 'ArrowRight') engine.rotate(40, 0);
-    else if (e.key === 'Home') engine.flyTo(engine.rootId);
+    else if (e.key === 'Home') engine.flyTo(engine.homeId);
     else if (e.key === 'Escape') engine.select(null);
     else return;
     e.preventDefault();

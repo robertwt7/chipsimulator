@@ -20,8 +20,10 @@ def clean(s):
 
 MARKET = [(r'\b18A\b', 1.8), (r'\bN2P?\b', 2), (r'\bSF2', 2), (r'\bN3[BEPXC]?\b', 3), (r'\bN4[PXC]?\b|\b4N\b|\b4NP\b', 4), (r'\bN5P?\b', 5), (r'\bN6\b', 6), (r'\bN7P?\+?\b', 7), (r'\bIntel 7\b', 10), (r'\bIntel 4\b', 4), (r'\bIntel 3\b', 3), (r'\b14LPP\b', 14), (r'\b12FFN\b', 12), (r'\b8LPP\b|\b8N\b', 8), (r'\b28HP', 28)]
 def nm(s):
-    m = re.search(r'([\d,.]+)\s*nm', s)
-    if m: return num(m[1].strip('.,'))
+    s = re.sub(r'(?<=\d),(?=\d{3}\b)', '', s)
+    # "65, 45 nm" lists shrinks of the same design: the first is the one it launched on.
+    m = re.search(r'((?:[\d.]+\s*(?:nm)?\s*(?:[,/–-]|to|and)\s*)*)([\d.]+)\s*nm', s)
+    if m: return float(re.findall(r'[\d.]*\d', m[1] or m[2])[0])
     m = re.search(r'([\d.]+)\s*[μµu]m', s)
     if m: return num(m[1]) * 1000
     for pat, v in MARKET:
@@ -126,6 +128,7 @@ for t, what in ((6, 'RAM'), (7, 'flash'), (8, 'ROM')):
         cap = clean(c[1]); typ = clean(re.sub(r'\([^)]*\)', '', c[2]))
         own = '' if BAD.match(clean(c[0])) else clean(c[0])
         first = maker.split(',')[0]
+        cap = '' if BAD.match(cap) else cap
         put(f"{own or first} {cap} {typ}".strip() if not own else f"{own} ({cap} {typ})", maker, y, 'memory', W, tr=num_only(count(c[3])), nm=nmv, mm2=area(c[7]), cap=cap, mem=typ)
 for r in tc[11][1:]:
     c = [x[0] for x in r]
@@ -242,6 +245,29 @@ for g in page(W):
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'more.py')).read()) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'more.py')) else None
 
 # ---- tidy ----
+DROP = re.compile(r'\bcore$|Cortex-|^RISC-V [EU]\d|RV32-WUJI|^Uniphier$|^Oryon$|SC chip|^Xeon$|^AMD Zen 2 CCD$|^Apple A17$|^Arma PROM$', re.I)
+recs[:] = [r for r in recs if not DROP.search(r['name']) and not BAD.match(r['maker'])]
+# The chronology lists families ("Pentium II"); the count article lists dies ("Pentium II Klamath").
+# The same maker with the same transistor count is the same silicon.
+exact = [r for r in recs if r['src'] == 'Transistor_count' and r.get('tr')]
+brand = lambda r: re.split(r'[ ,/-]', r['maker'].lower().replace('hewlett', 'hp'))[0]
+def twin(r):
+    return next((e for e in exact if e is not r and brand(e) == brand(r) and abs(e['year'] - r['year']) <= 2 and abs(e['tr'] / r['tr'] - 1) < 0.03), None)
+for r in [r for r in recs if r['src'] == 'Microprocessor_chronology' and r.get('tr')]:
+    e = twin(r)
+    if not e: continue
+    for a in ('nm', 'big', 'bits'):
+        if a in r: e.setdefault(a, r[a])
+    recs.remove(r)
+# The same phone chip under its marketing name and its model number.
+bare = lambda r: key(re.sub(r'\([^)]*\)', '', r['name']), r['maker'] + ' hisilicon huawei qualcomm mediatek')
+for r in [r for r in recs if r['src'] == 'Transistor_count' and r['kind'] == 'soc']:
+    o = next((x for x in recs if x is not r and x['src'] != 'Transistor_count' and x['kind'] == 'soc' and bare(x) == bare(r) and abs(x['year'] - r['year']) <= 1), None)
+    if not o: continue
+    for a in ('tr', 'mm2', 'nm'):
+        if a in r: o.setdefault(a, r[a])
+    recs.remove(r)
+FIX = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixes.json')))
 # The transistor-count article names dies "G86 Tesla"; the Nvidia list names them "G86". Join the two.
 byid = {}
 for r in recs:
@@ -257,16 +283,56 @@ for r in recs:
         continue
     r['id'] = k
     byid[k] = r
+for i, f in FIX.items():
+    if i in byid: byid[i].update(f)
+    else: print('fix for a missing chip:', i)
 out = sorted(byid.values(), key=lambda r: (r['year'], r['maker'], r['name']))
 for r in out:
     if 'nm' in r: r['nm'] = int(r['nm']) if float(r['nm']).is_integer() else r['nm']
     if 'also' in r: r['also'] = r['also'][:6]
     if r.get('tr', 1e9) < 100: r.pop('tr')
     # A density no process has ever reached means the source mixed up a package and a die.
+    r['maker'] = {'Mediatek': 'MediaTek', 'Huawei': 'HiSilicon', 'Hewlett Packard': 'Hewlett-Packard', 'HP': 'Hewlett-Packard', 'DEC WRL': 'DEC', 'MTI': 'MIPS', 'National': 'National Semiconductor', 'Western Design Center': 'WDC', 'Hisilicon': 'HiSilicon'}.get(r['maker'], r['maker'])
     if r.get('tr') and r.get('mm2') and r['tr'] / r['mm2'] > 3.5e8: r.pop('mm2')
+
+# ---- fill gaps, and mark every filled value so the site can say it is an estimate ----
+import statistics
+for r in out:
+    # In 1956-1984 a chip larger than this could not be made; the source gives the area in square mils or of the package.
+    if r.get('mm2') and r['year'] < 1985 and r['mm2'] > 120: r.pop('mm2')
+known = [r for r in out if 'nm' in r]
+def near(r, pool, years):
+    for y in years:
+        q = [x for x in pool if x['kind'] == r['kind'] and abs(x['year'] - r['year']) <= y]
+        if len(q) >= 3: return q
+    return pool
+for r in out:
+    if 'nm' not in r:
+        # Early memories rarely name their process, so borrow from every kind of chip of the time.
+        pool = [dict(x, kind=r['kind']) for x in known] if r['kind'] == 'memory' and r['year'] < 1985 else known
+        q = [10000] if r['year'] < 1973 else sorted(x['nm'] for x in near(r, pool, (0, 1, 2, 4, 8, 20)))
+        r['nm'] = q[len(q) // 2]
+        r['guess'] = r.get('guess', '') + 'n'
+dense = [r for r in out if r.get('tr') and r.get('mm2') and 'n' not in r.get('guess', '')]
+sized = [r for r in out if r.get('mm2')]
+for r in out:
+    if r.get('mm2'): continue
+    if r.get('tr'):
+        q = [x for x in dense if x['kind'] == r['kind'] and 0.8 <= x['nm'] / r['nm'] <= 1.25] or [x for x in dense if 0.75 <= x['nm'] / r['nm'] <= 1.34] or dense
+        r['mm2'] = r['tr'] / statistics.median(x['tr'] / x['mm2'] for x in q)
+        r['guess'] = r.get('guess', '') + 't'
+    else:
+        r['mm2'] = statistics.median(x['mm2'] for x in near(r, sized, (1, 2, 4, 8, 20)))
+        # Published areas are nearly all of flagship phone chips. Cheaper ones are smaller.
+        if r['kind'] == 'soc':
+            if re.search(r'QCC|CSR|\bW\d|Watch|Wear|MT2\d\d\d', r['name']): r['mm2'] = 15
+            elif not re.search(r'Snapdragon (8|X)|Dimensity 9|Helio X|Exynos (9|2)|Kirin 9|Apple', r['name']): r['mm2'] *= 0.6
+        r['guess'] = r.get('guess', '') + 'a'
+    hi = 780 if r.get('tr') else {'memory': 160, 'soc': 170}.get(r['kind'], 780)
+    r['mm2'] = float('%.2g' % min(hi, max(4, r['mm2'])))
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, 'w') as fh:
     fh.write('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in out) + '\n]\n')
 from collections import Counter
 print(len(out), 'chips', dict(Counter(r['kind'] for r in out)))
-print('with area', sum('mm2' in r for r in out), 'with process', sum('nm' in r for r in out), 'with transistors', sum('tr' in r for r in out))
+print('with area', sum(not set('ta') & set(r.get('guess', '')) for r in out), 'with process', sum('n' not in r.get('guess', '') for r in out), 'with transistors', sum('tr' in r for r in out))

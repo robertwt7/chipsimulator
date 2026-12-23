@@ -90,6 +90,8 @@ export interface StageDef {
   model?: string;
   /** Grouped index of parts, shown in the panel. */
   menu?: { heading: string; parts: string[] }[];
+  /** Shows the searchable list of all chips in the panel. */
+  finder?: boolean;
   /** Plain text standing in the scene. */
   captions?: { text: string; at: Vec3 }[];
   build: (kit: Kit) => StageRuntime | void;

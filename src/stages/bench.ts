@@ -13,9 +13,9 @@ const [X4, Z4] = I4004_AT;
 
 export const bench: StageDef = {
   id: 'bench',
-  parent: null,
+  parent: 'archive',
   title: 'The chips that run the world',
-  short: 'All chips',
+  short: 'The bench',
   unit: 1e-3,
   size: 720,
   anchor: [0, 0, 0],
@@ -25,8 +25,9 @@ export const bench: StageDef = {
   backdrop: ['#8a5a14', '#2a1704'],
   mainChild: 'a20-pro/package',
   story:
-    'Every chip here is at true relative size on a 1 cm grid, from the largest ever made to phone chips smaller than a stamp. Point at one and scroll to fall into it. Every modern route ends at a single atom.',
+    'Every chip here is at true relative size on a 1 cm grid, from the largest ever made to phone chips smaller than a stamp. Point at one and scroll to fall into it. Every route ends at a single atom. Zoom out, or search below, for 1,300 more.',
   facts: [],
+  finder: true,
   menu: [
     { heading: 'Largest ever made', parts: ['wse-3'] },
     ...ROWS.map(({ group }) => ({ heading: group, parts: [...CHIPS.filter((c) => c.group === group).map((c) => c.id), ...(group === 'Older' ? ['i4004'] : [])] })),

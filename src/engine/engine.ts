@@ -13,6 +13,8 @@ const FOV = 30;
 const MAX_RATE = 1.5; // decades per second while flying
 /** Enough for a sharp 1440p image. Beyond this, extra pixels cost more than they show. */
 const MAX_PIXELS = 2560 * 1440;
+/** Scenes kept in memory. One route needs about a dozen. */
+const MAX_BUILT = 40;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface Built {
@@ -76,11 +78,11 @@ export class Engine {
   private quality = 1;
   private inset = { left: 0, right: 0, bottom: 0 };
 
-  constructor(readonly reg: Registry, readonly rootId: string, forceWebGL: boolean, private offscreen = false) {
+  constructor(readonly reg: Registry, readonly homeId: string, forceWebGL: boolean, private offscreen = false) {
     this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL, powerPreference: 'high-performance' });
     this.canvas = this.renderer.domElement;
-    this.path = pathThrough(reg, rootId);
-    this.z = this.target = Math.log10(this.path[0].width);
+    this.path = pathThrough(reg, homeId);
+    this.z = this.target = Math.log10(this.path.find((s) => s.def.id === homeId)!.width);
   }
 
   async init(onProgress: (k: number) => void) {
@@ -200,9 +202,6 @@ export class Engine {
   get flying(): boolean {
     return this.pending !== null || Math.abs(this.target - this.z) > 0.03;
   }
-  children(id: string): StageDef[] {
-    return [...this.reg.values()].filter((s) => s.parent === id);
-  }
 
   // ---- navigation -------------------------------------------------------
 
@@ -288,7 +287,7 @@ export class Engine {
     this.orbit.tpitch = clamp(this.orbit.tpitch + dy * 0.005, -1.3, 1.3);
   }
   startTour() {
-    this.flyTo(this.rootId);
+    this.flyTo(this.homeId);
     this.touring = true;
     this.tourHold = 2.5;
     this.onChange();
@@ -407,8 +406,24 @@ export class Engine {
       this.scene.add(kit.root);
       b = { kit, runtime, ready: this.offscreen, shown: this.offscreen ? 1 : 0 };
       this.built.set(key, b);
+      this.evict();
     }
     return b;
+  }
+
+  /** Lets go of the scenes built longest ago, so browsing many chips does not fill the GPU's memory. */
+  private evict() {
+    const keep = new Set(this.path.map((s) => modelOf(s.def)));
+    for (const [key, b] of this.built) {
+      if (this.built.size <= MAX_BUILT) return;
+      if (keep.has(key) || !b.ready || b.kit.root.visible) continue;
+      this.built.delete(key);
+      if (this.outline.parent === b.kit.root) {
+        this.outline.removeFromParent();
+        this.outlinedKey = '';
+      }
+      b.kit.dispose();
+    }
   }
 
   /** Compiles off the main thread. The object list is gathered before the first await. */

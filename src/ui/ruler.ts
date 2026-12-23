@@ -3,7 +3,7 @@ import { formatLength } from '../engine/units';
 import { clamp } from '../engine/zoom';
 import { h } from './dom';
 
-const TOP = 0; // 10^0 m
+const TOP = 0.45; // 2.8 m
 const BOTTOM = -10; // 10^-10 m
 
 const REFERENCES: [number, string][] = [
@@ -41,7 +41,7 @@ export class Ruler {
       'aria-valuemax': 100,
     }, this.readout);
     const ticks = h('div', { class: 'ruler-ticks', 'aria-hidden': 'true' });
-    for (let d = TOP; d >= BOTTOM; d--) {
+    for (let d = 0; d >= BOTTOM; d--) {
       ticks.append(h('i', { class: d % 3 === 0 ? 'major' : '', style: `top:${this.y(10 ** d)}%` }));
       if (d > BOTTOM) for (const m of [2, 5]) ticks.append(h('i', { class: 'minor', style: `top:${this.y(m * 10 ** (d - 1))}%` }));
     }

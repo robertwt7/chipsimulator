@@ -100,6 +100,17 @@ export class Kit {
     this.root.add(this.companions);
   }
 
+  /** Frees everything this stage put on the GPU. */
+  dispose() {
+    this.root.removeFromParent();
+    this.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      (m as unknown as THREE.InstancedMesh).dispose?.();
+      m.geometry?.dispose();
+      (m.material as THREE.Material | undefined)?.dispose();
+    });
+  }
+
   /** Deterministic random, so a stage looks the same on every visit. */
   rand = (): number => {
     this.seed = (this.seed + 0x6d2b79f5) | 0;
