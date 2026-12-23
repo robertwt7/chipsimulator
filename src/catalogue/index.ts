@@ -27,6 +27,9 @@ export interface Entry {
   units?: number;
   /** Legs on its package, where known. */
   pins?: number;
+  /** Sounds a sound chip can play at once, and one thing it was used in. */
+  voices?: number;
+  use?: string;
   /** False for a microcontroller that keeps its program in a separate chip. */
   flash?: boolean;
   /** Set for the few chips made of bipolar transistors. */
@@ -41,7 +44,7 @@ export interface Entry {
 /** Chips that already have a hand-made place on the bench. */
 const ON_BENCH: Record<string, string> = {
   'intel-4004': 'i4004', 'apple-m1': 'm1', 'apple-m5': 'm5', 'apple-a20-pro': 'a20-pro', 'nvidia-gh100-hopper': 'h100', 'nvidia-gb202': 'rtx-5090', 'nvidia-ga102': 'rtx-3080', 'nvidia-gr200-rubin': 'rubin',
-  'samsung-exynos-2600': 'exynos-2600', 'qualcomm-snapdragon-8-elite-gen-5-sm8850-ac': 'snapdragon-gen5', 'qualcomm-snapdragon-8-elite-gen-6-sm8950': 'snapdragon-gen6', 'mediatek-dimensity-9500': 'dimensity-9500', 'cerebras-wafer-scale-engine-3': 'wse-3', 'cerebras-wafer-scale-engine': 'wse-3', 'cerebras-wafer-scale-engine-2': 'wse-3',
+  'samsung-exynos-2600': 'exynos-2600', 'qualcomm-snapdragon-8-elite-gen-5-sm8850-ac': 'snapdragon-gen5', 'qualcomm-snapdragon-8-elite-gen-6-sm8950': 'snapdragon-gen6', 'mediatek-dimensity-9500': 'dimensity-9500', 'cerebras-wafer-scale-engine-3': 'wse-3', 'cerebras-wafer-scale-engine': 'wse-1', 'cerebras-wafer-scale-engine-2': 'wse-2',
 };
 /** Every chip in the source lists, oldest first. */
 export const ALL = data as Entry[];
@@ -52,7 +55,7 @@ export const TOTAL = ALL.length;
 /** The stage that opens a chip. */
 export const doorOf = (e: Entry) => {
   const own = ON_BENCH[e.id] ?? e.id;
-  return own === 'wse-3' || own === 'i4004' ? own : `${own}/package`;
+  return own.startsWith('wse-') || own === 'i4004' ? own : `${own}/package`;
 };
 
 export const count = (n: number) =>
@@ -132,6 +135,8 @@ function packageOf(e: Entry, { w, d }: Shape): { pkg: [number, number]; board: s
   const S = Math.max(w, d);
   const era = e.year;
   const own = e.kind === 'sound' || e.kind === 'support';
+  // Later ones were soldered flat to the board.
+  if (own && era > 1989) return { pkg: [Math.max(14, S + 8), Math.max(14, S + 8)], board: '#23262c', package: { cover: 'bare', mount: 'balls', wired: 'leads' } };
   if (own || (e.kind === 'memory' ? era < 1988 : e.kind === 'gpu' ? era < 1987 : e.kind === 'cpu' && era < 1984 && S < 11)) {
     const pins = e.pins ? e.pins : e.kind === 'memory' ? (era < 1980 ? 16 : 24) : (e.bits ?? 8) > 8 ? 40 : (e.bits ?? 8) < 8 ? 24 : 40;
     return { pkg: [pins * 1.29 + 0.6, Math.max(pins > 24 ? 14.5 : 7.4, d + 4)], board: '#3a3340', package: { cover: 'bare', mount: 'balls', wired: 'dip', ceramic: true } };
@@ -170,7 +175,7 @@ const WHAT: Record<Entry['kind'], string> = {
   soc: 'Processor, graphics, radio or sound, and much of the rest of a device, all on one piece of silicon.',
   mcu: 'A whole small computer on one chip, with its program and memory inside. They run washing machines, keyboards, cars and toys, and far more of them are made than of any other processor.',
   basic: 'A few dozen parts that do one job.',
-  sound: 'It made the music and noises of a home computer or game console, so that the processor did not have to.',
+  sound: 'It made music, speech or noises for a computer, a game or a phone, so that the processor did not have to.',
   support: 'It took one chore off a processor that had no room for it, such as counting time or talking to a printer.',
   memory: 'Row upon row of identical cells, each holding a single bit.',
   fpga: 'Its circuits can be rewired by loading a file, long after it leaves the factory.',
@@ -189,6 +194,8 @@ function facts(e: Entry, s: Shape): Fact[] {
   if (e.cap) out.push(['Capacity', e.cap]);
   if (e.big) out.push(['CPU cores', e.small ? `${e.big} + ${e.small}` : String(e.big)]);
   if (e.bits) out.push(['Word size', `${e.bits} bits`]);
+  if (e.voices) out.push(['Sounds at once', String(e.voices)]);
+  if (e.use) out.push(['Used in', e.use]);
   return out;
 }
 

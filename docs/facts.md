@@ -337,3 +337,9 @@ Counts and shares are not quoted from anywhere: the page counts the atoms it dre
 | Cores on one die | cores ÷ 84 = 4,762, 10,119 and 10,714 | assumes 84 dies on all three |
 
 The insides of a core are drawn alike on all three.
+
+## Eighty more sound chips
+
+Names, years, number of voices and what they were used in come from Wikipedia's [List of sound chips](https://en.wikipedia.org/wiki/List_of_sound_chips). Where one table lists operators, we show voices, since several operators make one. No list gives their size, and only one gives a process, so the pages say those are typical values. Left out: chips that were never sold, and names for a standard or for part of another chip.
+
+Groq LPU: 14 nm, 25 × 29 mm = 725 mm² ([Wikipedia](https://en.wikipedia.org/wiki/Groq)), 2020 for its first use by customers. Two transistor counts are in circulation, 26.8 and 28.6 billion, so none is shown.

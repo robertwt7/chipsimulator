@@ -1,6 +1,6 @@
 # Chip Descent
 
-One continuous zoom from a cleanroom (15 m view), to a table of 1,650 chips (2 m), then through a bench of the best known (0.72 m), to the nucleus of a silicon atom (21 fm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
+One continuous zoom from a cleanroom (15 m view), to a table of 1,700 chips (2 m), then through a bench of the best known (0.72 m), to the nucleus of a silicon atom (21 fm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
 
 ## Mental model
 

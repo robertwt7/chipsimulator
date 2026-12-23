@@ -13,6 +13,7 @@ PAGES = [
     'List of Nvidia graphics processing units', 'List of AMD graphics processing units',
     'SPARC', 'Loongson', 'DEC Alpha', 'PA-RISC', 'IBM Power microprocessors', 'Zhaoxin',
     'Rockchip', 'Amlogic', 'OMAP', 'Tegra', 'Atom (system on a chip)', 'Google_Tensor', 'Tensor_Processing_Unit', 'Raspberry Pi',
+    'List_of_sound_chips',
 ]
 API = 'https://en.wikipedia.org/w/api.php?'
 

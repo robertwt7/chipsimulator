@@ -180,3 +180,39 @@ for g in page('Tegra'):
         if code not in TEGRA_YEAR: continue
         p = [int(x) for x in re.findall(r'(\d+)(?:\+1)?\s*×', by['Cores'][i][0])]
         add(f"{bare_name(g[0][i][0])} ({code.split('/')[0]})", 'Nvidia', TEGRA_YEAR[code], 'soc', 'Tegra', nm=nm(by['Process'][i][0]), big=p[0] if p else None, small=p[1] if len(p) > 1 else None)
+
+# ---- sound chips ----
+W = 'List_of_sound_chips'
+# Not chips of their own, never sold, or here already as something else.
+NOT = re.compile(r'AMY|High Definition Audio|Flipper|MCPX|Reality Signal|LR35902|SM8521|2A03|TIA|VIC \(|TED \(|LPC Speech|VDP PSG|SPC700|VIDC20|SDMA|^RC$|SID \(|POKEY|MM54104|MIKEY|HuC6280')
+RENAME = {'MOS Technology 8364 "Paula"': '8364 “Paula”', 'Digitalker MM54104': 'MM54104 “Digitalker”', 'Jerry': 'Jerry'}
+heard = {}
+for g in page(W):
+    if len(g) < 5 or 'Chip' not in g[0][1][0]: continue
+    h = [x[0] for x in g[0]]
+    iu = h.index('Applications') if 'Applications' in h else None
+    # One table counts operators first. Several of them make one voice.
+    iv = next(k for k, x in enumerate(h) if 'hannels' in x)
+    for r in g[1:]:
+        c = [x[0] for x in r]
+        if len(c) < len(h) - 1 or NOT.search(c[1]) or not re.fullmatch(r'(19|20)\d\d', c[2]): continue
+        maker = re.sub(r', Inc\.|, Ltd\.| Ltd\.| Corporation| Electric Industry', '', c[0]).split(' / ')[0]
+        if maker == 'Hudson Soft': continue
+        name = RENAME.get(c[1], c[1])
+        aka = re.search(r'\(a\.k\.a\. ([^)]+)\)', name)
+        name = re.sub(r'\s*\([^)]*\)', '', name).split(' / ')[0]
+        name = re.sub(rf'^{re.escape(maker)} ', '', name) + (f' ({aka[1]})' if aka else '')
+        use = re.split(r'[,;(]', re.sub(r'\([^)]*\)', '', c[iu]))[0].strip() if iu else ''
+        k = (maker, name)
+        old = heard.setdefault(k, {'year': int(c[2]), 'use': use})
+        if c[iv].isdigit(): old.setdefault('voices', int(c[iv]))
+        if (p := re.search(r'([\d.]+) ?μm', ' '.join(c[iv:]))): old['nm'] = float(p[1]) * 1000
+        old['year'] = min(old['year'], int(c[2]))
+print('sound chips listed', len(heard))
+for (maker, name), f in heard.items():
+    y = f.pop('year')
+    f['use'] = re.sub(r'^(Some|Several|Certain|Various|Most) ', '', f['use'])
+    f['use'] = f['use'][:1].upper() + f['use'][1:]
+    if len(f['use']) < 5 or len(f['use']) > 60: f.pop('use')
+    # Nobody published sizes. Chips of this kind were small and cheap.
+    put(name, maker, y, 'sound', W, mm2=20 if y < 1990 else 12, guess='a', **f)
