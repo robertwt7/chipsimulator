@@ -1,6 +1,7 @@
 import { hash21, perBox, tsl as t } from '../engine/kit';
 import type { BoxItem } from '../engine/kit';
 import type { Box, StageDef } from '../engine/types';
+import { adderShape } from './adder';
 import { bitShape, bitSpot } from './bit';
 import { familiar } from './familiar';
 import { floorsShape, hasFloors } from './floors';
@@ -28,6 +29,8 @@ export const floorsDoor = (node: Node): [number, number, number] => {
   const [x, z] = K > 1.5 ? [-7, -6] : [-9.5, 1.5];
   return [x * K, T / 2000 - below / 1000, z * K];
 };
+/** Where the adder sits among the gates. */
+export const adderDoor = (node: Node): [number, number, number] => [2.5 * scaleOf(node), 0, 6.5 * scaleOf(node)];
 const KINDS: { c: string; w: [number, number]; p: number }[] = [
   { c: '#1f5fb0', w: [3, 6], p: 0.46 }, // simple gates
   { c: '#c9781a', w: [14, 22], p: 0.09 }, // flip-flops
@@ -47,6 +50,8 @@ export const makeLogic = (slot: Slot): StageDef => {
   if (K === 1) thing.part.facts = [['Transistors beneath it', `about ${(Math.round((44.2 * node.density) / 100) * 100).toLocaleString('en-US')}`]];
   const dense = node.density >= 1;
   const CPP = node.gatePitch / 1000;
+  const sum = adderShape(node);
+  const add = adderDoor(node);
   const shape = hasFloors(node) ? floorsShape(node) : null;
   const tower = shape && { at: floorsDoor(node), T: shape.T / 1000, side: shape.side / 1000 };
   return {
@@ -68,6 +73,7 @@ export const makeLogic = (slot: Slot): StageDef => {
   parts: [
     { id: 'spot', name: 'Wiring', enter: `${slot.chip}/wires`, boxes: [[0, 0.5 * K, 0, 1.7 * K, 0.85 * K, 1.7 * K]], note: 'Go here to put the metal back and see how these gates are joined together.' },
     { id: 'sram', name: 'SRAM array', enter: `${slot.chip}/bit`, boxes: [[7 * K, 0.06 * K, -5.5 * K, 8 * K, 0.12 * K, 9 * K]], note: 'Memory built from ordinary transistors, six per bit. It shrinks far more slowly than logic does, so newer chips spend more of their area on it. Go in to see how six transistors can remember.', facts: [['One bit', `about ${node.sram} µm²`]] },
+    { id: 'adder', name: 'An adder', enter: `${slot.chip}/adder`, boxes: [[add[0], 0.06 * K, add[2], sum.W, 0.12 * K, sum.D]], note: 'Forty gates that add two numbers. Go in to work it yourself.' },
     ...(tower ? [{ id: 'floors', name: 'Every layer', enter: `${slot.chip}/floors`, boxes: [[tower.at[0], tower.at[1], tower.at[2], tower.side, tower.T, tower.side]] as Box[], note: 'A core sample through the whole thickness of the chip, wiring and all. Go in to see each layer.' }] : []),
     thing.part,
   ],
@@ -82,6 +88,7 @@ export const makeLogic = (slot: Slot): StageDef => {
         const cx = x + w / 2;
         x += w;
         if (cx > SRAM.x0 - 0.3 * K && cx < SRAM.x1 + 0.3 * K && z > SRAM.z0 - ROW && z < SRAM.z1 + ROW) continue;
+        if (Math.abs(cx - add[0]) < sum.W / 2 + w / 2 && Math.abs(z - add[2]) < sum.D / 2) continue;
         const h = (0.05 + kit.rand() * 0.05) * K;
         cells.push({ p: [cx, h / 2, z], s: [w * 0.93, h, ROW * 0.86], c: k.c });
       }
@@ -90,6 +97,9 @@ export const makeLogic = (slot: Slot): StageDef => {
     const fires = t.step(0.86, hash21(t.vec2(seed.mul(313), t.floor(beat))));
     const flash = perBox(t.exp(t.fract(beat).mul(-5)).mul(fires));
     kit.boxes(cells, { metal: 0.35, rough: 0.45, edge: 0.12, glow: t.color('#ffd98a').mul(flash).mul(1.7) });
+
+    const adds: BoxItem[] = Array.from({ length: 40 }, (_, i) => ({ p: [add[0] + ((i % 5) - 2) * (sum.W / 5), 0.05 * K, add[2] + (Math.floor(i / 5) - 3.5) * sum.R], s: [(sum.W / 5) * 0.92, 0.1 * K, sum.R * 0.84] }));
+    kit.boxes(adds, { color: '#ffb03a', metal: 0.4, rough: 0.4, edge: 0.12, glow: t.color('#ffd98a').mul(flash).mul(0.6) });
 
     const bits: BoxItem[] = [];
     for (let x = SRAM.x0, i = 0; x < SRAM.x1; x += bitW, i++)

@@ -138,6 +138,7 @@ The floorplans, core layouts, 4004 layout and wiring are illustrations. Heights 
 | Transistors under a blood cell | π × 3.75² µm² × the process density |
 | Transistors on a hair's end | π × 40² µm² × the process density |
 | Light in one 4 GHz tick: 7.5 cm | c × 0.25 ns |
+| Adder: 40 gates, about 304 transistors | 8 bits × (2 XOR + 2 AND + 1 OR); 10, 6 and 6 transistors each in the usual complementary style, so 38 a bit |
 | Logic transistors in the area of one bit | SRAM cell area × the process density |
 | Atomic layers in a length | length / (0.5431 / 4 nm) |
 | Atoms under a gate | gate length × sheet width (30 nm) or fin height (50 nm) × thickness × 50 per nm³ |

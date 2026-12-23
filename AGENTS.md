@@ -29,6 +29,7 @@ To change records, edit `scripts/catalogue/fixes.json` or the extractors and reb
 - `floorplan.ts` lays out the die, one `Plan` per kind and era. `inside.ts` draws what is inside a block.
 - `package.ts` draws flip-chip packages, `package-wired.ts` the older ones with bond wires.
 - `floors.ts` is the full stack of layers for a process, beside the logic gates. `wires.ts` shows only the lower floors.
+- `adder.ts` simulates eight one-bit adders gate by gate. Signals live in a `uniformArray`, indexed by instance.
 - `bit.ts` is one SRAM bit, found in the memory block of every logic stage. `memory/` holds the cells of memory chips: `Plan.cell` picks the kind, and `array.ts` fills the gap in scale above them. `memory/stack.ts` opens the memory beside a processor, for packages with dies tinted `MEM`.
 - `flat/` holds the stages for processes before FinFETs. `flat.stretch` exaggerates heights, and the page says so.
 
