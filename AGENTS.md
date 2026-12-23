@@ -29,6 +29,7 @@ To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records re
 - `floorplan.ts` lays out the die, one `Plan` per kind and era. `inside.ts` draws what is inside a block.
 - `package.ts` draws flip-chip packages, `package-wired.ts` the older ones with bond wires.
 - `floors.ts` is the full stack of layers for a process, beside the logic gates. `wires.ts` shows only the lower floors.
+- `wafer-scale.ts` lists the three Cerebras chips, each a whole wafer, for `wafer-die.ts` and `wafer-cores.ts`. The first two lie on the big table, the third on the bench.
 - `wafer.ts` follows a wafer from crystal to loose chips, off the big table. `wafer-plan.ts` works out which chips fit and which fail.
 - `scanner/` is the EUV machine beside the table. `optics.ts` holds the light path with no drawing code; its tests bounce a ray off every mirror and check that no beam crosses another mirror. `mirror.ts` works out what a stack of thin layers reflects, and `mask-stack.ts` draws the wave it finds in each one.
 - `rim.ts` is the edge of a die: pads, static protection, output transistors and seal ring. It opens from the input and output strip of every CMOS chip.

@@ -323,3 +323,17 @@ Simplified: the loudness curve is a smooth one with times we chose, the filter i
 ## Picking out one element
 
 Counts and shares are not quoted from anywhere: the page counts the atoms it drew. They depend on where the slice is cut, and say nothing about a whole chip. What each element is for restates the sections on the transistor, the older processes and the mask.
+
+## Three chips made from whole wafers
+
+| Figure | Value | Source |
+|---|---|---|
+| WSE-1 | 2019, 1.2 trillion transistors, 400,000 cores, 18 GB, 46,225 mm² | [arXiv 2503.11698](https://arxiv.org/html/2503.11698v1) |
+| WSE-2 | 7 nm, 2.6 trillion transistors, 850,000 cores, 40 GB, same area | the same paper |
+| WSE-1 process | 16 nm here, as in [IEEE Spectrum](https://spectrum.ieee.org/cerebras-giant-ai-chip-now-has-a-trillions-more-transistors). The paper above says 14 nm | sources disagree |
+| More than fifty times the largest graphics chip of 2019 | 1.2 trillion ÷ 21.1 billion (NVIDIA GV100) = 57 | worked out |
+| Core pitch | √(46,225 mm² ÷ cores) = 0.34, 0.23 and 0.23 mm | worked out |
+| Memory per core | 18 GB ÷ 400,000 = 45 KB; 40 GB ÷ 850,000 = 47 KB; 48 KB published for the third | worked out |
+| Cores on one die | cores ÷ 84 = 4,762, 10,119 and 10,714 | assumes 84 dies on all three |
+
+The insides of a core are drawn alike on all three.

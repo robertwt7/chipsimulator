@@ -5,12 +5,13 @@ import type { Part } from '../src/engine/types';
 import { formatLength, niceLength } from '../src/engine/units';
 import { currentIndex, focusAt, pathThrough, shift, visibility } from '../src/engine/zoom';
 import { registry, ROOT } from '../src/stages';
+import { WAFER_CHIPS } from '../src/stages/wafer-scale';
 import { CHIPS } from '../src/stages/chips';
 
 const leaves = [...registry.values()].filter((s) => !s.mainChild).map((s) => s.id);
 
 it('takes every chip down to a nucleus', () => {
-  expect(leaves.filter((id) => id.endsWith('/nucleus')).length).toBe(CHIPS.length + 2);
+  expect(leaves.filter((id) => id.endsWith('/nucleus')).length).toBe(CHIPS.length + WAFER_CHIPS.length + 1);
 });
 const sweep = (path: ReturnType<typeof pathThrough>, n = 4000) => {
   const a = Math.log10(path[0].width);

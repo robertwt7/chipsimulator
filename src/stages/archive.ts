@@ -8,6 +8,7 @@ import { CHIPS, ROWS, type Chip } from './chips';
 import { TABLE_AT } from './scanner/place';
 import { WAFER_AT } from './wafer';
 import { flaws, planWafer, RADIUS } from './wafer-plan';
+import { drawWaferChip, SIDE, WAFER_CHIPS } from './wafer-scale';
 
 const TOP = 0.5;
 /** The bench lies in front, in the same coordinates. */
@@ -62,6 +63,8 @@ function arrange(): { spots: Spot[]; rows: { z: number; from: number }[] } {
   return { spots: rows.flat(), rows: out };
 }
 const { spots, rows } = arrange();
+/** The third one lies on the bench. */
+const wholeWafers = WAFER_CHIPS.filter((c) => c.parent === 'archive');
 const places = new Map(spots.map((s) => [s.e.id, s]));
 export const archiveAnchor = (id: string): Vec3 => {
   const s = places.get(id)!;
@@ -94,6 +97,10 @@ export const archive: StageDef = {
   parts: [
     { id: 'bench', name: 'The best known, side by side', enter: 'bench', boxes: [[105, 1, 128, 480, 2, 520]], note: 'The bench you started from, with the largest chip ever made and the newest processors.' },
     { id: 'wafer', name: 'How chips are made', enter: 'wafer', boxes: [[WAFER_AT[0], 0.5, WAFER_AT[2], RADIUS * 2, 1, RADIUS * 2]], note: 'A whole wafer, 300 mm across. Go in to follow one from melted silicon to finished chips.' },
+    ...wholeWafers.map((c) => ({
+      id: c.id, name: c.name, enter: c.id, note: `One processor made from a whole wafer, with ${c.cores.toLocaleString('en-US')} cores. The newest one is on the bench.`,
+      boxes: [[c.at[0], 0.4, c.at[1], SIDE, 0.8, SIDE]] as Box[],
+    })),
     ...spots.map(({ e, chip, at, w, d }) => ({
       id: e.id, name: chip.name, tag: FAMOUS[e.id], label: e.id in FAMOUS, enter: `${e.id}/package`,
       note: `${summary(e)} ${chip.note.split(/(?<=\.) /).slice(1).join(' ')}`.trim(), facts: chip.facts,
@@ -115,6 +122,8 @@ export const archive: StageDef = {
     kit.boxes(mats, { rough: 0.85, edge: 0, shadow: false });
     const dies = spots.flatMap(({ e, chip, at }) => chip.dies.map((q): BoxItem => ({ p: [at[0] + q.x, TOP / 2 + 0.03, at[1] + q.z], s: [q.w, TOP, q.d], c: tintOf(e) })));
     kit.boxes(dies, { metal: 0.85, rough: 0.3, edge: 0.35, shade: dieShade([0.5, 1.8, 5], 0.45), glow: t.color('#ffb45a').mul(t.sin(kit.time.mul(0.9).add(t.positionLocal.x.mul(0.006)).add(t.positionLocal.z.mul(0.02))).mul(0.5).add(0.5).pow(6)).mul(0.22) });
+
+    wholeWafers.forEach((c) => drawWaferChip(kit, [c.at[0], 0.4, c.at[1]], c.id === 'wse-1' ? '#9a8f86' : '#a5804f'));
 
     // A finished wafer, the way into how chips are made.
     kit.mesh(new THREE.CylinderGeometry(RADIUS, RADIUS, 0.78, 96), { color: '#9aa3b8', metal: 0.85, rough: 0.2 }, [WAFER_AT[0], 0.39, WAFER_AT[2]]);

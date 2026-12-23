@@ -16,8 +16,9 @@ import { mirror, mirrorAtoms } from './scanner/mask-stack';
 import { room } from './scanner/room';
 import { source } from './scanner/source';
 import { wafer } from './wafer';
-import { WAFER_DOOR, waferCores } from './wafer-cores';
-import { waferDie } from './wafer-die';
+import { makeWaferCores, WAFER_DOOR } from './wafer-cores';
+import { makeWaferDie } from './wafer-die';
+import { WAFER_CHIPS } from './wafer-scale';
 
 const all: StageDef[] = [
   room, machine, source, droplet, hit, mask, dust, maskLines, mirror, mirrorAtoms,
@@ -25,7 +26,7 @@ const all: StageDef[] = [
   bench,
   wafer,
   ...CHIPS.flatMap((c) => chipRoute(c, [c.at[0], DIE_TOP, c.at[1]] as Vec3)),
-  waferDie, waferCores, ...descend('wse-3', waferCores.id, WAFER_DOOR, NODES.n5),
+  ...WAFER_CHIPS.flatMap((c) => [makeWaferDie(c), makeWaferCores(c), ...descend(c.id, `${c.id}/cores`, WAFER_DOOR, NODES[c.node])]),
   i4004, ...descend('i4004', 'i4004', [-0.98, 0.012, -0.5], NODES.p10000, 'wires'),
 ];
 const curated = new Map(all.map((s) => [s.id, s]));
