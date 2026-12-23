@@ -1,5 +1,5 @@
 import type { StageDef, Vec3 } from '../../engine/types';
-import { makeAtom } from '../atom';
+import { atomRoute } from '../atom';
 import type { Chip } from '../chips';
 import { atomSite, makeLattice } from '../lattice';
 import { NODES } from '../nodes';
@@ -20,6 +20,6 @@ export function bipolarRoute(chip: Chip, circuit: CircuitId, anchor: Vec3): Stag
     makeBase(slot(at('npn'), BASE_AT)),
     makeDopants(slot(at('base'), DOPANTS_AT)),
     makeLattice(slot(at('dopants'), CELL_AT)),
-    makeAtom(slot(at('lattice'), atomSite('sheet'))),
+    ...atomRoute(slot(at('lattice'), atomSite('sheet'))),
   ];
 }

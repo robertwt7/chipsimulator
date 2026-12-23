@@ -1,6 +1,6 @@
 # Chip Descent
 
-One continuous zoom from a table of 1,600 chips (1.8 m view), through a bench of the best known (0.72 m), to a silicon atom (0.56 nm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
+One continuous zoom from a table of 1,600 chips (1.8 m view), through a bench of the best known (0.72 m), to the nucleus of a silicon atom (21 fm view). Three.js `WebGPURenderer` with TSL shaders, TypeScript, Vite, no UI framework.
 
 ## Mental model
 
@@ -8,15 +8,15 @@ One continuous zoom from a table of 1,600 chips (1.8 m view), through a bench of
 - A **part** is something in a stage a visitor can click. Its `boxes` are the only hit-test geometry; meshes are never raycast. A part with `enter` is the **door** to a child stage.
 - A **companion** is a familiar object at true scale (hair, blood cell, DNA), built inside `kit.companion()` and hidden by the "Familiar objects" switch.
 
-- A **route** is one chip's path from bench to atom. Routes are generated: `chips.ts` (the catalogue) and `nodes.ts` (process generations) go through the factories in `route.ts`. Stage ids are `<chip>/<stage>`, such as `ryzen-9950x/transistor`.
+- A **route** is one chip's path from bench to nucleus. Routes are generated: `chips.ts` (the catalogue) and `nodes.ts` (process generations) go through the factories in `route.ts`. Stage ids are `<chip>/<stage>`, such as `ryzen-9950x/transistor`.
 - A **model** key lets stages share one built scene. Every 4 nm chip uses the same `wires:n4`. If `build` reads something, that something belongs in the key.
 - The **aim** is the route scrolling follows. Selecting a part with a door sets it; so does scrolling in with the pointer over one.
 
 Stages are authored in natural units (`unit` = metres per local unit, `size` = framed width in local units). `anchor` is the stage's origin in its **parent's** units.
 
-## How the zoom spans ten orders of magnitude
+## How the zoom spans fourteen orders of magnitude
 
-`src/engine/zoom.ts` keeps positions as JS doubles in metres from the root, which resolves far below an atom. Each frame the engine subtracts the camera focus, divides by the view width, and hands the GPU a scene that is always about 10 units wide. So lights, shadows, fog and near/far planes are constant at every scale. Keep world-space sizes out of materials: use stage units through `positionLocal`.
+`src/engine/zoom.ts` keeps positions as JS doubles in metres from the deepest stage of the current path, so small stages have small, exact numbers. Two paths have different origins: compare them through `shift()`. Each frame the engine subtracts the camera focus, divides by the view width, and hands the GPU a scene that is always about 10 units wide. So lights, shadows, fog and near/far planes are constant at every scale. Keep world-space sizes out of materials: use stage units through `positionLocal`.
 
 Crossfades come from the size ratio between neighbouring stages. A stage is gone by the time its child is framed, unless it sets `linger` (flat stages that stay underfoot).
 
@@ -35,6 +35,7 @@ To change records, edit `scripts/catalogue/fixes.json`, `extra.json` (records re
 - `adder.ts` simulates eight one-bit adders gate by gate. Signals live in a `uniformArray`, indexed by instance.
 - `bit.ts` is one SRAM bit, found in the memory block of every logic stage. `memory/` holds the cells of memory chips: `Plan.cell` picks the kind, and `array.ts` fills the gap in scale above them. `memory/stack.ts` opens the memory beside a processor, for packages with dies tinted `MEM`.
 - `bipolar/` is the whole route for chips made of bipolar transistors (`Entry.circuit`). `circuits.ts` places the parts, routes the wires and simulates the circuit, with no drawing code.
+- `atom.ts` ends every route through `atomRoute()`, with the three stages of `inside-atom.ts`. `nuclei.ts` is the table of elements and isotopes.
 - `flat/` holds the stages for processes before FinFETs. `flat.stretch` exaggerates heights, and the page says so.
 
 ## Adding a chip to the bench

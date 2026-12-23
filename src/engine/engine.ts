@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { globals, Kit } from './kit';
 import { pickPart } from './pick';
 import type { Part, StageDef, StageRuntime, Vec3 } from './types';
-import { add, ancestry, clamp, currentIndex, focusAt, mix, pathThrough, progressAt, visibility, type PlacedStage, type Registry } from './zoom';
+import { add, ancestry, clamp, currentIndex, focusAt, mix, pathThrough, progressAt, shift, visibility, type PlacedStage, type Registry } from './zoom';
 
 /** World units across the framed width. Everything on screen is always about this big. */
 const VIEW = 10;
@@ -238,9 +238,11 @@ export class Engine {
       return { focus: focusAt(this.path, w), yaw: mix(a.yaw, b.yaw, t), pitch: mix(a.pitch, b.pitch, t) };
     };
     const old = pose();
+    const from = this.path;
     this.path = pathThrough(this.reg, id);
     const now = pose();
-    this.slip.focus = this.slip.focus.map((v, k) => v + (old.focus[k] - now.focus[k]) / w) as Vec3;
+    const moved = shift(from, this.path);
+    this.slip.focus = this.slip.focus.map((v, k) => v + (old.focus[k] + moved[k] - now.focus[k]) / w) as Vec3;
     this.slip.yaw += old.yaw - now.yaw;
     this.slip.pitch += old.pitch - now.pitch;
     this.target = this.clampZ(this.target);

@@ -35,7 +35,7 @@ export const makeLattice = (slot: Slot): StageDef => {
     'Every silicon atom holds hands with four others, and this cube repeats millions of times across a chip without a mistake. Pure silicon barely conducts. Swap one atom for phosphorus, which has one more electron, and that spare electron is free to move. That swap, called doping, is what makes silicon useful.',
   facts: [['Cube edge', '0.543 nm'], ['Bond length', '0.235 nm'], [`Cubes across ${slot.node.nm} nm`, `about ${(+(slot.node.nm / A).toPrecision(2)).toLocaleString('en-US')}`]],
   parts: [
-    { id: 'atom', name: 'Silicon atom', enter: `${slot.chip}/atom`, boxes: [[...atomSite(lie), 0.13, 0.13, 0.13]], note: 'The last thing to zoom into. A transistor cannot be made from less than whole atoms.' },
+    { id: 'atom', name: 'Silicon atom', enter: `${slot.chip}/atom`, boxes: [[...atomSite(lie), 0.13, 0.13, 0.13]], note: 'A transistor cannot be made from less than whole atoms. Go in to see what is inside one.' },
     { id: 'dopant', name: 'Swap this atom', toggles: 'dope', boxes: [[...SITE, 0.14, 0.14, 0.14]], note: 'Click to replace it with phosphorus. In the most heavily doped parts of a chip, a few atoms in every hundred are swapped.' },
     { id: 'cube', name: 'Unit cell', label: false, boxes: [[0, 0, 0, ...cube]], note: 'The smallest cube that rebuilds the whole crystal when you stack copies of it. It holds eight atoms once shared corners and faces are counted.' },
     { id: 'edge', name: '0.543 nm', boxes: [[...mid, 0.06, 0.04, 0.06]], note: 'The lattice constant of silicon, one of the most precisely measured lengths there is.' },

@@ -1,6 +1,6 @@
 import type { StageDef, Vec3 } from '../engine/types';
 import { makeAdder } from './adder';
-import { makeAtom } from './atom';
+import { atomRoute } from './atom';
 import { bipolarRoute } from './bipolar';
 import { makeBit } from './bit';
 import { makeCell, pairAt } from './cell';
@@ -57,7 +57,7 @@ export function descend(chip: string, parent: string, anchor: Vec3, node: Node, 
       ...(edge ? [makeEdge(slot(at('transistor'), [node.gateLength / 2, 0, 0]))] : []),
       makeFlatSlice(above),
       makeLattice(slot(at('slice'), flatLattice(here))),
-      makeAtom(slot(at('lattice'), atomSite('sheet'))),
+      ...atomRoute(slot(at('lattice'), atomSite('sheet'))),
     ];
   }
 
@@ -71,7 +71,7 @@ export function descend(chip: string, parent: string, anchor: Vec3, node: Node, 
     makeSlice(slot(at('transistor'), sliceOrigin(here))),
     makeChannel(slot(at('slice'), [0, 0, 0])),
     makeLattice(slot(at('channel'), frontCell(lie))),
-    makeAtom(slot(at('lattice'), atomSite(lie))),
+    ...atomRoute(slot(at('lattice'), atomSite(lie))),
   ];
 }
 

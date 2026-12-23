@@ -24,7 +24,7 @@ it('has a working route for every chip, with no gap in the zoom', () => {
   for (const e of CATALOGUE) {
     const say = (s: string) => problems.push(`${e.id}: ${s}`);
     const stages = stagesOf(e.id);
-    if (!stages.some((s) => s.id === `${e.id}/atom`)) say('does not reach an atom');
+    if (!stages.some((s) => s.id === `${e.id}/nucleus`)) say('does not reach a nucleus');
     for (const s of stages) {
       const p = registry.get(s.parent!);
       if (!p) return say(`${s.id} has no parent`);

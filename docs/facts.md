@@ -213,3 +213,23 @@ The 555, 741 and 7400 have their own stages, in `src/stages/bipolar/`. The numbe
 | Share that crosses the base | 1 ÷ cosh(thickness ÷ 10 µm): 99.5% at 1 µm, a gain of about 200. The 10 µm is a representative distance to wander before meeting a hole. Other losses are ignored, so very thin bases look better than they are | textbook formula; Wikipedia gives [98 to 99.8%](https://en.wikipedia.org/wiki/Bipolar_junction_transistor) |
 | Electrons crossing at 1 mA | 0.001 ÷ 1.6 × 10⁻¹⁹ = 6 × 10¹⁵ a second | worked out |
 | Invented 1948 | The junction kind. The point-contact transistor came in December 1947 | Wikipedia, as above |
+
+## Inside the atom
+
+| Figure | Value | Source |
+|---|---|---|
+| Inner electrons, usual distance | 52.9 pm ÷ 13.7 = 3.9 pm | Bohr radius over the effective charge used for the atom |
+| Inner electrons, speed | 14 ÷ 137 = 10% of the speed of light | charge times the fine-structure constant |
+| X-ray from silicon | 1.74 keV | [LBL X-ray Data Booklet, table 1-2](https://xdb.lbl.gov/Section1/Table_1-2.pdf) |
+| Nucleus drawn among the inner electrons | 0.15 pm ÷ 0.0036 pm = about 40 times too large | worked out |
+| Silicon-28 across | 2 × 1.2 fm × ∛28 = 7.3 fm | Usual rule; [Wikipedia](https://en.wikipedia.org/wiki/Atomic_nucleus) gives the constant as 1.25 fm, give or take 0.2 |
+| Proton across | 2 × 0.84 = 1.7 fm | [Wikipedia](https://en.wikipedia.org/wiki/Proton) |
+| Volume filled by the nucleus | (117.5 pm ÷ 3.64 fm)³ = 3.4 × 10¹³, taking the atom as half a bond in radius | worked out |
+| Share of the mass | 1 − 14 × 0.000549 ÷ 27.98 = 99.97% | worked out |
+| Most common isotopes and their shares | All values under "Element" | [NIST](https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl) |
+| Silicon-29 upsets quantum chips | It has a nuclear spin | [NIST](https://www.nist.gov/programs-projects/enriched-silicon-and-devices-quantum-information) |
+| Neutrons at sea level | about 14 per cm² an hour (New York) | [Wikipedia](https://en.wikipedia.org/wiki/Soft_error) |
+| Hits in a fingernail of chip, about 2 a year | A 4.4 fm target is 0.61 barn. Times 5 × 10²² atoms per cm³ and a working layer 5 µm deep gives 1.5 × 10⁻⁵ per neutron, so 14 × 8,766 × 1.5 × 10⁻⁵ = 1.9 a year for 1 cm². The 5 µm is representative, and most hits flip nothing | worked out |
+| 1 in 1,100 hits | (8.9 ÷ 300)² | worked out |
+
+Simplified: the X-ray is drawn as a dot although its wave is 0.7 nm long, 30 times wider than the view. Neutrons are slowed down enormously. A struck nucleus breaks in many ways; a light piece and a heavy rest is one of them.

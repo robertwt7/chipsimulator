@@ -4,7 +4,9 @@ import { clamp } from '../engine/zoom';
 import { h } from './dom';
 
 const TOP = 0.45; // 2.8 m
-const BOTTOM = -10; // 10^-10 m
+const BOTTOM = -14; // 10^-14 m
+/** Below an atom there are few stops, so that end is squeezed: `KNEE` sits `BEND` of the way down. */
+const [KNEE, BEND] = [-10, 0.84];
 
 const REFERENCES: [number, string][] = [
   [0.3, 'Dinner plate'],
@@ -17,6 +19,7 @@ const REFERENCES: [number, string][] = [
   [13.5e-9, 'EUV light, one wave'],
   [2e-9, 'DNA strand'],
   [0.28e-9, 'Water molecule'],
+  [2.4e-12, 'Gamma ray, one wave'],
 ];
 
 /** Log ruler: shows where you are, jumps between stages, and scrubs when dragged. */
@@ -43,7 +46,7 @@ export class Ruler {
     const ticks = h('div', { class: 'ruler-ticks', 'aria-hidden': 'true' });
     for (let d = 0; d >= BOTTOM; d--) {
       ticks.append(h('i', { class: d % 3 === 0 ? 'major' : '', style: `top:${this.y(10 ** d)}%` }));
-      if (d > BOTTOM) for (const m of [2, 5]) ticks.append(h('i', { class: 'minor', style: `top:${this.y(m * 10 ** (d - 1))}%` }));
+      if (d > KNEE) for (const m of [2, 5]) ticks.append(h('i', { class: 'minor', style: `top:${this.y(m * 10 ** (d - 1))}%` }));
     }
     const refBox = h('div', { class: 'ruler-refs', 'aria-hidden': 'true' });
     for (const [m, name] of REFERENCES) {
@@ -57,7 +60,7 @@ export class Ruler {
     const scrub = (e: PointerEvent) => {
       const r = this.track.getBoundingClientRect();
       const k = clamp((e.clientY - r.top) / r.height, 0, 1);
-      engine.scrubTo(10 ** (TOP + (BOTTOM - TOP) * k));
+      engine.scrubTo(10 ** (k < BEND ? TOP + ((KNEE - TOP) * k) / BEND : KNEE + ((BOTTOM - KNEE) * (k - BEND)) / (1 - BEND)));
     };
     this.el.addEventListener('pointerdown', (e) => {
       if ((e.target as HTMLElement).closest('button')) return;
@@ -76,7 +79,8 @@ export class Ruler {
   }
 
   private y(m: number) {
-    return ((Math.log10(m) - TOP) / (BOTTOM - TOP)) * 100;
+    const d = Math.log10(m);
+    return 100 * (d > KNEE ? ((d - TOP) / (KNEE - TOP)) * BEND : BEND + ((d - KNEE) / (BOTTOM - KNEE)) * (1 - BEND));
   }
 
   update() {

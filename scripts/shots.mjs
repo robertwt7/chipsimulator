@@ -1,5 +1,5 @@
 // Renders stages headlessly and fails on any console error.
-// Usage: npm run shots -- [stage ids, "id:zoom" or "id@control,control=value"...] [--gpu] [--size=1440x900] [--url=http://...]
+// Usage: npm run shots -- [stage ids, "id:zoom" or "id@control,control=value", "...~seconds"...] [--gpu] [--size=1440x900] [--url=http://...]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -37,7 +37,9 @@ const ids = only.length ? only : await page.evaluate(() => [...window.chip.reg.v
 for (const id of ids) {
   // "a:0.3" stops at 0.3x stage a's width, for checking transitions.
   // "a@cut,vg=0.2" flips toggles and sets sliders by control id.
-  const [place, sets] = id.split('@');
+  // "a@fire~2.5" shows what is on screen 2.5 seconds later.
+  const [setup, after] = id.split('~');
+  const [place, sets] = setup.split('@');
   const [stage, k] = place.split(':');
   await page.evaluate(([s, z]) => {
     window.chip.jump(s);
@@ -54,10 +56,11 @@ for (const id of ids) {
         c.set(v === undefined ? !c.value : Number(v));
       }
     }, sets);
-    if (gpu) await page.evaluate(() => { for (let i = 0; i < 240; i++) window.chip.advance(0.05); });
+    if (after) await page.evaluate((s) => { for (let i = 0; i < s * 20; i++) window.chip.advance(0.05); }, Number(after));
+    else if (gpu) await page.evaluate(() => { for (let i = 0; i < 240; i++) window.chip.advance(0.05); });
     else await page.waitForTimeout(4000);
   }
-  const path = `shots/${id.replace(/[:/@,=]/g, '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
+  const path = `shots/${id.replace(/[:/@,=~]/g, '-')}${gpu ? '-gpu' : ''}${width < 800 ? '-m' : ''}.png`;
   if (gpu) {
     // No interface in these: they read the 3D image straight back from the GPU.
     const data = await page.evaluate(async () => {

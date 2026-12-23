@@ -391,7 +391,7 @@ export class Kit {
   }
 
   /** Soft additive points: probability clouds. */
-  cloud(points: { p: Vec3; c: THREE.Color; r: number }[], alpha: number) {
+  cloud(points: { p: Vec3; c: THREE.Color; r: number }[], alpha: number, thin: number) {
     const geo = new THREE.PlaneGeometry(1, 1);
     const pos = new Float32Array(points.length * 3);
     const col = new Float32Array(points.length * 4);
@@ -406,7 +406,9 @@ export class Kit {
     mat.scaleNode = cAttr.w;
     mat.colorNode = cAttr.xyz;
     const d = t.length(t.uv().sub(0.5)).mul(2);
-    mat.opacityNode = t.pow(t.saturate(t.oneMinus(d)), 2).mul(alpha).mul(this.fade);
+    const size = t.length(t.modelWorldMatrix.element(t.int(0)).xyz).mul(cAttr.w);
+    const sparse = t.pow(t.min(t.float(thin).div(size), 1), 1.5);
+    mat.opacityNode = t.pow(t.saturate(t.oneMinus(d)), 2).mul(alpha).mul(this.fade).mul(sparse);
     const s = new THREE.Sprite(mat) as N;
     s.count = points.length;
     geo.dispose();

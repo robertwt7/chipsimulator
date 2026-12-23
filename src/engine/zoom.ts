@@ -1,10 +1,11 @@
 import type { StageDef, Vec3 } from './types';
 
 /**
- * All positions here are plain doubles in metres from the root stage's origin.
- * A double resolves ~1e-17 m across the 0.4 m bench, seven orders below an atom,
- * so one global coordinate system is enough. The GPU never sees these numbers:
- * the engine subtracts the focus and divides by the view width first.
+ * All positions here are plain doubles in metres from the origin of the path's deepest stage.
+ * Measured from the root they would only resolve ~1e-16 m, a tenth of a proton. Measured from
+ * the bottom, small stages have small numbers, so each is exact to far below its own size.
+ * The GPU never sees these numbers: the engine subtracts the focus and divides by the view
+ * width first. Positions from different paths must go through `shift` before they are compared.
  */
 export interface PlacedStage {
   def: StageDef;
@@ -40,16 +41,21 @@ export function pathThrough(reg: Registry, id: string): PlacedStage[] {
     defs.push(s);
     next = s.mainChild;
   }
+  const out: PlacedStage[] = [];
   let origin: Vec3 = [0, 0, 0];
-  return defs.map((def, i) => {
-    if (i > 0) origin = add(origin, def.anchor, defs[i - 1].unit);
-    return {
-      def,
-      origin,
-      focus: add(origin, def.focus ?? [0, 0, 0], def.unit),
-      width: def.size * def.unit,
-    };
-  });
+  for (let i = defs.length - 1; i >= 0; i--) {
+    const def = defs[i];
+    out.unshift({ def, origin, focus: add(origin, def.focus ?? [0, 0, 0], def.unit), width: def.size * def.unit });
+    if (i) origin = add(origin, def.anchor, -defs[i - 1].unit);
+  }
+  return out;
+}
+
+/** What to add to a position on path `a` to get the same place on path `b`, using the deepest stage they share. */
+export function shift(a: PlacedStage[], b: PlacedStage[]): Vec3 {
+  let i = 0;
+  while (i + 1 < Math.min(a.length, b.length) && a[i + 1].def.id === b[i + 1].def.id) i++;
+  return add(b[i].origin, a[i].origin, -1);
 }
 
 /** Index of the last stage whose framed width is at least `w`. */
