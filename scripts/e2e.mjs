@@ -210,7 +210,7 @@ async function turns() {
   await page.getByRole('button', { name: 'Familiar objects' }).click();
   await page.keyboard.press('Home');
   await arrive(page, 'bench');
-  assert.equal(await page.locator('.tag:visible', { hasText: 'Bank card' }).count(), 0);
+  await page.locator('.tag', { hasText: 'Bank card' }).waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Familiar objects' }).click();
   await page.locator('.tag:visible', { hasText: 'Bank card' }).waitFor();
   step('familiar objects switch hides and shows them');
