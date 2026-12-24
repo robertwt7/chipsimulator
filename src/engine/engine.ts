@@ -648,7 +648,8 @@ export class Engine {
   }
 
   private frame(now: number) {
-    const raw = (now - this.last) / 1000;
+    // The first frame can carry a time from just before the engine started.
+    const raw = Math.max(0, now - this.last) / 1000;
     const dt = Math.min(raw, 0.05);
     this.last = now;
     this.time += dt * (REDUCED ? 0.2 : 1);
