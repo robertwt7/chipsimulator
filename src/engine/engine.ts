@@ -7,7 +7,7 @@ import { LITE } from './device';
 import { direct, globals, graded, Kit } from './kit';
 import { pickPart } from './pick';
 import type { Part, StageDef, StageRuntime, Vec3 } from './types';
-import { add, ancestry, carried, clamp, currentIndex, dragged, focusAt, mix, pathThrough, progressAt, shift, visibility, type PlacedStage, type Registry } from './zoom';
+import { add, ancestry, carried, clamp, currentIndex, dragged, focusAt, leaned, mix, pathThrough, progressAt, shift, visibility, type PlacedStage, type Registry } from './zoom';
 
 /** World units across the framed width. Everything on screen is always about this big. */
 const VIEW = 10;
@@ -99,6 +99,9 @@ export class Engine {
   private orbit = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0 };
   /** Leftover from switching route mid-zoom, in view widths and radians. Decays to zero. */
   private slip = { focus: [0, 0, 0] as Vec3, yaw: 0, pitch: 0 };
+  /** Offset from changing target mid-zoom, in metres, and the view width it was worked out for. */
+  private lean: Vec3 = [0, 0, 0];
+  private leanAt = 0;
   /** How far the view was moved sideways, in metres, and how far it is going. */
   private pan: Vec3 = [0, 0, 0];
   private tpan: Vec3 = [0, 0, 0];
@@ -282,7 +285,7 @@ export class Engine {
 
   /**
    * Points the zoom at a stage without moving: scrolling in now goes there.
-   * Works mid-zoom, because the difference in focus is carried over and eased out.
+   * Works mid-zoom: the difference in focus is kept, and runs out as the zoom goes on.
    */
   aim(id: string) {
     if (this.pending || this.path.some((s) => s.def.id === id)) return;
@@ -298,7 +301,7 @@ export class Engine {
     this.path = pathThrough(this.reg, id);
     const now = pose();
     const moved = shift(from, this.path);
-    this.slip.focus = this.slip.focus.map((v, k) => v + (old.focus[k] + moved[k] - now.focus[k]) / w) as Vec3;
+    this.lean = this.lean.map((v, k) => v + old.focus[k] + moved[k] - now.focus[k]) as Vec3;
     this.slip.yaw += old.yaw - now.yaw;
     this.slip.pitch += old.pitch - now.pitch;
     this.target = this.clampZ(this.target);
@@ -313,17 +316,18 @@ export class Engine {
     this.pending = null;
     this.pan = [0, 0, 0];
     this.tpan = [0, 0, 0];
+    this.lean = [0, 0, 0];
     this.path = pathThrough(this.reg, id);
     this.z = this.target = Math.log10(this.path.find((s) => s.def.id === id)!.width);
     this.select(null);
   }
 
-  /** Scroll or drag input: `decades` is negative to go deeper. */
+  /** Scroll or drag input: `decades` is negative to go deeper. `under` says what to go to, or nothing to keep going. */
   nudge(decades: number, under?: () => Part | null | undefined) {
     this.stopTour();
     if (this.pending) return;
     // Zoom goes where the pointer is, unless something has been picked.
-    if (under && decades < 0 && !this.selected?.enter && this.width > this.current.width * 0.55) {
+    if (under && decades < 0 && !this.selected?.enter) {
       const door = under()?.enter;
       if (door) this.aim(door);
     }
@@ -354,7 +358,7 @@ export class Engine {
     // No further than the things on show.
     const { def, origin } = this.current;
     const { min, max } = extent(def);
-    const at = focusAt(this.path, this.width);
+    const at = add(focusAt(this.path, this.width), this.lean);
     this.tpan = to.map((v, k) => clamp(v, Math.min(0, origin[k] + min[k] * def.unit - at[k]), Math.max(0, origin[k] + max[k] * def.unit - at[k]))) as Vec3;
   }
   /** True when the view has been moved well away from where the route would put it. */
@@ -363,7 +367,8 @@ export class Engine {
   }
   /** Glides back to the middle. */
   recentre() {
-    this.slip.focus = add(this.slip.focus, this.pan, 1 / this.width);
+    this.slip.focus = add(this.slip.focus, add(this.pan, this.lean), 1 / this.width);
+    this.lean = [0, 0, 0];
     this.pan = [0, 0, 0];
     this.tpan = [0, 0, 0];
   }
@@ -408,19 +413,54 @@ export class Engine {
     this.onChange();
   }
 
-  /** The part at a point on the page. Anything within `reach` pixels counts, for things smaller than a pointer or a finger. */
-  partAt(clientX: number, clientY: number, reach = 10): Part | null {
-    const root = this.built.get(modelOf(this.current.def))?.kit.root;
-    if (!root?.visible) return null;
+  /** A line from the camera through a point on the page, in a stage's own units. */
+  private rayInto(root: THREE.Object3D, clientX: number, clientY: number): { o: THREE.Vector3; d: THREE.Vector3 } {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const o = ray.ray.origin.clone().sub(root.position).divideScalar(root.scale.x);
-    const d = ray.ray.direction;
+    return { o: ray.ray.origin.clone().sub(root.position).divideScalar(root.scale.x), d: ray.ray.direction };
+  }
+
+  /** The part at a point on the page. Anything within `reach` pixels counts, for things smaller than a pointer or a finger. */
+  partAt(clientX: number, clientY: number, reach = 10): Part | null {
+    const root = this.built.get(modelOf(this.current.def))?.kit.root;
+    if (!root?.visible) return null;
+    const { o, d } = this.rayInto(root, clientX, clientY);
     const { unit } = this.current.def;
     const { moves } = this.built.get(modelOf(this.current.def))!.runtime;
     return pickPart(this.visibleParts(), o.toArray() as Vec3, d.toArray() as Vec3, this.current.def.size * 0.004, (reach * 2) / this.pixelsFor(unit), moves ? (p) => this.boxesOf(p) : undefined);
+  }
+
+  /** The table of chips in view, also for a while after a chip on it has begun to open. */
+  get table(): PlacedStage | null {
+    const at = this.path.indexOf(this.current);
+    const i = this.current.def.finder ? at : at - 1;
+    return this.path[i]?.def.finder && (i === at || visibility(this.path, i, this.width) > 0.5) ? this.path[i] : null;
+  }
+
+  /** On a table of chips, the one nearest to a point on the page. The big table counts too while the bench lies on it. */
+  chipNear(clientX: number, clientY: number): Part | null {
+    let best: Part | null = null;
+    let least = Infinity;
+    const last = this.table ? this.path.indexOf(this.table) : -1;
+    for (let i = last; i >= 0 && this.path[i].def.finder; i--) {
+      const { def } = this.path[i];
+      const root = this.built.get(modelOf(def))?.kit.root;
+      if (!root?.visible) continue;
+      const { o, d } = this.rayInto(root, clientX, clientY);
+      if (d.y > -1e-3) return null;
+      const [x, z] = [o.x - (d.x * o.y) / d.y, o.z - (d.z * o.y) / d.y];
+      for (const p of def.parts) {
+        // The bench is a door on the big table, but not for someone who is already at it.
+        if (!p.enter || (i < last && p.enter === this.path[i + 1].def.id)) continue;
+        for (const [px, , pz, w, , l] of p.boxes) {
+          const far = Math.hypot(Math.max(0, Math.abs(x - px) - w / 2), Math.max(0, Math.abs(z - pz) - l / 2)) * def.unit;
+          if (far < least) [best, least] = [p, far];
+        }
+      }
+    }
+    return best;
   }
 
   /** The nearest part that can be entered, if one is close to this point. */
@@ -677,7 +717,10 @@ export class Engine {
     slip.focus = slip.focus.map((v) => v * settle) as Vec3;
     slip.yaw *= settle;
     slip.pitch *= settle;
-    const focus = add(add(focusAt(this.path, w), slip.focus, w), this.pan);
+    const lean = leaned(this.path, this.leanAt || w, w);
+    this.lean = this.lean.map((v) => v * lean) as Vec3;
+    this.leanAt = w;
+    const focus = add(add(focusAt(this.path, w), slip.focus, w), add(this.pan, this.lean));
     const { i, t } = progressAt(this.path, w);
     const a = this.path[i].def;
     const b = this.path[Math.min(i + 1, this.path.length - 1)].def;

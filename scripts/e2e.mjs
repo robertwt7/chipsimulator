@@ -265,6 +265,61 @@ async function finds() {
   step('the tour can start on the way to a chip');
   return page;
 }
+/** With nothing picked, zooming in goes to what the pointer is on, however far in the view already is. */
+async function follows() {
+  const page = await open({ width: 1100, height: 700 });
+  await page.waitForFunction(() => window.chip.labelSpots().length > 3);
+  const spot = (id) => page.evaluate((i) => { const c = window.chip, s = c.spotOf(c.path.find((p) => p.def.id === 'bench').def.parts.find((q) => q.id === i)); return [s.x, s.y]; }, id);
+  const aimed = () => page.evaluate(() => { const { path } = window.chip; return path[path.findIndex((s) => s.def.finder && !path.some((o) => o !== s && o.def.finder && o.def.parent === s.def.id)) + 1].def.id; });
+  /** Turns the wheel and waits until the zoom rests. `by` is in tenths of the width, more or less. */
+  const wheel = async (by) => {
+    await page.mouse.wheel(0, by);
+    await page.waitForTimeout(100);
+    await page.waitForFunction(() => window.chip.z === window.chip.target, null, { timeout: 40_000 });
+    await still(page);
+  };
+  const home = await spot('rtx-5090');
+  let [x, y] = await spot('ryzen-9950x');
+  await page.mouse.move(x, y + 4);
+  await wheel(-200);
+  assert.equal(await aimed(), 'ryzen-9950x/package');
+  assert.ok(await page.evaluate(() => window.chip.width < window.chip.current.width * 0.5 && window.chip.current.def.id === 'bench'));
+  // Part of the way in, another chip.
+  [x, y] = await spot('h100');
+  await page.mouse.move(x, y);
+  await wheel(-30);
+  assert.equal(await aimed(), 'h100/package');
+  const [x1, y1] = await spot('h100');
+  assert.ok(Math.hypot(x1 - x, y1 - y) < 25, `the chip must stay under the pointer, and went from ${[x, y].map(Math.round)} to ${[x1, y1].map(Math.round)}`);
+  step('part of the way in, zooming goes to the chip now under the pointer, and it stays there');
+
+  // The H100 is large, so its own scene has begun by now. The table is still in view, and still counts.
+  await wheel(-90);
+  assert.equal(await stage(page), 'h100/package');
+  await page.mouse.move(360, 160);
+  await wheel(-10);
+  assert.equal(await aimed(), 'm5/package');
+  step('and for as long as the table can be seen');
+
+  await wheel(200);
+  [x, y] = await spot('m1');
+  await page.mouse.move(x + 14, y + 34);
+  await wheel(-60);
+  assert.equal(await aimed(), 'm1/package');
+  step('over bare table, it goes to the nearest chip');
+
+  await page.mouse.move(400, 300);
+  await wheel(250);
+  await wheel(60);
+  assert.equal(await stage(page), 'bench');
+  await page.evaluate(() => window.chip.scrubTo(window.chip.current.width));
+  await page.waitForFunction(() => window.chip.z === window.chip.target);
+  await still(page);
+  const back = await spot('rtx-5090');
+  assert.ok(Math.hypot(back[0] - home[0], back[1] - home[1]) < 3, 'zoomed out, the table must be back in the middle');
+  step('zooming out puts the table back in the middle');
+  return page;
+}
 async function searches() {
   const page = await open({ width: 1100, height: 700 });
   await page.waitForFunction(() => window.chip.labelSpots().length > 3);
@@ -353,7 +408,7 @@ async function followsLink() {
   step('a link opens a catalogue chip at its atoms');
   return deep;
 }
-const visits = { travels, works, clocks, turns, tours, picks, finds, searches, points, slides, touches, readsOnPhone, followsLink };
+const visits = { travels, works, clocks, turns, tours, picks, finds, follows, searches, points, slides, touches, readsOnPhone, followsLink };
 const chosen = process.argv.slice(2);
 const queue = Object.keys(visits).filter((k) => !chosen.length || chosen.includes(k));
 const failed = [];

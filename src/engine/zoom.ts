@@ -88,6 +88,16 @@ export function carried(path: PlacedStage[], from: number, to: number): number {
   return from <= end ? 0 : clamp((to - end) / (from - end), 0, 1);
 }
 
+/**
+ * The same for the offset left by changing target part of the way in. It runs out on the way back as well, so both the
+ * table and the new target end up in the middle, and until then the picture grows or shrinks about a fixed point.
+ */
+export function leaned(path: PlacedStage[], from: number, to: number): number {
+  if (to <= from) return carried(path, from, to);
+  const top = path[segment(path, from)].width;
+  return from >= top ? 0 : clamp((top - to) / (top - from), 0, 1);
+}
+
 /** Above this pitch, dragging slides along the floor. Below it, the view is from the side, and dragging slides along the screen. */
 const FLAT = 0.42;
 /** Where the camera's focus goes when the picture is dragged right by `dx` and down by `dy`, in the same unit. */

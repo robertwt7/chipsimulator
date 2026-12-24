@@ -28,10 +28,23 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
     return id ? engine.current.def.parts.find((p) => p.id === id) : engine.partAt(x, y);
   };
 
-  /** Where zooming in should go. After moving around, that is whatever is close by, not a chip left behind out of view. */
-  const toward = (x: number, y: number, target?: EventTarget | null) => () => {
-    const p = partUnder(x, y, target);
-    return p?.enter || !engine.panned ? p : (engine.doorNear(x, y) ?? p);
+  /** What the zoom was last pointed at, and from where. */
+  let picked: { x: number; y: number; stage: string; to: string } | null = null;
+  /**
+   * Where zooming in should go: what is under the pointer, or on a table the chip nearest to it. Anywhere else, only
+   * someone who has moved the view means what is close by. Null keeps the target, which a pointer at rest always does:
+   * things shift a little on the way in, and the zoom must not jump to a neighbour. `slack` is in pixels.
+   */
+  const toward = (x: number, y: number, target?: EventTarget | null, slack = 8) => () => {
+    if (target && target !== el && !(target as HTMLElement).closest?.('[data-part]')) return null;
+    const { path } = engine;
+    const place = engine.table ?? engine.current;
+    const same = picked && picked.stage === place.def.id && Math.hypot(x - picked.x, y - picked.y) <= slack;
+    if (same && engine.width <= place.width && path.some((s) => s.def.id === picked!.to)) return null;
+    const under = partUnder(x, y, target);
+    const p = under?.enter ? under : (engine.chipNear(x, y) ?? (engine.panned ? engine.doorNear(x, y) : null));
+    picked = { x, y, stage: place.def.id, to: p?.enter ?? path[path.length - 1].def.id };
+    return p;
   };
 
   /** The part named by a label at this point. Labels let fingers through, so a tap has to look for them. */
@@ -67,6 +80,7 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
       moved = 0;
       both = false;
     }
+    picked = null;
     sliding = e.pointerType === 'mouse' && (engine.moving !== e.shiftKey || e.button > 0);
     if (e.button === 1) e.preventDefault(); // the browser's own scrolling
     pinch = 0;
@@ -159,6 +173,7 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
   addEventListener('keydown', (e) => {
     const typing = (e.target as HTMLElement).closest?.('input, [role=slider]');
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+    picked = null;
     const slide = e.shiftKey && ({ ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] } as Record<string, [number, number]>)[e.key];
     if (slide) engine.move(...slide);
     else if (e.key === 'ArrowDown' || e.key === 'PageDown') engine.step(1);
@@ -178,7 +193,8 @@ export function attachInput(engine: Engine, open: (p: Part) => void) {
   return () => {
     const { by, x, y, dx, dy } = pinched;
     if (dx || dy) engine.move(dx, dy);
-    if (by) engine.nudge(by, toward(x, y));
+    // One pinch has one target, however the fingers travel.
+    if (by) engine.nudge(by, toward(x, y, null, Infinity));
     pinched = { by: 0, x, y, dx: 0, dy: 0 };
     engine.hovered = aim && !engine.flying ? ((aim.reach ? engine.partAt(aim.x, aim.y, aim.reach) : partUnder(aim.x, aim.y, aim.target)) ?? null) : null;
     el.style.cursor = down.size ? '' : engine.hovered ? 'pointer' : engine.moving ? 'move' : '';

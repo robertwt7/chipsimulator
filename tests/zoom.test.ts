@@ -3,7 +3,7 @@ import { describeCurrent, relativeCurrent, VDD } from '../src/engine/fet';
 import { hitBox, pickPart } from '../src/engine/pick';
 import type { Part } from '../src/engine/types';
 import { formatLength, niceLength } from '../src/engine/units';
-import { carried, currentIndex, dragged, focusAt, pathThrough, shift, visibility } from '../src/engine/zoom';
+import { carried, currentIndex, dragged, focusAt, leaned, pathThrough, shift, visibility } from '../src/engine/zoom';
 import { registry, ROOT } from '../src/stages';
 import { WAFER_CHIPS } from '../src/stages/wafer-scale';
 import { CHIPS } from '../src/stages/chips';
@@ -129,4 +129,31 @@ describe('moving around', () => {
   });
 
   it('keeps its distance when zooming out', () => expect(carried(pathThrough(registry, 'bench'), 0.1, 0.5)).toBe(1));
+
+  it('changes target part of the way in without a jump, and ends in the middle both ways', () => {
+    const [a, b] = ['ryzen-9950x', 'm5'].map((id) => pathThrough(registry, id));
+    const i = b.findIndex((s) => s.def.id === 'bench');
+    const [bench, door] = [b[i], b[i + 1]];
+    const mid = bench.width * 0.3;
+    const move = shift(a, b);
+    const start = focusAt(a, mid).map((v, k) => v + move[k] - focusAt(b, mid)[k]);
+    const lands = (to: number, focus: number[]) => {
+      let [lean, from] = [start, mid];
+      let still: number[] | undefined;
+      for (let k = 1; k <= 40; k++) {
+        const w = mid * (to / mid) ** (k / 40);
+        lean = lean.map((v) => v * leaned(b, from, w));
+        const at = focusAt(b, w).map((v, n) => v + lean[n]);
+        // The point that does not move on the screen is the same one all the way.
+        const before = focusAt(b, mid).map((v, n) => v + start[n]);
+        const fixed = at.map((v, n) => (v * mid - before[n] * w) / (mid - w));
+        if (still) fixed.forEach((v, n) => expect(Math.abs(v - still![n]) / bench.width).toBeLessThan(1e-6));
+        still ??= fixed;
+        from = w;
+      }
+      focusAt(b, to).forEach((v, n) => expect(v + lean[n]).toBeCloseTo(focus[n], 9));
+    };
+    lands(door.width, door.focus);
+    lands(bench.width, bench.focus);
+  });
 });

@@ -11,7 +11,7 @@ One continuous zoom from a cleanroom (15 m view), to a table of 1,900 chips (2 m
 
 - A **route** is one chip's path from bench to nucleus. Routes are generated: `chips.ts` (the catalogue) and `nodes.ts` (process generations) go through the factories in `route.ts`. Stage ids are `<chip>/<stage>`, such as `ryzen-9950x/transistor`.
 - A **model** key lets stages share one built scene. Every 4 nm chip uses the same `wires:n4`. If `build` reads something, that something belongs in the key.
-- The **aim** is the route scrolling follows. Selecting a part with a door sets it; so does scrolling in with the pointer over one.
+- The **aim** is the route scrolling follows. Selecting a part with a door sets it. With none selected, zooming in sets it to what the pointer is on, or on a table (`finder`) to the nearest chip. `toward()` in `input.ts` keeps the target while the pointer rests, because things shift on the way in. Changing it mid-zoom leaves an offset, `lean`, which `leaned()` uses up in both directions, so nothing jumps.
 
 - The view can be **moved** sideways (`Engine.move`): two fingers, the right mouse button, Shift, or the Move button. The offset is `pan`, in metres on top of the route's focus. `carried()` in `zoom.ts` uses it up on the way in, so what was moved to the middle stays there. After a move, zooming in goes to the nearest door.
 
