@@ -2,6 +2,32 @@
 
 Pick a real chip and zoom from the bench down to the nucleus of a single silicon atom in one continuous move. About 1,900 chips are here, from 1964 to 2026.
 
+![The bench: well-known chips at true relative size, from a wafer-sized one to phone chips](docs/screenshots/bench.webp)
+
+## One descent
+
+Into a GeForce RTX 5090, in one move:
+
+| | |
+| --- | --- |
+| ![The package, pulled apart](docs/screenshots/package.webp)<br>The package, pulled apart | ![Logic gates, and one bacterium for scale](docs/screenshots/logic.webp)<br>Logic gates, and one bacterium for scale |
+| ![The lowest floors of copper wiring](docs/screenshots/wiring.webp)<br>The lowest floors of copper wiring | ![One transistor, with a strand of DNA](docs/screenshots/transistor.webp)<br>One transistor, with a strand of DNA |
+| ![The same transistor, atom by atom](docs/screenshots/atoms.webp)<br>The same transistor, atom by atom | ![The nucleus of one silicon atom](docs/screenshots/nucleus.webp)<br>The nucleus of one silicon atom |
+
+## Around it
+
+| | |
+| --- | --- |
+| ![Every chip in the catalogue, at true size](docs/screenshots/every-chip.webp)<br>Every chip in the catalogue, at true size | ![How chips are made, from melted silicon](docs/screenshots/wafer.webp)<br>How chips are made, from melted silicon |
+
+![The cleanroom, with the machine that prints chips and the table of chips beside it](docs/screenshots/cleanroom.webp)
+
+## On a phone
+
+<img src="docs/screenshots/phone-bench.webp" width="260" alt="The bench on a phone"> <img src="docs/screenshots/phone-transistor.webp" width="260" alt="A transistor on a phone">
+
+## Run it
+
 ```sh
 npm install
 npm run dev
@@ -15,6 +41,7 @@ Open the printed address in a browser with WebGPU (current Chrome, Edge, Safari 
 | Drag | Orbit |
 | Drag with the right button or Shift, or with two fingers | Move around |
 | Click | Explain a part; click it again to go in |
+| Play the descent | Go all the way down into the chosen chip by itself |
 | Up / Down | Previous / next stage |
 | Home | Back to the bench |
 | Search box | Find any chip |
