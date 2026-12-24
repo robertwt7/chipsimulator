@@ -55,3 +55,9 @@ The catalogue comes from Wikipedia, under CC BY-SA 4.0. [docs/facts.md](docs/fac
 `npm run build` writes a static site to `dist/`. `npm run check` typechecks, tests, and renders every stage on WebGPU. `npm run e2e` drives the interface. The two render scripts need `npx playwright install chromium` once.
 
 Contributor and agent guide: [AGENTS.md](AGENTS.md). Where the numbers come from: [docs/facts.md](docs/facts.md).
+
+## License
+
+The code is under the [MIT license](LICENSE): use it as you like, and keep the copyright notice with it.
+
+The chip records in `src/catalogue/data.json` and `scripts/catalogue/*.json` are not covered by it. They come from Wikipedia and pages like it, and stay under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [docs/facts.md](docs/facts.md) lists the sources.
