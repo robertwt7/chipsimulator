@@ -108,7 +108,9 @@ export function layout(chip: Chip): Layout {
 
   if (p.kind === 'soc') {
     const rows = Math.ceil(p.big / 2);
-    const gpuRows = p.gpu >= 8 ? 2 : Math.ceil(p.gpu / 3);
+    const gpuRows = p.gpu >= 7 ? 2 : Math.ceil(p.gpu / 3);
+    // An odd number leaves one row a core short. Its cores are drawn wider, so there is no hole.
+    const gpus = Array.from({ length: gpuRows }, (_, r) => at(0.475, 0.055 + (0.445 * r) / gpuRows, 0.945, 0.055 + (0.445 * (r + 1)) / gpuRows, Math.floor((p.gpu + gpuRows - 1 - r) / gpuRows), 1)).flat();
     const big = trim(at(0.06, 0.055, 0.46, 0.3, Math.ceil(p.big / rows), rows, p.big));
     return {
       door: 'big',
@@ -117,7 +119,7 @@ export function layout(chip: Chip): Layout {
         { id: 'big', kind: 'big', name: p.small ? 'Performance core' : 'Processor core', note: p.simple ? PLAIN : CORE, boxes: big.kept },
         ...own(big.rest),
         p.gpu
-          ? { id: 'gpu', kind: 'gpu', name: 'Graphics', note: 'Large cores that run the same small program on thousands of pixels at once.', boxes: at(0.475, 0.055, 0.945, 0.5, Math.ceil(p.gpu / gpuRows), gpuRows, p.gpu) }
+          ? { id: 'gpu', kind: 'gpu', name: 'Graphics', note: 'Large cores that run the same small program on thousands of pixels at once.', boxes: gpus }
           : { id: 'gpu', kind: 'gpu', name: 'Signal processor', note: 'A processor built for steady streams of numbers. It turns radio waves into bits and back, and handles sound.', boxes: at(0.475, 0.055, 0.945, 0.5, 2, 1) },
         p.simple
           ? { id: 'ai', kind: 'ai', name: 'Fixed circuits', note: 'Blocks that each do one job, such as decoding video, playing sound or checking for errors. They use far less power than a processor doing the same work.', boxes: at(0.4, 0.515, 0.7, 0.77, 2, 2) }

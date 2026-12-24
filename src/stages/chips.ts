@@ -79,12 +79,12 @@ export const ROWS = [
 
 export const CHIPS: Chip[] = [
   {
-    id: 'a20-pro', name: 'Apple A20 Pro', group: '2 nm class', at: [-95, 195], pkg: [14, 13], board: GREEN, dies: phone(10.2, 9.63), node: 'n2',
-    plan: { kind: 'soc', big: 2, small: 4, gpu: 6 },
-    package: { cover: 'memory', mount: 'balls' },
-    note: 'The iPhone 18 Pro chip, first sold in September 2026 and Apple’s first on TSMC’s 2 nm process.',
+    id: 'a20-pro', name: 'Apple A20 Pro', group: '2 nm class', at: [-95, 195], pkg: [22, 14], board: GREEN, dies: [{ x: -4.6, z: 0, w: 10.2, d: 9.63, tint: BLUE }, { x: 5.8, z: 0, w: 8, d: 11.5, tint: MEM }], node: 'n2',
+    plan: { kind: 'soc', big: 2, small: 4, gpu: 7 },
+    package: { cover: 'bare', mount: 'balls' },
+    note: 'The iPhone 18 Pro chip, first sold in September 2026 and Apple’s first on TSMC’s 2 nm process. Its memory lies beside the processor instead of on top, so heat has a clear way out. The size of the package is our estimate.',
     story: SOC + ILLUSTRATION,
-    facts: [['Die', 'about 98 mm²'], ['Process', 'TSMC N2']],
+    facts: [['Die', 'about 98 mm²'], ['Process', 'TSMC N2'], ['Graphics cores', '7']],
   },
   {
     id: 'exynos-2600', name: 'Exynos 2600', group: '2 nm class', at: [-5, 195], pkg: [16, 15], board: GREEN, dies: phone(12.2, 11.6), node: 'n2',
